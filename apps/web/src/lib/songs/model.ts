@@ -40,7 +40,7 @@ export type Segment = { at: number; text: string; chords: string[] };
 export function lineWords(line: SongLine): Segment[][] {
   const length = Math.max(line.text.length, ...line.chords.map((c) => c.at));
   const text = line.text.padEnd(length);
-  const starts = new Set([0, ...[...text.matchAll(/(?<=\s)\S/g)].map((m) => m.index)]);
+  const starts = new Set([0, ...[...text.matchAll(/\s\S/g)].map((m) => m.index + 1)]);
   // строка из одних аккордов: каждый аккорд - отдельное «слово», чтобы строка переносилась
   if (!text.trim()) line.chords.forEach((c) => starts.add(c.at));
   const cuts = [...new Set([...starts, ...line.chords.map((c) => c.at), length])].sort((a, b) => a - b);
@@ -56,20 +56,20 @@ export function lineWords(line: SongLine): Segment[][] {
   return words;
 }
 
+/** Текст секции для поля ввода: строки дополнены пробелами до самого дальнего аккорда. */
+export const sectionText = (lines: SongLine[]) => lines.map((l) => l.text.padEnd(Math.max(0, ...l.chords.map((c) => c.at)))).join("\n");
+
 /**
  * Правка текста секции с сохранением аккордов: всё до и после изменённого места остаётся на своих словах.
  */
 export function editSectionText(lines: SongLine[], next: string): SongLine[] {
   let offset = 0;
   const chords: SongChord[] = [];
-  const previous = lines
-    .map((line) => {
-      const text = line.text.padEnd(Math.max(0, ...line.chords.map((c) => c.at)));
-      chords.push(...line.chords.map((c) => ({ chord: c.chord, at: offset + c.at })));
-      offset += text.length + 1;
-      return text;
-    })
-    .join("\n");
+  const previous = sectionText(lines);
+  for (const line of lines) {
+    chords.push(...line.chords.map((c) => ({ chord: c.chord, at: offset + c.at })));
+    offset += sectionText([line]).length + 1;
+  }
 
   const limit = Math.min(previous.length, next.length);
   let head = 0;

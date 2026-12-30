@@ -73,6 +73,7 @@ export default function ChannelLinkCard({ username, search }: ChannelLink) {
   const track = post?.attachments.find((a) => a.type === "audio");
   // у публикации с картинкой вместо обложки канала - она сама
   const cover = mediaUrl(image?.url ?? track?.coverUrl ?? data?.coverUrl);
+  const song = post?.song;
   const avatar = mediaUrl(data?.avatarUrl);
 
   return (
@@ -119,7 +120,11 @@ export default function ChannelLinkCard({ username, search }: ChannelLink) {
             </span>
             {postId ? (
               <>
-                {track ? <span className={s.track}>♪ {track.title || t("audio")}</span> : null}
+                {song ? (
+                  <span className={s.track}>♪ {[song.title, song.artist, song.songKey].filter(Boolean).join(" · ")}</span>
+                ) : track ? (
+                  <span className={s.track}>♪ {track.title || t("audio")}</span>
+                ) : null}
                 {post?.locked || missing ? (
                   <span className={s.description}>{t(missing ? "postUnavailable" : "lockedPost")}</span>
                 ) : post?.text || post?.poll ? (

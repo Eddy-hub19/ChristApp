@@ -34,7 +34,7 @@ const isChordRow = (line: string) => {
   return tokens.length > 0 && tokens.every(isChord);
 };
 
-function inline(line: string): SongLine {
+export function parseInline(line: string): SongLine {
   let text = "";
   let last = 0;
   const chords: SongLine["chords"] = [];
@@ -85,7 +85,7 @@ export function parseSongText(raw: string): SongSection[] {
       }
       continue;
     }
-    push(inline(row));
+    push(parseInline(row));
   }
   return sections.filter((s) => s.lines.length).slice(0, 40).map((s) => ({ ...s, lines: s.lines.slice(0, 80) }));
 }

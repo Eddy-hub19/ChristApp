@@ -1,6 +1,7 @@
 import { apiFetch } from "@/lib/apiFetch";
 import { getHttpApiBase } from "@/lib/apiBase";
 import { getAuthToken } from "@/lib/auth";
+import type { Song } from "@/lib/songs/model";
 
 export type ChannelRole = "OWNER" | "ADMIN" | "SUBSCRIBER" | null;
 export type ChannelAccess = "PUBLIC" | "SUBSCRIBERS";
@@ -61,6 +62,7 @@ export type Channel = Omit<ChannelSummary, "lastPostAt" | "unread"> & {
   design: ChannelDesign;
   sections: ChannelSection[];
   collections: number;
+  songs: number;
 };
 
 export type Attachment = {
@@ -92,6 +94,20 @@ export type ChannelPost = {
   comments: number | null;
   commentsEnabled: boolean;
   poll: Poll | null;
+  song: Song | null;
+};
+
+export type SongListItem = {
+  postId: string;
+  title: string;
+  artist: string;
+  album: string;
+  songKey: string;
+  bpm: number | null;
+  saved: boolean;
+  collections: string[];
+  coverUrl: string | null;
+  audio: { assetId: string; url: string | null; durationSec: number } | null;
 };
 
 export type Poll = {

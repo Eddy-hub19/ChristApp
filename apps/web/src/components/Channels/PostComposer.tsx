@@ -5,6 +5,9 @@ import { Trash2 } from "lucide-react";
 import Sheet from "@/components/Cinema/Sheet";
 import { channelKeys, channelsFetch, mediaUrl, type Attachment, type ChannelAccess, type ChannelPost, type ChannelSection } from "@/lib/channels/api";
 import { useChannelError } from "@/lib/channels/hooks";
+import SongCard from "@/components/Songs/SongCard";
+import SongEditor from "@/components/Songs/SongEditor";
+import { emptySong, type Song } from "@/lib/songs/model";
 import Uploader from "./Uploader";
 import s from "./Channels.module.scss";
 
@@ -14,6 +17,7 @@ type Draft = Pick<Attachment, "type" | "assetId" | "coverAssetId" | "title" | "a
 /** Новая публикация и редактирование: текст, картинки и аудио в любом сочетании. */
 export default function PostComposer({ channel, post, onClose, sections, defaultSection }: { channel: string; post?: ChannelPost; onClose: () => void; sections: ChannelSection[]; defaultSection: string }) {
   const t = useTranslations("channels");
+  const tSongs = useTranslations("songs");
   const errorText = useChannelError();
   const queryClient = useQueryClient();
   const [text, setText] = useState(post?.text ?? "");
@@ -24,6 +28,13 @@ export default function PostComposer({ channel, post, onClose, sections, default
   const pollLocked = Boolean(post?.poll?.locked);
   const pollReady = Boolean(poll && poll.question.trim() && poll.options.filter((o) => o.trim()).length > 1);
   const [items, setItems] = useState<Draft[]>(() => (post?.attachments ?? []).map((a) => ({ ...a, preview: mediaUrl(a.url), coverPreview: mediaUrl(a.coverUrl) })));
+
+  const [isSong, setSong] = useState(Boolean(post?.song));
+  const [song, setSongData] = useState<Song>(post?.song ?? emptySong);
+  const [preview, setPreview] = useState(false);
+  const songReady = isSong && Boolean(song.title.trim());
+  const firstAudio = items.find((a) => a.type === "audio");
+  const firstImage = items.find((a) => a.type === "image");
 
   const patch = (assetId: string, data: Partial<Draft>) => setItems((prev) => prev.map((a) => (a.assetId === assetId ? { ...a, ...data } : a)));
 
@@ -36,7 +47,15 @@ export default function PostComposer({ channel, post, onClose, sections, default
         commentsEnabled: comments,
         // опрос с голосами не пересылаем: менять его варианты нельзя
         ...(pollLocked && poll ? {} : { poll }),
-        attachments: items.map(({ type, assetId, coverAssetId, title, artist, description }) => ({ type, assetId, coverAssetId, title, artist, description })),
+        attachments: items.map(({ type, assetId, coverAssetId, title, artist, description }) => ({
+          type,
+          assetId,
+          coverAssetId,
+          // запись песни подписана самой песней: так она называется и в плеере, и в коллекциях
+          ...(isSong && assetId === firstAudio?.assetId ? { title: song.title, artist: song.artist } : { title, artist }),
+          description,
+        })),
+        ...(isSong ? { song } : post?.song ? { song: null } : {}),
       };
       return post ? channelsFetch(`/posts/${post.id}`, "PATCH", body) : channelsFetch(`/${channel}/posts`, "POST", body);
     },
@@ -56,13 +75,22 @@ export default function PostComposer({ channel, post, onClose, sections, default
       title={post ? t("editPost") : t("newPost")}
       onClose={onClose}
       footer={
-        <button type="button" className={s.primary} disabled={(!text.trim() && !items.length && !pollReady) || (poll !== null && !pollReady) || save.isPending} onClick={() => save.mutate()}>
+        <button type="button" className={s.primary} disabled={(isSong ? !songReady : !text.trim() && !items.length && !pollReady) || (poll !== null && !pollReady) || save.isPending} onClick={() => save.mutate()}>
           {post ? t("save") : t("publish")}
         </button>
       }
     >
       <div className={s.form}>
-        <textarea className={s.input} rows={6} maxLength={8000} placeholder={t("postPlaceholder")} value={text} onChange={(e) => setText(e.target.value)} />
+        <div className={s.tabsRow} role="group">
+          <button type="button" className={s.chip} aria-pressed={!isSong} onClick={() => setSong(false)}>
+            {tSongs("typePost")}
+          </button>
+          <button type="button" className={s.chip} aria-pressed={isSong} onClick={() => setSong(true)}>
+            {tSongs("typeSong")}
+          </button>
+        </div>
+        {isSong ? <SongEditor value={song} onChange={setSongData} /> : null}
+        <textarea className={s.input} rows={isSong ? 3 : 6} maxLength={8000} placeholder={isSong ? tSongs("description") : t("postPlaceholder")} value={text} onChange={(e) => setText(e.target.value)} />
         <label className={s.field}>
           <span>{t("access")}</span>
           <select className={s.input} value={access} onChange={(e) => setAccess(e.target.value as ChannelAccess)}>
@@ -139,7 +167,7 @@ export default function PostComposer({ channel, post, onClose, sections, default
                 <Trash2 size={16} aria-hidden />
               </button>
             </div>
-            {item.type === "audio" ? (
+            {item.type === "audio" && !(isSong && item.assetId === firstAudio?.assetId) ? (
               <>
                 <input className={s.input} placeholder={t("trackTitle")} maxLength={160} value={item.title} onChange={(e) => patch(item.assetId, { title: e.target.value })} />
                 <input className={s.input} placeholder={t("artist")} maxLength={160} value={item.artist} onChange={(e) => patch(item.assetId, { artist: e.target.value })} />
@@ -160,6 +188,14 @@ export default function PostComposer({ channel, post, onClose, sections, default
 
         <Uploader channel={channel} kind="image" access={access} multiple label={t("addImages")} onDone={(u, _f, localUrl) => add("image", u.assetId, { preview: localUrl })} />
         <Uploader channel={channel} kind="audio" access={access} label={t("addAudio")} onDone={(u, file) => add("audio", u.assetId, { title: file.name.replace(/\.[^.]+$/, "").slice(0, 160) })} />
+        {isSong ? (
+          <>
+            <button type="button" className={s.secondary} aria-pressed={preview} onClick={() => setPreview((v) => !v)}>
+              {tSongs("preview")}
+            </button>
+            {preview ? <SongCard preview song={song} cover={firstImage?.preview ?? firstAudio?.coverPreview} /> : null}
+          </>
+        ) : null}
         {save.isError ? <p className={s.error} role="alert">{errorText(save.error)}</p> : null}
       </div>
     </Sheet>

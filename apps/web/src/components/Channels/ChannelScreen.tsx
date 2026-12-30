@@ -16,6 +16,7 @@ import CardsEditor from "./CardsEditor";
 import ChannelShare from "./ChannelShare";
 import ChannelMenu, { type MenuItem } from "./ChannelMenu";
 import Collections from "./Collections";
+import Songbook from "@/components/Songs/Songbook";
 import DesignEditor from "./DesignEditor";
 import SectionsEditor from "./SectionsEditor";
 import ChannelForm from "./ChannelForm";
@@ -28,6 +29,7 @@ import s from "./Channels.module.scss";
 type Feed = { nextCursor: string | null; posts: ChannelPost[] };
 type Panel = "settings" | "design" | "sections" | "cards" | "members" | "compose" | null;
 const COLLECTIONS = "collections";
+const SONGS = "songs";
 
 export default function ChannelScreen({ username }: { username: string }) {
   const t = useTranslations("channels");
@@ -42,7 +44,7 @@ export default function ChannelScreen({ username }: { username: string }) {
   const playingCollection = Boolean(currentTrack?.roomId?.startsWith("collection:"));
   const [tab, setTab] = useState("");
   const [expanded, setExpanded] = useState(false);
-  const section = tab === COLLECTIONS ? "" : tab;
+  const section = tab === COLLECTIONS || tab === SONGS ? "" : tab;
   useMyChannels();
   // ссылку открыл не вошедший: после входа вернёмся к каналу
   useEffect(() => {
@@ -158,6 +160,7 @@ export default function ChannelScreen({ username }: { username: string }) {
   const owner = channel.role === "OWNER";
   const backdrop = backdropOf(channel.design);
   const showCollections = channel.collections > 0 || staff;
+  const showSongs = channel.songs > 0;
   const menu: MenuItem[] = [
     ...(owner
       ? [
@@ -238,7 +241,7 @@ export default function ChannelScreen({ username }: { username: string }) {
 
       {channel.sliderEnabled ? <Slider cards={channel.cards} channelTitle={channel.title} size={channel.sliderSize} auto={channel.sliderAuto} onOpenPost={(id) => router.push(`/channels/${channel.username}?post=${id}`)} /> : null}
 
-      {!single && (channel.sections.length || showCollections) ? (
+      {!single && (channel.sections.length || showCollections || showSongs) ? (
         <nav className={s.tabsRow} aria-label={t("sections")}>
           <button type="button" className={s.chip} aria-pressed={tab === ""} onClick={() => setTab("")}>
             {t("home")}
@@ -249,6 +252,11 @@ export default function ChannelScreen({ username }: { username: string }) {
               {x.title}
             </button>
           ))}
+          {showSongs ? (
+            <button type="button" className={s.chip} aria-pressed={tab === SONGS} onClick={() => setTab(SONGS)}>
+              {t("songsTab")}
+            </button>
+          ) : null}
           {showCollections ? (
             <button type="button" className={s.chip} aria-pressed={tab === COLLECTIONS} onClick={() => setTab(COLLECTIONS)}>
               {t("collections")}
@@ -259,6 +267,8 @@ export default function ChannelScreen({ username }: { username: string }) {
 
       {tab === COLLECTIONS && !single ? (
         <Collections channel={channel} staff={staff} invite={invite} />
+      ) : tab === SONGS && !single ? (
+        <Songbook channel={channel} invite={invite} />
       ) : (
         <>
           {staff ? (
