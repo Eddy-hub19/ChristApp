@@ -16,7 +16,7 @@ type Props = {
 export default function LikeSheep({ count, label, onOpen }: Props) {
   if (count <= 0) return null;
   return (
-    <button type="button" className={styles.likeSheep} onClick={onOpen} aria-label={label} title={label} data-testid="like-sheep">
+    <button type="button" className={styles.likeSheep} onClick={onOpen} aria-label={label} title={label} data-testid="like-sheep" data-header-plain>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img key="sheep" src="/sheep-bubble.webp" alt="" className={styles.likeSheepImg} draggable={false} data-testid="like-sheep-img" />
       <span className={styles.likeHeart} aria-hidden>

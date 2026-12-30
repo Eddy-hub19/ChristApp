@@ -134,6 +134,20 @@
   -webkit-line-clamp: 2;
 }
 
+.postText {
+  white-space: pre-line;
+  -webkit-line-clamp: 4;
+}
+
+.track {
+  margin-top: 4px;
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .skeleton {
   width: 70%;
   height: 12px;

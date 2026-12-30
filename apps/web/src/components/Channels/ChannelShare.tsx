@@ -13,15 +13,16 @@ import { shareUrl } from "@/lib/share/links";
 import s from "./Channels.module.scss";
 
 type Props = { path: string; title: string };
+type ButtonProps = Props & { className?: string; iconSize?: number };
 
-/** «Поделиться» каналом: отправка другу или в группу внутри приложения, ниже - обычная ссылка наружу. */
-export default function ChannelShare({ path, title }: Props) {
+/** «Поделиться» каналом или его публикацией: отправка другу или в группу внутри приложения, ниже - обычная ссылка наружу. */
+export default function ChannelShare({ path, title, className = s.round, iconSize = 18 }: ButtonProps) {
   const t = useTranslations("channels");
   const [open, setOpen] = useState(false);
   return (
     <>
-      <button type="button" className={s.round} onClick={() => setOpen(true)} aria-label={t("shareAction")} title={t("shareAction")}>
-        <Share2 size={18} aria-hidden />
+      <button type="button" className={className} onClick={() => setOpen(true)} aria-label={t("shareAction")} title={t("shareAction")}>
+        <Share2 size={iconSize} aria-hidden />
       </button>
       {open ? (
         <Sheet open title={t("shareTo")} onClose={() => setOpen(false)}>
@@ -87,10 +88,16 @@ function ChatPicker({ path, title }: Props) {
       {targets?.length === 0 ? <p className={s.hint}>{t("shareNoChats")}</p> : null}
       <ul className={s.shareList}>
         {targets?.map((target) => (
-          <li key={target.roomId}>
-            <button type="button" className={s.secondary} disabled={sending !== null || sent.includes(target.roomId)} onClick={() => void pick(target)}>
-              <span>{target.title}</span>
-              {sent.includes(target.roomId) ? <small>{t("shareSent")}</small> : sending === target.roomId ? <small>…</small> : null}
+          <li key={target.roomId} className={s.shareRow}>
+            <span className={s.shareName}>{target.title}</span>
+            <button
+              type="button"
+              className={s.secondary}
+              disabled={sending !== null || sent.includes(target.roomId)}
+              onClick={() => void pick(target)}
+              aria-label={`${sent.includes(target.roomId) ? t("shareSent") : t("shareSend")}: ${target.title}`}
+            >
+              {sent.includes(target.roomId) ? t("shareSent") : sending === target.roomId ? "…" : t("shareSend")}
             </button>
           </li>
         ))}
