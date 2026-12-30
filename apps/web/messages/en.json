@@ -527,6 +527,30 @@
     "on": "On",
     "off": "Off"
   },
+  "liveEffects": {
+    "title": "Live effects",
+    "hint": "Turn on several effects at once and tune each one. They play over any background.",
+    "hintFree": "Tap a picture to preview an effect for 10 seconds. Keeping it on requires VIP.",
+    "reducedMotion": "Reduce Motion is on: calm effects are shown still and falling ones are hidden.",
+    "disableAll": "Turn off all effects",
+    "previewOf": "Preview: {name}",
+    "previewing": "Previewing…",
+    "intensity": "Intensity",
+    "speed": "Speed",
+    "opacity": "Opacity",
+    "items": {
+      "snow": "Snowfall",
+      "stars": "Stars",
+      "fireflies": "Fireflies",
+      "fog": "Fog",
+      "rain": "Rain",
+      "aurora": "Northern lights",
+      "leaves": "Autumn leaves",
+      "petals": "Petals",
+      "sparks": "Golden sparks",
+      "dust": "Cosmic dust"
+    }
+  },
   "designBackground": {
     "brightness": "Background brightness",
     "brightnessReset": "Reset",
