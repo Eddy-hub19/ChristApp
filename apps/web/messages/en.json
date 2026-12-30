@@ -1289,6 +1289,11 @@
       "guess": "Guess",
       "doodle": "Jumper"
     },
+    "allChats": {
+      "title": "All chats",
+      "count": "{count, plural, one {# chat} other {# chats}}",
+      "unread": "Unread: {count}"
+    },
     "tabs": {
       "aria": "Chat sections",
       "personal": "Personal",

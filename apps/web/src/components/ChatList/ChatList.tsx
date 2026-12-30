@@ -27,6 +27,7 @@ import { useAdminAccess } from "@/lib/queries/adminAccess";
 import AppUpdates from "@/components/AppUpdates/AppUpdates";
 import { Link } from "@/i18n/navigation";
 import styles from "@/components/ChatList/ChatList.module.scss";
+import PersonalChatsGroup from "@/components/ChatList/PersonalChatsGroup";
 import AvatarWithFallback from "@/components/AvatarWithFallback/AvatarWithFallback";
 import FlockResumeBanner from "@/components/FlockMiniGame/FlockResumeBanner";
 import AnnouncementBanner from "@/components/AnnouncementBanner/AnnouncementBanner";
@@ -735,319 +736,321 @@ const ChatList = ({
 
         {tab === "channels" ? <ChannelsPanel /> : null}
 
-        <ul key={tab} hidden={tab === "channels"} id={tab === "channels" ? undefined : "chat-tab-panel"} role="tabpanel" aria-labelledby={`chat-tab-${tab}`} className={styles.chatList}>
-          {isLoading
-            ? Array.from({ length: 6 }, (_, index) => (
-                <li
-                  key={`chat-skeleton-${index}`}
-                  className={styles.chatItemSkeleton}
-                  aria-hidden
-                >
-                  <span className={styles.chatItemSkeletonAvatar} />
-                  <div className={styles.chatItemSkeletonBody}>
-                    <span className={styles.chatItemSkeletonTitle} />
-                    <span className={styles.chatItemSkeletonPreview} />
-                  </div>
-                </li>
-              ))
-            : null}
+        <PersonalChatsGroup chats={list} enabled={tab === "personal" && !isLoading && !normalizedSearch && list.length > 0}>
+          <ul key={tab} hidden={tab === "channels"} id={tab === "channels" ? undefined : "chat-tab-panel"} role="tabpanel" aria-labelledby={`chat-tab-${tab}`} className={styles.chatList}>
+            {isLoading
+              ? Array.from({ length: 6 }, (_, index) => (
+                  <li
+                    key={`chat-skeleton-${index}`}
+                    className={styles.chatItemSkeleton}
+                    aria-hidden
+                  >
+                    <span className={styles.chatItemSkeletonAvatar} />
+                    <div className={styles.chatItemSkeletonBody}>
+                      <span className={styles.chatItemSkeletonTitle} />
+                      <span className={styles.chatItemSkeletonPreview} />
+                    </div>
+                  </li>
+                ))
+              : null}
 
-          {!isLoading && filteredChatList.length === 0 && normalizedSearch ? (
-            <li className={styles.chatListNoResults}>{t("listNoResults")}</li>
-          ) : null}
+            {!isLoading && filteredChatList.length === 0 && normalizedSearch ? (
+              <li className={styles.chatListNoResults}>{t("listNoResults")}</li>
+            ) : null}
 
-          {!isLoading && filteredChatList.length === 0 && !normalizedSearch ? (
-            <li className={styles.chatListNoResults}>{t(`tabs.empty.${tab}`)}</li>
-          ) : null}
+            {!isLoading && filteredChatList.length === 0 && !normalizedSearch ? (
+              <li className={styles.chatListNoResults}>{t(`tabs.empty.${tab}`)}</li>
+            ) : null}
 
-          {!isLoading &&
-            filteredChatList.map((chat, index) => (
-              <Fragment key={chat.id}>
-                <li
-                  key={chat.id}
-                  className={styles.chatItem}
-                  data-chat-item-id={chat.id}
-                  data-has-chat-menu={
-                    Boolean(chat.deletable && onDeleteChat) ? "" : undefined
-                  }
-                  data-menu-open={openMenuId === chat.id ? "" : undefined}
-                  data-swipe-open={
-                    Boolean(chat.deletable && onDeleteChat) &&
-                    (swipeOpenChatId === chat.id || openMenuId === chat.id)
-                      ? ""
-                      : undefined
-                  }
-                >
-                  {(() => {
-                    const unreadCount =
-                      typeof chat.unread === "number"
-                        ? chat.unread
-                        : chat.unread
-                          ? 1
-                          : 0;
-                    const isCompactPreviewRow = chat.id !== GLOBAL_ROOM_ID;
-                    const showMenu = Boolean(chat.deletable && onDeleteChat);
-                    const menuOpen = openMenuId === chat.id;
-                    const closeSwipeOnMainTap = (
-                      event: MouseEvent<HTMLAnchorElement | HTMLDivElement>,
-                    ) => {
-                      if (!showMenu) {
-                        return;
-                      }
-                      if (openMenuId === chat.id) {
-                        return;
-                      }
-                      if (swipeOpenChatId !== chat.id) {
-                        return;
-                      }
-                      event.preventDefault();
-                      event.stopPropagation();
-                      setSwipeOpenChatId(null);
-                    };
-                    const safeTitle = toRenderText(chat.title);
-                    const safeTimeLabel = toRenderText(chat.timeLabel);
-                    const weekdayLabel = getWeekdayLabel(chat.lastActivityAt);
-                    const chatTimeLabel =
-                      safeTimeLabel && weekdayLabel
-                        ? `${safeTimeLabel}, ${weekdayLabel}`
-                        : safeTimeLabel || weekdayLabel;
-                    const safePreview = toRenderText(chat.preview);
-                    const presenceSubtitle =
-                      chat.id !== GLOBAL_ROOM_ID &&
-                      chat.id !== SHARE_WITH_JESUS_CHAT_ID &&
-                      !chat.isOnline &&
-                      chat.lastSeenAt
-                        ? formatLastSeenRelative(chat.lastSeenAt, nowMs, {
-                            justNow: () => t("lastSeenJustNow"),
-                            minutes: (n) => t("lastSeenMinutes", { count: n }),
-                            hours: (n) => t("lastSeenHours", { count: n }),
-                            days: (n) => t("lastSeenDays", { count: n }),
-                          })
-                        : "";
+            {!isLoading &&
+              filteredChatList.map((chat, index) => (
+                <Fragment key={chat.id}>
+                  <li
+                    key={chat.id}
+                    className={styles.chatItem}
+                    data-chat-item-id={chat.id}
+                    data-has-chat-menu={
+                      Boolean(chat.deletable && onDeleteChat) ? "" : undefined
+                    }
+                    data-menu-open={openMenuId === chat.id ? "" : undefined}
+                    data-swipe-open={
+                      Boolean(chat.deletable && onDeleteChat) &&
+                      (swipeOpenChatId === chat.id || openMenuId === chat.id)
+                        ? ""
+                        : undefined
+                    }
+                  >
+                    {(() => {
+                      const unreadCount =
+                        typeof chat.unread === "number"
+                          ? chat.unread
+                          : chat.unread
+                            ? 1
+                            : 0;
+                      const isCompactPreviewRow = chat.id !== GLOBAL_ROOM_ID;
+                      const showMenu = Boolean(chat.deletable && onDeleteChat);
+                      const menuOpen = openMenuId === chat.id;
+                      const closeSwipeOnMainTap = (
+                        event: MouseEvent<HTMLAnchorElement | HTMLDivElement>,
+                      ) => {
+                        if (!showMenu) {
+                          return;
+                        }
+                        if (openMenuId === chat.id) {
+                          return;
+                        }
+                        if (swipeOpenChatId !== chat.id) {
+                          return;
+                        }
+                        event.preventDefault();
+                        event.stopPropagation();
+                        setSwipeOpenChatId(null);
+                      };
+                      const safeTitle = toRenderText(chat.title);
+                      const safeTimeLabel = toRenderText(chat.timeLabel);
+                      const weekdayLabel = getWeekdayLabel(chat.lastActivityAt);
+                      const chatTimeLabel =
+                        safeTimeLabel && weekdayLabel
+                          ? `${safeTimeLabel}, ${weekdayLabel}`
+                          : safeTimeLabel || weekdayLabel;
+                      const safePreview = toRenderText(chat.preview);
+                      const presenceSubtitle =
+                        chat.id !== GLOBAL_ROOM_ID &&
+                        chat.id !== SHARE_WITH_JESUS_CHAT_ID &&
+                        !chat.isOnline &&
+                        chat.lastSeenAt
+                          ? formatLastSeenRelative(chat.lastSeenAt, nowMs, {
+                              justNow: () => t("lastSeenJustNow"),
+                              minutes: (n) => t("lastSeenMinutes", { count: n }),
+                              hours: (n) => t("lastSeenHours", { count: n }),
+                              days: (n) => t("lastSeenDays", { count: n }),
+                            })
+                          : "";
 
-                    const mainInner = (
-                      <>
-                        <div
-                          className={
-                            chat.isOnline
-                              ? `${styles.avatarWrapper} ${styles.avatarWrapperOnline}`
-                              : styles.avatarWrapper
-                          }
-                          title={chat.isOnline ? t("onlineTitle") : undefined}
-                        >
-                          <span className={styles.avatarCircle}>
-                            <AvatarWithFallback
-                              src={chat.avatarImage}
-                              initials={chat.avatarInitials ?? "?"}
-                              colorSeed={chat.id}
-                              width={40}
-                              height={40}
-                              imageClassName={
-                                chat.avatarClass
-                                  ? `${styles.avatarImage} ${chat.avatarClass}`
-                                  : styles.avatarImage
-                              }
-                              fallbackClassName={styles.avatarInitials}
-                            />
-                          </span>
-                          {chat.isOnline ? (
-                            <span
-                              className={styles.avatarOnlineDot}
-                              aria-hidden
-                            />
-                          ) : null}
-                        </div>
-                        <div className={styles.chatInfo}>
-                          <div className={styles.titleBlock}>
-                            <div className={styles.titleRow}>
+                      const mainInner = (
+                        <>
+                          <div
+                            className={
+                              chat.isOnline
+                                ? `${styles.avatarWrapper} ${styles.avatarWrapperOnline}`
+                                : styles.avatarWrapper
+                            }
+                            title={chat.isOnline ? t("onlineTitle") : undefined}
+                          >
+                            <span className={styles.avatarCircle}>
+                              <AvatarWithFallback
+                                src={chat.avatarImage}
+                                initials={chat.avatarInitials ?? "?"}
+                                colorSeed={chat.id}
+                                width={40}
+                                height={40}
+                                imageClassName={
+                                  chat.avatarClass
+                                    ? `${styles.avatarImage} ${chat.avatarClass}`
+                                    : styles.avatarImage
+                                }
+                                fallbackClassName={styles.avatarInitials}
+                              />
+                            </span>
+                            {chat.isOnline ? (
+                              <span
+                                className={styles.avatarOnlineDot}
+                                aria-hidden
+                              />
+                            ) : null}
+                          </div>
+                          <div className={styles.chatInfo}>
+                            <div className={styles.titleBlock}>
+                              <div className={styles.titleRow}>
+                                {chat.titleLoading ? (
+                                  <span
+                                    className={styles.chatInlineSkeletonTitle}
+                                    aria-hidden
+                                  />
+                                ) : (
+                                  <h3 className={styles.title}>{safeTitle}</h3>
+                                )}
+                              </div>
+                              <span className={styles.chatTime}>
+                                {chat.lastOwnStatus ? (
+                                  <ReadTicks
+                                    status={chat.lastOwnStatus}
+                                    label={t(
+                                      chat.lastOwnStatus === "read"
+                                        ? "messageReadTick"
+                                        : "messageSentTick",
+                                    )}
+                                  />
+                                ) : null}
+                                {chatTimeLabel}
+                              </span>
+                            </div>
+                            {chat.activity ? (
+                              <p className={`${styles.presenceSubtitle} ${styles.activitySubtitle}`}>
+                                {chat.activity}
+                              </p>
+                            ) : presenceSubtitle ? (
+                              <p className={styles.presenceSubtitle}>
+                                {presenceSubtitle}
+                              </p>
+                            ) : null}
+
+                            <div className={styles.previewRow}>
                               {chat.titleLoading ? (
                                 <span
-                                  className={styles.chatInlineSkeletonTitle}
+                                  className={styles.chatInlineSkeletonPreview}
                                   aria-hidden
                                 />
                               ) : (
-                                <h3 className={styles.title}>{safeTitle}</h3>
+                                <p
+                                  className={
+                                    isCompactPreviewRow
+                                      ? `${styles.chatPreview} ${styles.chatPreviewDirect}`
+                                      : styles.chatPreview
+                                  }
+                                >
+                                  {safePreview}
+                                </p>
                               )}
-                            </div>
-                            <span className={styles.chatTime}>
-                              {chat.lastOwnStatus ? (
-                                <ReadTicks
-                                  status={chat.lastOwnStatus}
-                                  label={t(
-                                    chat.lastOwnStatus === "read"
-                                      ? "messageReadTick"
-                                      : "messageSentTick",
-                                  )}
-                                />
+                              {unreadCount > 0 ? (
+                                <span className={styles.unreadBadge}>
+                                  {formatUnreadCount(unreadCount)}
+                                </span>
                               ) : null}
-                              {chatTimeLabel}
-                            </span>
+                            </div>
                           </div>
-                          {chat.activity ? (
-                            <p className={`${styles.presenceSubtitle} ${styles.activitySubtitle}`}>
-                              {chat.activity}
-                            </p>
-                          ) : presenceSubtitle ? (
-                            <p className={styles.presenceSubtitle}>
-                              {presenceSubtitle}
-                            </p>
-                          ) : null}
-
-                          <div className={styles.previewRow}>
-                            {chat.titleLoading ? (
-                              <span
-                                className={styles.chatInlineSkeletonPreview}
-                                aria-hidden
-                              />
-                            ) : (
-                              <p
-                                className={
-                                  isCompactPreviewRow
-                                    ? `${styles.chatPreview} ${styles.chatPreviewDirect}`
-                                    : styles.chatPreview
-                                }
-                              >
-                                {safePreview}
-                              </p>
-                            )}
-                            {unreadCount > 0 ? (
-                              <span className={styles.unreadBadge}>
-                                {formatUnreadCount(unreadCount)}
-                              </span>
-                            ) : null}
-                          </div>
-                        </div>
-                      </>
-                    );
-
-                    const linkOrStatic =
-                      chat.href != null && chat.href !== "" ? (
-                        <Link
-                          href={chat.href}
-                          className={styles.chatItemMainLink}
-                          onMouseEnter={() => onPrefetchChat?.(chat.id)}
-                          onFocus={() => onPrefetchChat?.(chat.id)}
-                          onTouchStart={() => onPrefetchChat?.(chat.id)}
-                          onClickCapture={closeSwipeOnMainTap}
-                          onClick={(event) => {
-                            if (!chat.onOpen) return;
-                            event.preventDefault();
-                            chat.onOpen();
-                          }}
-                        >
-                          {mainInner}
-                        </Link>
-                      ) : (
-                        <div
-                          className={styles.chatItemMainLink}
-                          onClickCapture={closeSwipeOnMainTap}
-                        >
-                          {mainInner}
-                        </div>
+                        </>
                       );
 
-                    return (
-                      <div className={styles.chatItemWrapper}>
-                        <div className={styles.chatItemContent}>
-                          <div
-                            className={styles.chatItemSwipeClip}
-                            onTouchStart={
-                              showMenu
-                                ? (e) => handleSwipeTouchStart(chat.id, e)
-                                : undefined
-                            }
-                            onTouchMove={
-                              showMenu
-                                ? (e) => handleSwipeTouchMove(chat.id, e)
-                                : undefined
-                            }
-                            onTouchEnd={
-                              showMenu
-                                ? (e) => handleSwipeTouchEnd(chat.id, e)
-                                : undefined
-                            }
-                            onTouchCancel={
-                              showMenu
-                                ? () => handleSwipeTouchCancel(chat.id)
-                                : undefined
-                            }
+                      const linkOrStatic =
+                        chat.href != null && chat.href !== "" ? (
+                          <Link
+                            href={chat.href}
+                            className={styles.chatItemMainLink}
+                            onMouseEnter={() => onPrefetchChat?.(chat.id)}
+                            onFocus={() => onPrefetchChat?.(chat.id)}
+                            onTouchStart={() => onPrefetchChat?.(chat.id)}
+                            onClickCapture={closeSwipeOnMainTap}
+                            onClick={(event) => {
+                              if (!chat.onOpen) return;
+                              event.preventDefault();
+                              chat.onOpen();
+                            }}
                           >
-                            <div className={styles.chatItemSwipeTrack}>
-                              {linkOrStatic}
-                              {showMenu ? (
-                                <div
-                                  className={styles.chatItemMenuWrap}
-                                  data-open={menuOpen ? "true" : undefined}
-                                >
-                                  <button
-                                    type="button"
-                                    ref={menuOpen ? menuTriggerRef : undefined}
-                                    className={styles.chatItemMenuButton}
-                                    aria-label={t("chatMenuAria")}
-                                    aria-haspopup="menu"
-                                    aria-expanded={menuOpen}
-                                    onClick={(event) => {
-                                      event.preventDefault();
-                                      event.stopPropagation();
-                                      setOpenMenuId((current) =>
-                                        current === chat.id ? null : chat.id,
-                                      );
-                                    }}
+                            {mainInner}
+                          </Link>
+                        ) : (
+                          <div
+                            className={styles.chatItemMainLink}
+                            onClickCapture={closeSwipeOnMainTap}
+                          >
+                            {mainInner}
+                          </div>
+                        );
+
+                      return (
+                        <div className={styles.chatItemWrapper}>
+                          <div className={styles.chatItemContent}>
+                            <div
+                              className={styles.chatItemSwipeClip}
+                              onTouchStart={
+                                showMenu
+                                  ? (e) => handleSwipeTouchStart(chat.id, e)
+                                  : undefined
+                              }
+                              onTouchMove={
+                                showMenu
+                                  ? (e) => handleSwipeTouchMove(chat.id, e)
+                                  : undefined
+                              }
+                              onTouchEnd={
+                                showMenu
+                                  ? (e) => handleSwipeTouchEnd(chat.id, e)
+                                  : undefined
+                              }
+                              onTouchCancel={
+                                showMenu
+                                  ? () => handleSwipeTouchCancel(chat.id)
+                                  : undefined
+                              }
+                            >
+                              <div className={styles.chatItemSwipeTrack}>
+                                {linkOrStatic}
+                                {showMenu ? (
+                                  <div
+                                    className={styles.chatItemMenuWrap}
+                                    data-open={menuOpen ? "true" : undefined}
                                   >
-                                    ⋯
-                                  </button>
-                                  {menuOpen ? (
-                                    <div
-                                      ref={menuRef}
-                                      className={styles.chatItemMenu}
-                                      role="menu"
+                                    <button
+                                      type="button"
+                                      ref={menuOpen ? menuTriggerRef : undefined}
+                                      className={styles.chatItemMenuButton}
+                                      aria-label={t("chatMenuAria")}
+                                      aria-haspopup="menu"
+                                      aria-expanded={menuOpen}
+                                      onClick={(event) => {
+                                        event.preventDefault();
+                                        event.stopPropagation();
+                                        setOpenMenuId((current) =>
+                                          current === chat.id ? null : chat.id,
+                                        );
+                                      }}
                                     >
-                                      <button
-                                        type="button"
-                                        role="menuitem"
-                                        className={styles.chatItemMenuItem}
-                                        onClick={(event) => {
-                                          event.preventDefault();
-                                          event.stopPropagation();
-                                          setOpenMenuId(null);
-                                          if (
-                                            window.confirm(
-                                              t("deleteChatConfirm"),
-                                            )
-                                          ) {
-                                            onDeleteChat?.(chat.id);
-                                          }
-                                        }}
+                                      ⋯
+                                    </button>
+                                    {menuOpen ? (
+                                      <div
+                                        ref={menuRef}
+                                        className={styles.chatItemMenu}
+                                        role="menu"
                                       >
-                                        {t("deleteChat")}
-                                      </button>
-                                    </div>
-                                  ) : null}
-                                </div>
-                              ) : null}
+                                        <button
+                                          type="button"
+                                          role="menuitem"
+                                          className={styles.chatItemMenuItem}
+                                          onClick={(event) => {
+                                            event.preventDefault();
+                                            event.stopPropagation();
+                                            setOpenMenuId(null);
+                                            if (
+                                              window.confirm(
+                                                t("deleteChatConfirm"),
+                                              )
+                                            ) {
+                                              onDeleteChat?.(chat.id);
+                                            }
+                                          }}
+                                        >
+                                          {t("deleteChat")}
+                                        </button>
+                                      </div>
+                                    ) : null}
+                                  </div>
+                                ) : null}
+                              </div>
                             </div>
                           </div>
                         </div>
-                      </div>
-                    );
-                  })()}
-                </li>
-                {recentSplitIndex !== null && index === recentSplitIndex - 1 ? (
-                  <li
-                    key="recent-divider"
-                    className={styles.recentDivider}
-                    aria-label={t("recentDividerAria")}
-                  >
-                    <span className={styles.recentDividerLine} aria-hidden />
-                    <span className={styles.recentDividerLabel}>
-                      {t("recentDividerLabel")}
-                    </span>
-                    <span className={styles.recentDividerLine} aria-hidden />
+                      );
+                    })()}
                   </li>
-                ) : null}
-              </Fragment>
-            ))}
-        </ul>
+                  {recentSplitIndex !== null && index === recentSplitIndex - 1 ? (
+                    <li
+                      key="recent-divider"
+                      className={styles.recentDivider}
+                      aria-label={t("recentDividerAria")}
+                    >
+                      <span className={styles.recentDividerLine} aria-hidden />
+                      <span className={styles.recentDividerLabel}>
+                        {t("recentDividerLabel")}
+                      </span>
+                      <span className={styles.recentDividerLine} aria-hidden />
+                    </li>
+                  ) : null}
+                </Fragment>
+              ))}
+          </ul>
+        </PersonalChatsGroup>
       </div>
     </section>
   );

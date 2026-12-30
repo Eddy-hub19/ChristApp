@@ -1289,6 +1289,11 @@
       "guess": "Угадайка",
       "doodle": "Прыгалка"
     },
+    "allChats": {
+      "title": "Все чаты",
+      "count": "{count, plural, one {# чат} few {# чата} many {# чатов} other {# чата}}",
+      "unread": "Непрочитанных: {count}"
+    },
     "tabs": {
       "aria": "Разделы чатов",
       "personal": "Личные",

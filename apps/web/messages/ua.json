@@ -1289,6 +1289,11 @@
       "guess": "Вгадайка",
       "doodle": "Стрибалка"
     },
+    "allChats": {
+      "title": "Усі чати",
+      "count": "{count, plural, one {# чат} few {# чати} many {# чатів} other {# чату}}",
+      "unread": "Непрочитаних: {count}"
+    },
     "tabs": {
       "aria": "Розділи чатів",
       "personal": "Особисті",
