@@ -1,0 +1,209 @@
+.sheep {
+  display: block;
+  overflow: visible;
+  --wool: #fffaf0;
+  --ink: #3a2a1c;
+}
+
+.shadow {
+  fill: #000;
+  opacity: 0.24;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.legs {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 11;
+  stroke-linecap: round;
+}
+
+.wool {
+  fill: var(--wool);
+  stroke: var(--ink);
+  stroke-width: 4;
+}
+
+.fill {
+  fill: var(--wool);
+}
+
+.ear {
+  fill: #e6c18c;
+  stroke: var(--ink);
+  stroke-width: 3.5;
+  transform-box: fill-box;
+}
+
+.earLeft {
+  transform-origin: 100% 50%;
+  rotate: -20deg;
+  animation: twitch 5.2s ease-in-out infinite;
+}
+
+.earRight {
+  transform-origin: 0 50%;
+  rotate: 20deg;
+  animation: twitch 5.2s ease-in-out 1.7s infinite reverse;
+}
+
+.face {
+  fill: #f3d9b1;
+  stroke: var(--ink);
+  stroke-width: 4;
+}
+
+.cheek {
+  fill: #ff9fb2;
+  opacity: 0.75;
+}
+
+.eyes {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: blink 4.4s infinite;
+}
+
+.look {
+  translate: calc(var(--px, 0) * 3px) calc(var(--py, 0) * 2px);
+  transition: translate 0.25s ease-out;
+}
+
+.eye {
+  fill: var(--ink);
+}
+
+.glint {
+  fill: #fff;
+}
+
+.smile {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 4;
+  stroke-linecap: round;
+}
+
+.curl {
+  fill: var(--wool);
+  stroke: var(--ink);
+  stroke-width: 3.5;
+  stroke-linejoin: round;
+}
+
+.crown {
+  fill: #f6c454;
+  stroke: var(--ink);
+  stroke-width: 3.5;
+  stroke-linejoin: round;
+
+  circle {
+    fill: #e0566f;
+  }
+}
+
+.phones {
+  path {
+    fill: none;
+    stroke: #6c5bb8;
+    stroke-width: 8;
+    stroke-linecap: round;
+  }
+
+  rect {
+    fill: #8f7ee0;
+    stroke: var(--ink);
+    stroke-width: 3.5;
+  }
+}
+
+.scarf {
+  fill: #c8434f;
+  stroke: var(--ink);
+  stroke-width: 3.5;
+  stroke-linejoin: round;
+}
+
+.breathe,
+.head,
+.tail {
+  transform-box: fill-box;
+}
+
+.breathe {
+  transform-origin: 50% 100%;
+  animation: breathe 3.6s ease-in-out infinite;
+}
+
+.head {
+  transform-origin: 50% 80%;
+  animation: tilt 7s ease-in-out infinite;
+}
+
+.tail {
+  transform-origin: 0 50%;
+  animation: wag 2.4s ease-in-out infinite;
+}
+
+.hop {
+  .body {
+    animation: hop 1.8s cubic-bezier(0.3, 0.7, 0.4, 1) infinite;
+    transform-box: fill-box;
+    transform-origin: 50% 100%;
+  }
+
+  .shadow {
+    animation: shadow 1.8s cubic-bezier(0.3, 0.7, 0.4, 1) infinite;
+  }
+}
+
+@keyframes blink {
+  0%, 92%, 100% { transform: scaleY(1); }
+  95% { transform: scaleY(0.08); }
+}
+
+@keyframes twitch {
+  0%, 80%, 100% { transform: rotate(0); }
+  86% { transform: rotate(-12deg); }
+  92% { transform: rotate(6deg); }
+}
+
+@keyframes breathe {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.025, 0.985); }
+}
+
+@keyframes tilt {
+  0%, 55%, 100% { transform: rotate(0); }
+  65%, 80% { transform: rotate(-4deg); }
+}
+
+@keyframes wag {
+  0%, 60%, 100% { transform: rotate(0); }
+  70%, 86% { transform: rotate(16deg); }
+  78% { transform: rotate(-10deg); }
+}
+
+@keyframes hop {
+  0%, 45%, 100% { transform: none; }
+  10% { transform: scale(1.06, 0.92); }
+  25% { transform: translateY(-26px) scale(0.97, 1.04); }
+  40% { transform: scale(1.05, 0.94); }
+}
+
+@keyframes shadow {
+  0%, 45%, 100% { transform: scale(1); }
+  25% { transform: scale(0.72); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sheep * {
+    animation: none !important;
+    transition: none;
+  }
+
+  .look {
+    translate: none;
+  }
+}
