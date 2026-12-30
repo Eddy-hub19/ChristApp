@@ -1,4 +1,5 @@
 import { isleGoal } from "./kingdomIsleGoal";
+import { HELPER_NEAR, HELPER_SITE, helperFrom, type HelperView } from "./kingdomHelper";
 import { BIRD_FALL_MS, BIRD_LIFE_MS, EAGLE_CARRY, EAGLE_DIVE, eaglePos, type EagleView, FEATHER_LIFE_MS, FEATHER_PICK_MS, type BirdView, type FeatherView } from "./kingdomBirds";
 import { STORM_REACH, STORM_SPOTS } from "./kingdomStorm";
 import { type WeatherRow } from "./kingdomWeather";
@@ -399,6 +400,8 @@ export interface WelcomeMsg {
   armory?: [number, number, number];
   /** Что лежит на земле: [id, x, y, код]. */
   loot?: [number, number, number, string][];
+  /** Строка помощника (см. `helperFrom`). */
+  helper?: (string | number)[];
   /** VIP-крылья: статус, надеты ли, остаток полёта и перезарядки (мс). */
   wings?: { vip: boolean; on: boolean; fly: number; cd: number };
   code: string;
@@ -1518,6 +1521,14 @@ export class KingdomWorld {
   chat: { slot: number; text: string }[] = [];
   /** Сколько сообщений пришло всего (растёт всегда, в отличие от длины обрезаемого журнала): по нему HUD перерисовывает чат. */
   chatTotal = 0;
+  /** Помощник королевства; виден, когда построен его домик. */
+  helper: HelperView | null = null;
+  onHelperNote?: (kind: string) => void;
+  /** Помощник стоит рядом с моей овечкой. */
+  helperNear(): boolean {
+    const me = this.me;
+    return !!me && !!this.helper && !!this.sites[HELPER_SITE]?.built && Math.hypot(this.helper.x - me.x, this.helper.y - me.y) < HELPER_NEAR;
+  }
   /** Пришло новое сообщение напарника (для всплывающего уведомления). */
   onChatIn?: (slot: number, text: string) => void;
   bubbles = new Map<number, { text: string; until: number }>();
@@ -1678,6 +1689,7 @@ export class KingdomWorld {
     this.carpetReadyAt = now + (w.fun?.cd[this.you] ?? 0);
     this.armory = w.armory ? [w.armory[0] | 0, w.armory[1] | 0, w.armory[2] | 0] : [0, 0, 0];
     this.loot = new Map((w.loot ?? []).map(([id, x, y, code]) => [id, { x, y, code }]));
+    this.helper = w.helper ? helperFrom(w.helper, null, now) : null;
   }
 
   private setStats(a: number[]) {
@@ -3110,6 +3122,37 @@ export class KingdomWorld {
         else if (tool) this.onSfxAt?.(sfx, n.x, n.y);
         break;
       }
+      case "Hs":
+        this.helper = helperFrom(e.slice(1) as (string | number)[], this.helper, now);
+        break;
+      case "Hg": {
+        const [, idx, left] = e as number[];
+        const n = this.nodePos(idx);
+        if (!n) return;
+        this.res[idx] = left;
+        this.shake.set(idx, now + 260);
+        const code = RES_OF_KIND[n.kind];
+        for (let k = 0; k < 3; k++) this.pushFx({ kind: "chip", x: n.x, y: n.y, vx: (Math.random() - 0.5) * 110, vy: (Math.random() - 0.5) * 110, born: now, life: 520, code, n: k });
+        if (this.helper) this.pushFx({ kind: "fly", x: n.x, y: n.y, x2: this.helper.x, y2: this.helper.y, vx: 0, vy: 0, born: now, life: 320, code });
+        if (n.kind === "tree" || n.kind === "rock" || n.kind === "ore") this.onSfxAt?.(n.kind === "tree" ? "chop" : "mine", n.x, n.y);
+        break;
+      }
+      case "Hd": {
+        const [, id, code] = e as [string, number, string];
+        const st = this.sites[id];
+        if (st) st.have[code as ResCode] = (st.have[code as ResCode] ?? 0) + 1;
+        if (this.helper && SITES[id]) this.pushFx({ kind: "fly", x: this.helper.x, y: this.helper.y, x2: SITES[id].x, y2: SITES[id].y, vx: 0, vy: 0, born: now, life: 380, code });
+        break;
+      }
+      case "Hk": {
+        const w = this.wolves.get(e[1] as number);
+        if (w) w.hp = e[2] as number;
+        break;
+      }
+      case "Hn":
+        if (e[1] === "done" && this.helper) this.helper.happyUntil = now + 4000;
+        this.onHelperNote?.(String(e[1]));
+        break;
       case "n": {
         const [, idx, left, x, y] = e as number[];
         if (x !== undefined && y !== undefined && this.moveNode(idx, x, y)) this.sprouted.set(idx, now);
@@ -3137,6 +3180,7 @@ export class KingdomWorld {
           st.builtAt = now;
           if (id === DOCK_SITE || id === BIGPIER_SITE) this.walk = this.walkFor(this.gateOpen);
         }
+        if (id === HELPER_SITE) this.onHelperNote?.("moved");
         if (SITES[id]) {
           this.pushFx({ kind: "ring", x: SITES[id].x, y: SITES[id].y, vx: 0, vy: 0, born: now, life: 900 });
           for (let k = 0; k < 10; k++) {

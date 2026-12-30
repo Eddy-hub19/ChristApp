@@ -14,7 +14,7 @@ export const TREE_RES = 5;
 export const ROCK_RES = 6;
 
 export type ResCode = "w" | "s" | "f" | "i";
-export type BuildingType = "house" | "storage" | "sawmill" | "farm" | "bakery" | "forge" | "tower" | "castle" | "market" | "barracks" | "well" | "dock" | "garden" | "armory" | "apothecary" | "smelter" | "townhall" | "bigpier" | "shipyard" | "shipstore";
+export type BuildingType = "house" | "storage" | "sawmill" | "farm" | "bakery" | "forge" | "tower" | "castle" | "market" | "barracks" | "well" | "dock" | "garden" | "armory" | "apothecary" | "smelter" | "townhall" | "bigpier" | "shipyard" | "shipstore" | "helperhouse";
 /** Всего глав в кампании 1.2 (остальные появляются этапами); пока глав меньше, после последней идёт «продолжение следует». */
 export const CAMPAIGN_TOTAL = 30;
 export const isFinale = (): boolean => CHAPTERS.length >= CAMPAIGN_TOTAL;
@@ -60,6 +60,7 @@ export const SITES: readonly SiteDef[] = [
   { id: 21, type: "bigpier", x: -230, y: 2420, cost: { w: 100, s: 60 }, chapter: 33, territory: 13 },
   { id: 22, type: "shipyard", x: -610, y: 2250, cost: { w: 160, s: 100, i: 30 }, chapter: 33, territory: 13 },
   { id: 23, type: "shipstore", x: -120, y: 2200, cost: { w: 60, s: 40 }, chapter: 33, territory: 13 },
+  { id: 24, type: "helperhouse", x: 600, y: 1270, cost: { w: 40, s: 30 }, chapter: 25, territory: 0 },
 ];
 export const BIGPIER_SITE = 21;
 export const SHIPYARD_SITE = 22;
@@ -85,7 +86,7 @@ export const ADVANCED_CHAPTER = 31;
 export const STORAGE_BASE_MAX_LEVEL = 5;
 /** Огород улучшается до 4 уровня: каждый уровень добавляет грядки (зеркало сервера). */
 export const GARDEN_MAX_LEVEL = 4;
-export const maxLevelOf = (type: string): number => (type === "garden" ? GARDEN_MAX_LEVEL : type === "storage" ? STORAGE_MAX_LEVEL : type === "armory" || type === "apothecary" || type === "townhall" || type === "smelter" || type === "bigpier" || type === "shipyard" || type === "shipstore" ? 1 : MAX_LEVEL);
+export const maxLevelOf = (type: string): number => (type === "garden" ? GARDEN_MAX_LEVEL : type === "storage" ? STORAGE_MAX_LEVEL : type === "armory" || type === "apothecary" || type === "townhall" || type === "smelter" || type === "bigpier" || type === "shipyard" || type === "shipstore" || type === "helperhouse" ? 1 : MAX_LEVEL);
 /** Максимум уровня здания с учётом главы королевства. */
 export const siteMaxLevel = (type: string, chapter: number): number => (type === "storage" && chapter < ADVANCED_CHAPTER ? STORAGE_BASE_MAX_LEVEL : maxLevelOf(type));
 export const STOCK_CAP = 8;
@@ -151,7 +152,7 @@ export const STORE_CATEGORIES: readonly StoreCategory[] = ["build", "food", "pla
 export const STORE_CATEGORY: Record<string, StoreCategory> = { w: "build", s: "build", i: "build", f: "food", a: "food", p: "food", b: "food", h: "plants", r: "food", c: "rare", q: "food", k: "food", o: "food", g: "rare", u: "food", e: "plants", v: "food", t: "food", d: "food", l: "animal", n: "build", j: "food", m: "food", x: "food", z: "build", H: "plants", Y: "medicine", D: "medicine", K: "medicine", G: "metal", B: "metal", M: "rare", W: "animal" };
 export const categoryOf = (code: string): StoreCategory => STORE_CATEGORY[code] ?? "rare";
 /** Радиус «твёрдости» построенного здания (зеркало SOLID_RADIUS сервера). */
-export const SOLID_RADIUS: Record<string, number> = { house: 64, storage: 72, sawmill: 70, farm: 70, bakery: 64, forge: 64, tower: 40, castle: 96, market: 70, barracks: 72, well: 40, dock: 30, garden: 40, armory: 66, apothecary: 66, townhall: 100, smelter: 72, bigpier: 56, shipyard: 96, shipstore: 78 };
+export const SOLID_RADIUS: Record<string, number> = { helperhouse: 56, house: 64, storage: 72, sawmill: 70, farm: 70, bakery: 64, forge: 64, tower: 40, castle: 96, market: 70, barracks: 72, well: 40, dock: 30, garden: 40, armory: 66, apothecary: 66, townhall: 100, smelter: 72, bigpier: 56, shipyard: 96, shipstore: 78 };
 export const DELIVER_RANGE = 72;
 /** Зеркало reach() сервера: радиус, в котором овечка достаёт до здания. */
 export const reachOf = (def: SiteDef) => Math.max(DELIVER_RANGE, (SOLID_RADIUS[def.type] ?? 64) + 12);
@@ -1739,7 +1740,7 @@ export function herbSpots(nodes: readonly { kind: string; x: number; y: number; 
   const out: { x: number; y: number }[] = [];
   const ok = (x: number, y: number): boolean => {
     if (x < 80 || x > 1520 || y < 80 || y > 1520) return false;
-    for (const s of SITES) if (s.territory === 0 && Math.hypot(s.x - x, s.y - y) < (s.type === "townhall" ? TOWNHALL_CLEAR : 120)) return false;
+    for (const s of SITES) if (s.type !== "helperhouse" && s.territory === 0 && Math.hypot(s.x - x, s.y - y) < (s.type === "townhall" ? TOWNHALL_CLEAR : 120)) return false;
     for (const s of MOVED_SITE_SPOTS) if (Math.hypot(s.x - x, s.y - y) < 120) return false;
     for (let i = 0; i < GARDEN.beds; i++) {
       const b = bedPos(i);

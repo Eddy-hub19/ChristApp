@@ -106,7 +106,7 @@ export type ResType = 'wood' | 'stone' | 'food' | 'iron';
 /** Короткі коди типів у рюкзаку й мережі. */
 export const RES_CODE: Record<ResType, string> = { wood: 'w', stone: 's', food: 'f', iron: 'i' };
 
-export type BuildingType = 'house' | 'storage' | 'sawmill' | 'farm' | 'bakery' | 'forge' | 'tower' | 'castle' | 'market' | 'barracks' | 'well' | 'dock' | 'garden' | 'armory' | 'apothecary' | 'smelter' | 'townhall' | 'bigpier' | 'shipyard' | 'shipstore';
+export type BuildingType = 'house' | 'storage' | 'sawmill' | 'farm' | 'bakery' | 'forge' | 'tower' | 'castle' | 'market' | 'barracks' | 'well' | 'dock' | 'garden' | 'armory' | 'apothecary' | 'smelter' | 'townhall' | 'bigpier' | 'shipyard' | 'shipstore' | 'helperhouse';
 
 export interface SiteDef {
   id: number;
@@ -162,6 +162,8 @@ export const SITES: readonly SiteDef[] = [
   { id: 21, type: 'bigpier', x: -230, y: 2420, cost: { wood: 100, stone: 60 }, chapter: 33, territory: 13 },
   { id: 22, type: 'shipyard', x: -610, y: 2250, cost: { wood: 160, stone: 100, iron: 30 }, chapter: 33, territory: 13 },
   { id: 23, type: 'shipstore', x: -120, y: 2200, cost: { wood: 60, stone: 40 }, chapter: 33, territory: 13 },
+  /** Домик помощника: открывается перед главой 26, где нужно накопить сотни ресурсов. */
+  { id: 24, type: 'helperhouse', x: 600, y: 1270, cost: { wood: 40, stone: 30 }, chapter: 25, territory: 0 },
 ];
 export const BIGPIER_SITE = 21;
 export const SHIPYARD_SITE = 22;
@@ -188,7 +190,7 @@ export const ADVANCED_CHAPTER = 31;
 export const STORAGE_BASE_MAX_LEVEL = 5;
 /** Огород улучшается до 4 уровня: каждый уровень добавляет грядки (см. `GARDEN_LEVELS`). */
 export const GARDEN_MAX_LEVEL = 4;
-export const maxLevelOf = (type: BuildingType): number => (type === 'garden' ? GARDEN_MAX_LEVEL : type === 'storage' ? STORAGE_MAX_LEVEL : type === 'armory' || type === 'apothecary' || type === 'townhall' || type === 'smelter' || type === 'bigpier' || type === 'shipyard' || type === 'shipstore' ? 1 : MAX_LEVEL);
+export const maxLevelOf = (type: BuildingType): number => (type === 'garden' ? GARDEN_MAX_LEVEL : type === 'storage' ? STORAGE_MAX_LEVEL : type === 'armory' || type === 'apothecary' || type === 'townhall' || type === 'smelter' || type === 'bigpier' || type === 'shipyard' || type === 'shipstore' || type === 'helperhouse' ? 1 : MAX_LEVEL);
 
 /** Цена уровней склада 4 и 5 (уровни 2-3 считаются по общей формуле, как раньше). */
 const STORAGE_TOP_COST: Record<number, [ResType, number][]> = {
@@ -980,6 +982,7 @@ export const BOSS = { hp: 24, speed: 58, radius: 36, biteRange: 46, escorts: 2 }
 
 /** Радіус «твердості» збудованої будівлі: овечки не заходять ближче (клієнт рахує так само). */
 export const SOLID_RADIUS: Record<BuildingType, number> = {
+  helperhouse: 56,
   house: 64,
   storage: 72,
   sawmill: 70,

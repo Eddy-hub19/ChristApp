@@ -1,5 +1,7 @@
 "use client";
 
+import KingdomHelper from "./KingdomHelperPanel";
+import { FORGE_SITE } from "./kingdomHelper";
 import CostChips from "./KingdomCost";
 import { useEffect, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
@@ -82,6 +84,7 @@ const TOOL_EMOJI = ["⚔️", "🪓", "⛏️", "🎒"];
 const toolStat = (tool: number, lvl: number) => (tool === 0 ? 1 + lvl : tool === 3 ? 4 * lvl : 12 * lvl);
 
 interface Props {
+  onHelper?: (order: string, amount: number) => void;
   /** Надеть/снять шейный колокольчик. */
   onNeckBell?: (on: boolean) => void;
   world: KingdomWorld;
@@ -95,7 +98,7 @@ interface Props {
 }
 
 /** Мелкая контекстная панель здания (без интерьеров): склад, отдых в доме, кузница, улучшение. Состояние читаем из мира 4 раза в секунду. */
-export default function KingdomPanel({ world, site, onUse, stash, onTrade, onClose, onNeckBell }: Props) {
+export default function KingdomPanel({ world, site, onUse, stash, onTrade, onClose, onNeckBell, onHelper }: Props) {
   const t = useTranslations("kingdom");
   const locale = useLocale();
   const [nowMs, setNowMs] = useState(0);
@@ -1322,7 +1325,7 @@ export default function KingdomPanel({ world, site, onUse, stash, onTrade, onClo
     <div className={`${styles.panel} ${def.type === "storage" || def.type === "apothecary" || def.type === "smelter" || def.type === "shipyard" || def.type === "shipstore" ? styles.panelWide : ""}`} role="dialog" aria-label={name} onPointerDown={(e) => e.stopPropagation()}>
       <div className={styles.head}>
         <b>{name}</b>
-        {def.type === "armory" || def.type === "apothecary" || def.type === "smelter" || def.type === "shipyard" || def.type === "shipstore" || def.type === "bigpier" ? null : <span className={styles.lvl}>{t("panel.level", { n: st.level })}</span>}
+        {def.type === "helperhouse" || def.type === "armory" || def.type === "apothecary" || def.type === "smelter" || def.type === "shipyard" || def.type === "shipstore" || def.type === "bigpier" ? null : <span className={styles.lvl}>{t("panel.level", { n: st.level })}</span>}
         <button type="button" className={styles.close} onClick={onClose} aria-label={t("close")}>
           <X size={16} />
         </button>
@@ -1337,6 +1340,7 @@ export default function KingdomPanel({ world, site, onUse, stash, onTrade, onClo
       {def.type === "shipstore" ? shipstore() : null}
       {def.type === "bigpier" ? bigpier() : null}
       {def.type === "well" ? well() : null}
+      {def.type === "helperhouse" && world.helper ? <KingdomHelper helper={world.helper} forge={!!world.sites[FORGE_SITE]?.built} onOrder={(order, amount) => onHelper?.(order, amount)} /> : null}
       {def.type === "garden" ? garden() : null}
       {def.type === "dock" ? dock() : null}
       {def.type === "market" ? market() : null}

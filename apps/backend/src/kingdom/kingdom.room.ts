@@ -2,6 +2,7 @@ import { KingdomWeather, type SavedWeather, type WeatherKind } from './kingdom.w
 import { ACT, CARPET, MUSIC, SWING, SWING_SIT, funBit, type CarpetPhase, type FunId, type Swing } from './kingdom.fun';
 import { chapterStatsOf, cleanDates, cleanRuns, totalPlayOf, type ChapterDates, type ChapterRun, type ChapterStats } from './kingdom.playtime';
 import { SEA, CAMP, POT_CODE, RECIPES, type RecipeDef } from './kingdom.config';
+import { HELPER_SITE, KingdomHelper, type HelperHost, type HelperSave } from './kingdom.helper';
 import { birdAt, BIRDS, EAGLE, EAGLE_CARRY, EAGLE_DIVE, EAGLE_DOWN, EAGLE_IN, EAGLE_LEAVE, Flocks, type Bird, type Eagle } from './kingdom.birds';
 import { planSpend, storeLinked, type CostList } from './kingdom.funds';
 import { TRADE_CURRENCY, TRADE_GOODS, TRADE_MAX_QTY, TRADE_N, TRADE_SELLABLE, tradeInStock, tradePeriodOf } from './kingdom.trade';
@@ -700,6 +701,8 @@ export function playPartialOf(p: { tt?: number; tp?: boolean; play?: number; cha
 
 export interface PersistedRoom {
   v: 1;
+  /** Помощник из домика; нет у старых королевств и пока домик не построен. */
+  helper?: HelperSave;
   seed: number;
   chapter: number;
   /** Глави, за які нагороду вже видано в цій кімнаті (глобальний захист - `KingdomReward`). */
@@ -969,6 +972,8 @@ export class KingdomRoom {
   regenAt: number[];
   sites: SiteState[];
   wolves: Wolf[] = [];
+  /** Помощник: принадлежит королевству, один на комнату. */
+  private readonly helper: KingdomHelper = new KingdomHelper(this.helperHost());
   chapter = 1;
   done = new Set<number>();
   rewardees: Record<number, string[]> = {};
@@ -1587,6 +1592,7 @@ export class KingdomRoom {
       }
     }
     room.refreshWalk();
+    room.helper.restore(p.helper);
     // склад і інструменти (старі збереження: меч - з кузні, щоб шкода не змінилась)
     for (const [code, n] of Object.entries(p.store ?? {})) {
       if (code in STORE_RES && typeof n === 'number' && Number.isFinite(n) && n > 0) room.store[code] = n | 0;
@@ -1884,6 +1890,7 @@ export class KingdomRoom {
       boat: this.boatBuilt ? [Math.round(this.boat.x), Math.round(this.boat.y), Math.round(((this.boat.ang * 180) / Math.PI + 360) % 360)] : undefined,
       boats: this.boatBuilt ? this.boats.map((b) => [b.id, Math.round(b.x), Math.round(b.y), this.deg(b.ang)]) : undefined,
       cart: this.cart && { ...this.cart, cargo: [...this.cart.cargo] },
+      helper: this.sites[HELPER_SITE]?.built ? this.helper.save() : undefined,
       chests: this.chests.length ? this.chests.map((c) => this.chestRow(c)) : undefined,
       nextChest: this.chests.length ? this.nextChestId : undefined,
       boatLv: this.boatLvl > 1 ? this.boatLvl : undefined,
@@ -2397,6 +2404,7 @@ export class KingdomRoom {
     this.stepTyping();
     this.stepFun(dt, T);
     this.stepCart(dt, T);
+    if (this.sites[HELPER_SITE]?.built) this.helper.step(dt);
     for (const p of this.players) if (p.online) this.stepPlayer(p, dt, T);
     this.stepWolves(dt, T);
     this.stepGuards(dt, T);
@@ -2517,6 +2525,77 @@ export class KingdomRoom {
         this.regenAt[i] = soon;
       }
     }
+  }
+
+  private helperHost(): HelperHost {
+    return {
+      time: () => this.time,
+      walk: () => this.walk,
+      chapter: () => this.chapter,
+      siteBuilt: (id) => !!this.sites[id]?.built,
+      siteHave: (id) => this.sites[id].have,
+      need: (id) => this.needOf(id),
+      addToSite: (id, type) => {
+        const st = this.sites[id];
+        st.have[type] = (st.have[type] ?? 0) + 1;
+        this.emit('Hd', id, RES_CODE[type]);
+        if (this.needOf(id)?.every(([t, n]) => (st.have[t] ?? 0) >= n)) this.finishBuild(id);
+      },
+      stockSites: () => this.sites.flatMap((st, id) => (st.built && st.stock > 0 && PRODUCTION[SITES[id].type] && SITES[id].type !== 'storage' ? [id] : [])),
+      takeStock: (id) => {
+        const st = this.sites[id];
+        const prod = PRODUCTION[SITES[id].type];
+        if (!prod || st.stock <= 0) return null;
+        st.stock--;
+        this.emit('P', id, st.stock);
+        return prodCode(SITES[id].type, prod.res, this.prodN++, this.chapter);
+      },
+      nodes: () => this.map.nodes,
+      activeNodes: () => this.activeNodes,
+      left: (i) => this.res[i],
+      // те же шаги, что и у игрока, но без зачёта «добыл сам»: в цели «накопить» ресурс попадёт со склада
+      takeNode: (i) => {
+        if (this.res[i] <= 0) return;
+        this.res[i]--;
+        this.emit('Hg', i, this.res[i]);
+        if (this.res[i] === 0) this.regenAt[i] = this.time + regenOf(this.map.nodes[i].kind);
+      },
+      gatherMs: (kind) => (FRUIT_OF_NODE[kind] ? KINGDOM.node.fruitGatherMs : this.gatherMs(kind)),
+      forge: () => this.built(FORGE_SITE),
+      store: () => this.store,
+      setStore: (code, n) => this.setStore(code, n),
+      storeRoom: () => Math.max(0, this.storeCap() - this.storeTotal()),
+      loot: () => this.loot,
+      takeLoot: (id) => {
+        this.loot = this.loot.filter((d) => d.id !== id);
+        this.emit('Wt', id, -1);
+      },
+      wolves: () => this.wolves,
+      hitWolf: (id) => {
+        const w = this.wolves.find((q) => q.id === id);
+        if (!w) return;
+        w.hp -= 1;
+        this.emit('Hk', id, Math.max(0, w.hp));
+        if (w.hp <= 0) this.killWolf(w, 'guard');
+      },
+      player: (uid) => {
+        const p = this.players.find((q) => q.uid === uid);
+        return p ? { uid, x: p.x, y: p.y, free: p.online && !(p.deadUntil > 0) && !p.boat && !p.deck && !this.airborne(p) } : null;
+      },
+      emit: (...e) => this.emit(...(e as Parameters<KingdomRoom['emit']>)),
+      dirty: () => {
+        this.dirty = true;
+        this.posDirty = true;
+      },
+    };
+  }
+
+  /** Поручение помощнику: домик должен быть построен; командовать могут оба игрока. */
+  helperAct(uid: string, order: unknown, amount: unknown): UseResult {
+    const p = this.players[this.slotOf(uid)];
+    if (!p || !p.online) return 'bad';
+    if (!this.sites[HELPER_SITE]?.built) return 'locked';
+    return this.helper.command(uid, order, amount);
   }
 
   private stepPlayer(p: Player, dt: number, T: number) {
@@ -10807,6 +10886,7 @@ export class KingdomRoom {
       store: { ...this.store },
       armory: [this.armory.b, this.armory.s, this.armory.n],
       loot: this.loot.map((d) => [d.id, d.x, d.y, d.code]),
+      helper: this.helper.row(),
       apoth: this.apothRow(),
       gold: this.goldRows(),
       mo: this.mineOpen ? 1 : 0,

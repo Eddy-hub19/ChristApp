@@ -4694,6 +4694,7 @@
       "description": "A two-player co-op: build a kingdom of sheep together with a friend."
     },
     "buildings": {
+      "helperhouse": "Helper's house",
       "house": "House",
       "storage": "Storage",
       "sawmill": "Sawmill",
@@ -6744,6 +6745,44 @@
       "clue20": "Boards cover a dark gap in the rock: this is the old mine. Cold air blows from inside.",
       "clue21": "Red flags and tiled roofs rise above the water: this is the Chicken Kingdom.",
       "clue22": "Grey columns and arches wrapped in ivy rise above the water: these are the ruins of a vanished civilization."
+    },
+    "helper": {
+      "name": "Timmy",
+      "task": "Order",
+      "state": "State",
+      "progress": "Delivered",
+      "bag": "Backpack",
+      "empty": "empty",
+      "howMuch": "How much to bring (∞ = until you stop)",
+      "order": {
+        "follow": "Follow me",
+        "stay": "Stay here",
+        "wood": "Gather wood",
+        "stone": "Gather stone",
+        "food": "Gather food",
+        "iron": "Mine iron",
+        "haul": "Haul to storage",
+        "build": "Help build",
+        "guard": "Guard me",
+        "home": "Go home"
+      },
+      "status": {
+        "rest": "Resting",
+        "idle": "Waiting",
+        "walk": "Walking",
+        "work": "Working",
+        "full": "Storage is full",
+        "noTarget": "Nothing to do",
+        "stuck": "Can't get there",
+        "down": "Recovering"
+      },
+      "note": {
+        "moved": "Timmy moved in: walk up and give him a job",
+        "done": "Timmy finished the job",
+        "full": "Timmy: storage is full",
+        "stuck": "Timmy can't get there",
+        "down": "Wolves roughed Timmy up, he went home"
+      }
     },
     "chat": {
       "open": "Chat",

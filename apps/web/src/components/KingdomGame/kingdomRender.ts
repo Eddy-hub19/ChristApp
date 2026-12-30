@@ -1,4 +1,5 @@
 import { ShipCamera } from "./kingdomShipCamera";
+import { HELPER_SITE, drawHelper, helperPos } from "./kingdomHelper";
 import { birdPos, drawBird, drawEagle, drawFeathers, drawLoot, eaglePos } from "./kingdomBirds";
 import { ACT, MUSIC, SWING, SWING_SIT, dancePose, drawCarpet, drawInstrument, drawSwing, drawWear, swingOffset } from "./kingdomFun";
 import { QUALITY, type GraphicsQuality } from "./kingdomGraphics";
@@ -47,7 +48,7 @@ import { drawStormMarks } from "./kingdomStorm";
 import { STACK_LAYER_H, STACK_PER_LAYER, stackHeight, stepStack, type StackAnim } from "./kingdomStack";
 import {
   bakerySprite,
-  barracksSprite, wellSprite, dockSprite, gardenSprite, armorySprite, apothecarySprite, townhallSprite, drawTownhallLive, townhallLights,
+  barracksSprite, wellSprite, dockSprite, gardenSprite, armorySprite, apothecarySprite, townhallSprite, drawTownhallLive, townhallLights, helperHouseSprite,
   lairSprite,
   bridgeSprite,
   pierSprite,
@@ -289,6 +290,7 @@ export class KingdomRenderer {
         smelter: smelterSprite(),
         shipyard: shipyardSprite(),
         shipstore: shipstoreSprite(),
+        helperhouse: helperHouseSprite(),
         bigpier: bigpierSprite(),
       },
       lair: lairSprite(),
@@ -685,6 +687,7 @@ export class KingdomRenderer {
     if (world.chapter === 38 && world.hasMs(MS.helm) && !world.hasMs(MS.trial)) for (let i = 0; i < TRIAL.buoys.length; i++) this.add(TRIAL.buoys[i].x + TRIAL.buoys[i].y, 45, i, null);
     if (world.chapter === 40 && !world.hasMs(MS.voyage)) this.add(TRIAL.gate.x + TRIAL.gate.y, 46, 0, null);
     if (homePier) this.add(PIER.x + PIER.half + PIER.y1 - 13, 11, 0, null);
+    if (world.helper && world.sites[HELPER_SITE]?.built) this.add(world.helper.x + world.helper.y + 1.8, 47, 0, null);
     if (foxPier) this.add(FOX_PIER.x + FOX_PIER.half + FOX_PIER.y0 + 13, 11, 1, null);
     for (let i = 0; i < world.camps.length; i++) {
       const cp = world.camps[i];
@@ -1185,6 +1188,14 @@ export class KingdomRenderer {
           this.sheep(A, p, p.slot === world.you, now, world, lift, b.x + ca * u, b.y + sa * u, b.sang);
         }
         drawBoatFront(this.ctx, project, z, b, now, hour, world.boatLvl);
+        break;
+      }
+      case 47: {
+        const h = world.helper;
+        if (!h) break;
+        const at = helperPos(h, now);
+        const { X, Y } = this.scr(at.x, at.y);
+        if (X > -60 && X < this.W + 60 && Y > -80 && Y < this.H + 80) drawHelper(this.ctx, h, X, Y, this.zoom, now);
         break;
       }
       case 40:
