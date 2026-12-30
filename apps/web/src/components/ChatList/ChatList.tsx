@@ -736,7 +736,7 @@ const ChatList = ({
 
         {tab === "channels" ? <ChannelsPanel /> : null}
 
-        <PersonalChatsGroup chats={list} enabled={tab === "personal" && !isLoading && !normalizedSearch && list.length > 0}>
+        <PersonalChatsGroup count={list.length} enabled={tab === "personal" && !isLoading && !normalizedSearch && list.length > 0}>
           <ul key={tab} hidden={tab === "channels"} id={tab === "channels" ? undefined : "chat-tab-panel"} role="tabpanel" aria-labelledby={`chat-tab-${tab}`} className={styles.chatList}>
             {isLoading
               ? Array.from({ length: 6 }, (_, index) => (

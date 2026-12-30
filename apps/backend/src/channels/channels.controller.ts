@@ -112,6 +112,11 @@ export class ChannelsController {
     return this.channels.pin(postId, me(req), body.pinned);
   }
 
+  @Get('posts/:postId/reactions')
+  reactors(@Req() req: Request, @Param('postId') postId: string) {
+    return this.channels.reactors(postId, me(req));
+  }
+
   @Post('posts/:postId/reactions')
   react(@Req() req: Request, @Param('postId') postId: string, @Body() body: Json) {
     return this.channels.react(postId, me(req), body.emoji);

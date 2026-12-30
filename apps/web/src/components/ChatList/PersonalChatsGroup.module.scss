@@ -1,106 +1,66 @@
-.card {
+/* Чип по центру с тонкими линиями по бокам. */
+.divider {
   display: flex;
   align-items: center;
-  gap: 12px;
-  margin: 10px 8px 0;
-  padding: 9px 14px 9px 12px;
-  border: 1px solid var(--v2-glass-border, rgba(255, 214, 170, 0.22));
-  border-radius: 18px;
+  gap: 10px;
+  margin: 8px 12px 2px;
+
+  &::before,
+  &::after {
+    content: "";
+    flex: 1;
+    height: 1px;
+    background: var(--v2-glass-border, rgba(128, 128, 128, 0.28));
+  }
+}
+
+.chip {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  padding: 0 10px 0 12px;
+  border: 1px solid var(--v2-glass-border, rgba(128, 128, 128, 0.3));
+  border-radius: 999px;
   background: var(--v2-glass-bg, var(--surface-elevated));
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.12),
-    var(--v2-glass-shadow, none);
   -webkit-backdrop-filter: blur(14px);
   backdrop-filter: blur(14px);
-  color: var(--foreground);
+  color: var(--text-muted);
   font: inherit;
-  text-align: left;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
   cursor: pointer;
   transition:
-    padding 0.3s ease,
-    border-color 0.2s ease,
+    color 0.2s ease,
     transform 0.15s ease;
 
+  /* чип низкий, поэтому область нажатия чуть больше видимой */
+  &::after {
+    content: "";
+    position: absolute;
+    inset: -8px -6px;
+  }
+
+  &:hover {
+    color: var(--foreground);
+  }
+
   &:active {
-    transform: scale(0.985);
+    transform: scale(0.96);
   }
-}
-
-.cardCollapsed {
-  padding-block: 15px;
-  border-color: rgba(232, 189, 112, 0.5);
-}
-
-.avatars {
-  display: flex;
-  flex: none;
-}
-
-.avatar {
-  display: block;
-  width: 34px;
-  height: 34px;
-  overflow: hidden;
-  border: 2px solid var(--v2-glass-border, rgba(255, 214, 170, 0.35));
-  border-radius: 50%;
-
-  & + & {
-    margin-left: -12px;
-  }
-}
-
-.avatarImage,
-.avatarInitials {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  font-size: 12px;
-  font-weight: 700;
-}
-
-.info {
-  display: flex;
-  flex: 1;
-  min-width: 0;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.title {
-  font-size: 15px;
-  font-weight: 700;
-}
-
-.count {
-  font-size: 12.5px;
-  color: var(--text-muted);
-}
-
-.unread {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 22px;
-  height: 22px;
-  padding: 0 6px;
-  border-radius: 999px;
-  background: var(--accent);
-  color: #fff;
-  font-size: 11px;
-  font-weight: 700;
 }
 
 .chevron {
   flex: none;
-  color: var(--text-muted);
   transform: rotate(180deg);
   transition: transform 0.3s ease;
 }
 
-.cardCollapsed .chevron {
+.chipCollapsed .chevron {
   transform: none;
 }
 
@@ -132,13 +92,13 @@
   overflow: hidden;
 }
 
-/* Свёрнутый список не должен оставлять внутренний отступ под карточкой. */
+/* Свёрнутый список не должен оставлять внутренний отступ под чипом. */
 .body[data-collapsed] > .inner > ul {
   padding-block: 0;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .card,
+  .chip,
   .chevron,
   .body[data-animating] {
     transition: none;

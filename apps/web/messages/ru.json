@@ -175,6 +175,8 @@
     "unpin": "Открепить",
     "edited": "изменено",
     "lockedPost": "Подпишитесь, чтобы увидеть эту публикацию",
+    "reactors": "Кто отреагировал",
+    "reactorsEmpty": "Реакций пока нет.",
     "react": "Реакция",
     "subscribersCount": "{count, plural, one {# подписчик} few {# подписчика} other {# подписчиков}}",
     "roles": {
@@ -1293,9 +1295,8 @@
       "doodle": "Прыгалка"
     },
     "allChats": {
-      "title": "Все чаты",
-      "count": "{count, plural, one {# чат} few {# чата} many {# чатов} other {# чата}}",
-      "unread": "Непрочитанных: {count}"
+      "hide": "Скрыть чаты",
+      "show": "Показать чаты · {count}"
     },
     "tabs": {
       "aria": "Разделы чатов",

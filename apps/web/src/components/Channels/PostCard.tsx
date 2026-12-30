@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Bookmark, Eye, Flag, Lock, MessageCircle, Music, Pause, Pencil, Pin, PinOff, Play, SmilePlus, Trash2 } from "lucide-react";
+import { Bookmark, Eye, Flag, Lock, MessageCircle, Music, Pause, Pencil, Pin, PinOff, Play, SmilePlus, Trash2, Users } from "lucide-react";
 import ShareButton from "@/components/ShareButton/ShareButton";
 import { channelKeys, channelsFetch, mediaUrl, REACTIONS, type Attachment, type ChannelPost } from "@/lib/channels/api";
 import { useChannelAudio } from "@/lib/channels/hooks";
 import Comments from "./Comments";
 import PollBlock from "./Poll";
+import ReactorsSheet from "./ReactorsSheet";
 import s from "./Channels.module.scss";
 
 type Props = {
@@ -14,6 +15,8 @@ type Props = {
   channelTitle: string;
   username: string;
   staff: boolean;
+  /** Владелец канала видит, кто поставил реакции. */
+  owner?: boolean;
   channelId: string;
   /** Подписан ли читающий: голосовать и комментировать могут только подписчики. */
   member: boolean;
@@ -24,7 +27,7 @@ type Props = {
 
 const duration = (sec: number) => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`;
 
-export default function PostCard({ post, channelTitle, username, channelId, member, staff, onEdit, onReport, onSeen }: Props) {
+export default function PostCard({ post, channelTitle, username, channelId, member, staff, owner, onEdit, onReport, onSeen }: Props) {
   const t = useTranslations("channels");
   const locale = useLocale();
   const queryClient = useQueryClient();
@@ -32,6 +35,7 @@ export default function PostCard({ post, channelTitle, username, channelId, memb
   const ref = useRef<HTMLElement>(null);
   const [picking, setPicking] = useState(false);
   const [talking, setTalking] = useState(false);
+  const [showReactors, setShowReactors] = useState(false);
   const save = useMutation({
     mutationFn: () => channelsFetch(`/posts/${post.id}/save`, "POST", { saved: !post.saved }),
     onSettled: () => queryClient.invalidateQueries({ queryKey: channelKeys.all }),
@@ -139,6 +143,11 @@ export default function PostCard({ post, channelTitle, username, channelId, memb
             {r.emoji} {r.count}
           </button>
         ))}
+        {owner && post.reactions.length ? (
+          <button type="button" className={s.iconButton} onClick={() => setShowReactors(true)} aria-label={t("reactors")} title={t("reactors")}>
+            <Users size={16} aria-hidden />
+          </button>
+        ) : null}
         {!post.locked ? (
           <span className={s.reactionPicker}>
             <button type="button" className={s.iconButton} onClick={() => setPicking((v) => !v)} aria-label={t("react")} aria-expanded={picking}>
@@ -177,6 +186,7 @@ export default function PostCard({ post, channelTitle, username, channelId, memb
         <ShareButton path={`/channels/${username}?post=${post.id}`} title={channelTitle} />
       </footer>
       {talking && post.comments !== null ? <Comments postId={post.id} member={member} /> : null}
+      {showReactors ? <ReactorsSheet postId={post.id} onClose={() => setShowReactors(false)} /> : null}
     </article>
   );
 }

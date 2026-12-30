@@ -175,6 +175,8 @@
     "unpin": "Відкріпити",
     "edited": "змінено",
     "lockedPost": "Підпишіться, щоб побачити цю публікацію",
+    "reactors": "Хто відреагував",
+    "reactorsEmpty": "Реакцій поки немає.",
     "react": "Реакція",
     "subscribersCount": "{count, plural, one {# підписник} few {# підписники} other {# підписників}}",
     "roles": {
@@ -1293,9 +1295,8 @@
       "doodle": "Стрибалка"
     },
     "allChats": {
-      "title": "Усі чати",
-      "count": "{count, plural, one {# чат} few {# чати} many {# чатів} other {# чату}}",
-      "unread": "Непрочитаних: {count}"
+      "hide": "Приховати чати",
+      "show": "Показати чати · {count}"
     },
     "tabs": {
       "aria": "Розділи чатів",

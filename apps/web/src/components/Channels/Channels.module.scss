@@ -1179,12 +1179,31 @@
   border-radius: 14px;
 }
 
+.reactorAvatar,
+.reactorInitials {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  object-fit: cover;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.members li .reactorEmojis {
+  flex: none;
+  font-size: 17px;
+}
+
 .members li {
   display: flex;
   align-items: center;
   gap: 6px;
 
-  span {
+  span:not(.reactorInitials) {
     display: flex;
     flex: 1;
     min-width: 0;

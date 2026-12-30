@@ -278,6 +278,7 @@ export default function ChannelScreen({ username }: { username: string }) {
                 key={post.id}
                 post={post}
                 channelId={channel.id}
+                owner={channel.role === "OWNER"}
                 channelTitle={channel.title}
                 username={channel.username}
                 member={Boolean(channel.role)}

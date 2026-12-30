@@ -623,6 +623,14 @@ export class ChannelsService {
     return { mine: !removed.count };
   }
 
+  /** Кто поставил реакции: видит только владелец канала. */
+  async reactors(postId: string, userId: string) {
+    await this.postFor(postId, userId, ['OWNER']);
+    const rows = await this.prisma.channelPostReaction.findMany({ where: { postId }, take: 1000 });
+    const users = await this.prisma.user.findMany({ where: { id: { in: [...new Set(rows.map((r) => r.userId))] } }, select: PERSON });
+    return users.map((user) => ({ ...user, emojis: rows.filter((r) => r.userId === user.id).map((r) => r.emoji) }));
+  }
+
   /** Просмотр считается один раз на человека. */
   async view(userId: string, raw: unknown) {
     const ids = Array.isArray(raw) ? raw.filter((v): v is string => typeof v === 'string').slice(0, 30) : [];
