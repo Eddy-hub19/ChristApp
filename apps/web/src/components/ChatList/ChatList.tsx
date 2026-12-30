@@ -34,6 +34,9 @@ import { GLOBAL_ROOM_ID, SHARE_WITH_JESUS_CHAT_ID } from "@/lib/chatRooms";
 import { getInitials } from "@/lib/utils";
 import { resolvePublicAvatarUrl } from "@/lib/avatarUrl";
 import { formatLastSeenRelative } from "@/lib/chatLastSeenFormat";
+import type { ChatListLast } from "@/lib/chatListPreview";
+import { chatsForTab, loadChatTab, saveChatTab, type ChatTab } from "@/lib/chatTabs";
+import ChatTabs from "@/components/ChatList/ChatTabs";
 
 /** Компактные галочки: одна - отправлено, две - прочитано (цвет акцента). */
 function ReadTicks({ status, label }: { status: "sent" | "read"; label: string }) {
@@ -62,6 +65,10 @@ export type ChatListItem = {
   title: string;
   titleLoading?: boolean;
   preview?: string;
+  /** Последнее сообщение: из него строится `preview` на текущем языке. */
+  last?: ChatListLast;
+  /** Каналы идут на свою вкладку; всё остальное - «Личные». */
+  kind?: "channel";
   timeLabel?: string;
   /** ISO-час останньої активності — для сортування приватних чатів (нові зверху під загальним чатом). */
   lastActivityAt?: string;
@@ -94,6 +101,8 @@ export type ChatCreateCandidate = {
 
 type ChatListProps = {
   items: ChatListItem[];
+  /** Id строк для вкладки «Частые», по убыванию активности. */
+  frequentIds?: string[];
   onCreateChat?: (targetUserId: string) => void;
   chatCandidates?: ChatCreateCandidate[];
   /** Строка поиска в выборе собеседника: экран ищет людей на сервере (в каталоге только первая страница). */
@@ -146,6 +155,7 @@ const SHOW_CHAT_LIST_SEARCH = false;
 
 const ChatList = ({
   items,
+  frequentIds = [],
   onCreateChat,
   chatCandidates = [],
   onCandidateSearch,
@@ -169,7 +179,18 @@ const ChatList = ({
     document.addEventListener("visibilitychange", onVisible);
     return () => document.removeEventListener("visibilitychange", onVisible);
   }, []);
-  const list: ChatListItem[] = items;
+  const [tab, setTab] = useState<ChatTab>("personal");
+  // из хранилища читаем после монтирования, чтобы не ломать гидрацию
+  useEffect(() => setTab(loadChatTab()), []);
+  const selectTab = useCallback((next: ChatTab) => {
+    setTab(next);
+    saveChatTab(next);
+  }, []);
+  const list = useMemo(() => chatsForTab(items, tab, frequentIds), [items, tab, frequentIds]);
+  const unreadTabs = useMemo(
+    () => (["personal", "channels"] as const).filter((id) => chatsForTab(items, id, []).some((chat) => Boolean(chat.unread))),
+    [items],
+  );
   const [nowMs, setNowMs] = useState(() => Date.now());
   // Промо-плашки: что крутится, задаёт админ; карточка меняется каждые 30 минут. Окно считаем после монтирования, чтобы не ломать гидрацию.
   const afterFirstPaint = useAfterFirstPaint();
@@ -262,6 +283,8 @@ const ChatList = ({
   }, [chatCandidates, normalizedSearch]);
 
   const recentSplitIndex = useMemo(() => {
+    // «Частые» отсортированы по активности, а не по времени
+    if (tab === "frequent") return null;
     const globalChatIndex = filteredChatList.findIndex(
       (chat) => chat.id === GLOBAL_ROOM_ID,
     );
@@ -296,7 +319,7 @@ const ChatList = ({
     }
 
     return firstOldChatIndex;
-  }, [filteredChatList, nowMs]);
+  }, [filteredChatList, nowMs, tab]);
 
   const searchPlaceholder = t("listSearchPlaceholder");
 
@@ -693,7 +716,9 @@ const ChatList = ({
           </div>
         ) : null}
 
-        <ul className={styles.chatList}>
+        <ChatTabs tab={tab} onSelect={selectTab} unread={unreadTabs} />
+
+        <ul key={tab} id="chat-tab-panel" role="tabpanel" aria-labelledby={`chat-tab-${tab}`} className={styles.chatList}>
           {isLoading
             ? Array.from({ length: 6 }, (_, index) => (
                 <li
@@ -712,6 +737,10 @@ const ChatList = ({
 
           {!isLoading && filteredChatList.length === 0 && normalizedSearch ? (
             <li className={styles.chatListNoResults}>{t("listNoResults")}</li>
+          ) : null}
+
+          {!isLoading && filteredChatList.length === 0 && !normalizedSearch ? (
+            <li className={styles.chatListNoResults}>{t(`tabs.empty.${tab}`)}</li>
           ) : null}
 
           {!isLoading &&

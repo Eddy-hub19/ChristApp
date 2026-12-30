@@ -15,7 +15,6 @@ import { useUserSearch } from "@/hooks/useUserSearch";
 import { getAuthToken } from "@/lib/auth";
 import {
   type UnreadSummaryResponse,
-  type UnreadSummaryRoomLastMessage,
 } from "@/lib/push";
 import {
   pushUnreadSummaryQueryKey,
@@ -34,6 +33,8 @@ import { useGameActivityFeed } from "@/hooks/useGameActivity";
 import { useUserActivities } from "@/hooks/useUserActivities";
 import { userActivityKey } from "@/lib/userActivity";
 import { chatMessagePreview } from "@/lib/chatMessagePreview";
+import { chatListPreview } from "@/lib/chatListPreview";
+import { FREQUENT_REFRESH_MS, FREQUENT_STALE_MS, fetchFrequentRoomIds, frequentChatsQueryKey } from "@/lib/frequentChats";
 import { onIncomingMessage } from "@/lib/chatIncomingSound";
 import {
   normalizeNotificationBody,
@@ -80,6 +81,7 @@ function createShareWithJesusChatItem(
     avatarClass: "jesusAvatar",
     href: `/chat/${SHARE_WITH_JESUS_SLUG}`,
     preview: previous?.preview ?? "",
+    last: previous?.last,
     timeLabel: previous?.timeLabel ?? "",
   };
 }
@@ -104,6 +106,7 @@ function getGlobalRoomFromPrevious(rooms: ChatListItem[], globalTitle: string) {
 
   return createGlobalChatItem(globalTitle, {
     preview: previousGlobal?.preview ?? "",
+    last: previousGlobal?.last,
     timeLabel: previousGlobal?.timeLabel ?? "",
     unread: previousGlobal?.unread ?? 0,
   });
@@ -134,6 +137,7 @@ function createDirectRoomItem({
     ...(avatarImage ? { avatarImage } : {}),
     href: `/chat/${userId}`,
     preview: previous?.preview ?? "",
+    last: previous?.last,
     timeLabel: previous?.timeLabel ?? "",
     lastActivityAt: lastActivityAt ?? previous?.lastActivityAt,
     unread: previous?.unread ?? 0,
@@ -418,42 +422,6 @@ export default function ChatListScreen() {
   const shareWithJesusTitle = t("shareWithJesusTitle");
   const previewYouLabel = t("previewYou");
 
-  const formatRoomPreviewFromLastMessage = useCallback(
-    (
-      roomId: string,
-      lastMessage: UnreadSummaryRoomLastMessage,
-      currentUsername?: string,
-    ) => {
-      const strippedMeta =
-        normalizeNotificationBody(lastMessage.content) || lastMessage.content;
-      const isMedia = Boolean(
-        lastMessage.type && lastMessage.type !== "TEXT",
-      );
-      const previewBody = chatMessagePreview(
-        {
-          // Для медіа бекенд лише дублює підпис у content — підписуємо самі за типом.
-          content: isMedia ? "" : strippedMeta,
-          type: lastMessage.type,
-        },
-        tShared,
-      ).trim();
-      if (!previewBody) {
-        return "";
-      }
-
-      if (roomId === GLOBAL_ROOM_ID) {
-        return `${lastMessage.senderUsername}: ${previewBody}`;
-      }
-
-      if (lastMessage.senderUsername === currentUsername) {
-        return `${previewYouLabel}: ${previewBody}`;
-      }
-
-      return previewBody;
-    },
-    [previewYouLabel, tShared],
-  );
-
   const chatI18nRef = useRef({
     globalTitle: globalChatTitle,
     shareTitle: shareWithJesusTitle,
@@ -596,17 +564,15 @@ export default function ChatListScreen() {
           const nextUnread = summaryRoom
             ? Math.max(0, Number(summaryRoom.unread) || 0)
             : 0;
-          const formattedPreview = summaryRoom?.lastMessage
-            ? formatRoomPreviewFromLastMessage(
-                rawSourceId,
-                summaryRoom.lastMessage,
-                user?.username,
-              )
-            : "";
-          const nextPreview =
-            formattedPreview.trim() !== ""
-              ? formattedPreview
-              : (room.preview ?? "");
+          const message = summaryRoom?.lastMessage;
+          const nextLast = message
+            ? {
+                content: message.content,
+                type: message.type,
+                sender: message.senderUsername,
+                own: message.senderUsername === user?.username,
+              }
+            : room.last;
           const nextTimeLabel = summaryRoom?.lastMessage
             ? formatChatTimeLabel(summaryRoom.lastMessage.createdAt)
             : (room.timeLabel ?? "");
@@ -636,7 +602,9 @@ export default function ChatListScreen() {
           if (
             currentUnread === nextUnread &&
             room.lastOwnStatus === nextOwnStatus &&
-            (room.preview ?? "") === nextPreview &&
+            room.last?.content === nextLast?.content &&
+            room.last?.type === nextLast?.type &&
+            room.last?.sender === nextLast?.sender &&
             (room.timeLabel ?? "") === nextTimeLabel &&
             sameLastActivityAt(room.lastActivityAt, nextLastActivityAt)
           ) {
@@ -647,7 +615,7 @@ export default function ChatListScreen() {
           return {
             ...room,
             unread: nextUnread,
-            preview: nextPreview,
+            last: nextLast,
             timeLabel: nextTimeLabel,
             lastActivityAt: nextLastActivityAt,
             lastSeenAt: room.lastSeenAt,
@@ -663,7 +631,7 @@ export default function ChatListScreen() {
         return hasUpdates || hasOrderChanges ? orderedRooms : prev;
       });
     },
-    [formatRoomPreviewFromLastMessage, sortLang, user?.username],
+    [sortLang, user?.id, user?.username],
   );
 
   const refreshUnreadSummary = useCallback(async () => {
@@ -1303,10 +1271,20 @@ export default function ChatListScreen() {
       // Общий счётчик и бейдж PWA: сервер - источник правды; запрос троттлится внутри requestUnreadSummaryRefresh.
       if (!isOwnMessage && !isActiveRoom) void refreshUnreadSummary();
 
-      const previewContent =
-        mappedId === GLOBAL_ROOM_ID && msg.username
-          ? `${msg.username}: ${normalizedContent}`
-          : normalizedContent;
+      const nextLast = {
+        content: msg.content ?? "",
+        type: msg.type,
+        fileUrl: msg.fileUrl,
+        sender: msg.username,
+        own: isOwnMessage,
+      };
+
+      // мои сообщения меняют рейтинг «Частых»
+      if (isOwnMessage) {
+        const queryKey = frequentChatsQueryKey(user?.id);
+        const at = queryClient.getQueryState(queryKey)?.dataUpdatedAt ?? 0;
+        if (Date.now() - at > FREQUENT_REFRESH_MS) void queryClient.invalidateQueries({ queryKey });
+      }
 
       setRooms((prev) =>
         (() => {
@@ -1379,7 +1357,7 @@ export default function ChatListScreen() {
 
             return {
               ...room,
-              preview: previewContent,
+              last: nextLast,
               timeLabel: formatChatTimeLabel(msg.createdAt),
               unread: nextUnread,
               lastActivityAt: msg.createdAt,
@@ -1603,6 +1581,24 @@ export default function ChatListScreen() {
     [queryClient, resolveRoomIdForListItem],
   );
 
+  // один запрос на все переключения вкладок
+  const frequentQuery = useQuery({
+    queryKey: frequentChatsQueryKey(user?.id),
+    queryFn: fetchFrequentRoomIds,
+    enabled: Boolean(user?.id),
+    staleTime: FREQUENT_STALE_MS,
+  });
+  const frequentIds = useMemo(
+    () =>
+      (frequentQuery.data ?? []).flatMap(
+        (roomId) =>
+          // eslint-disable-next-line react-hooks/refs -- мапа заполняется вместе с `rooms`
+          roomIdToDirectUserIdRef.current.get(canonicalChatUuidKey(roomId)) ?? [],
+      ),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `rooms` меняется вместе с мапой
+    [frequentQuery.data, rooms],
+  );
+
   const chatItems = useMemo(() => {
     const base =
       rooms.length > 0
@@ -1623,8 +1619,13 @@ export default function ChatListScreen() {
 
       const peerActivity = userActivities.get(normalizedRoom.id);
 
+      const preview = normalizedRoom.last
+        ? chatListPreview(normalizedRoom.last, tShared, previewYouLabel, normalizedRoom.id === GLOBAL_ROOM_ID)
+        : "";
+
       return {
         ...normalizedRoom,
+        ...(preview ? { preview } : null),
         ...(peerActivity && normalizedRoom.id !== GLOBAL_ROOM_ID && normalizedRoom.id !== SHARE_WITH_JESUS_CHAT_ID
           ? { activity: t(`userActivity.${userActivityKey(peerActivity)}`) }
           : null),
@@ -1641,7 +1642,7 @@ export default function ChatListScreen() {
           Boolean(normalizedRoom.href),
       };
     });
-  }, [gameActivityByRoom, globalChatTitle, rooms, t, userActivities]);
+  }, [gameActivityByRoom, globalChatTitle, previewYouLabel, rooms, t, tShared, userActivities]);
 
   /** Список показано: у фоні (в простої) підвантажуємо історію кількох верхніх чатів — перехід у них миттєвий. */
   const autoPrefetchedKeyRef = useRef("");
@@ -1690,6 +1691,7 @@ export default function ChatListScreen() {
   return (
     <ChatList
       items={chatItems}
+      frequentIds={frequentIds}
       onCreateChat={handleCreateChat}
       chatCandidates={chatCreateCandidates}
       onCandidateSearch={setCandidateSearch}

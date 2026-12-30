@@ -1020,6 +1020,17 @@
     "rewardRubies": "+{n} ruby(ies) for gems"
   },
   "chat": {
+    "tabs": {
+      "aria": "Chat sections",
+      "personal": "Personal",
+      "channels": "Channels",
+      "frequent": "Frequent",
+      "empty": {
+        "personal": "No personal chats yet",
+        "channels": "You are not subscribed to any channel yet",
+        "frequent": "The people you talk to most will appear here"
+      }
+    },
     "peerFallback": "Chat partner",
     "messageSearch": {
       "menuItem": "Search messages",
@@ -1551,7 +1562,7 @@
     "openIn": "Open in…",
     "download": "Download",
     "previewFlockInvite": "🐑 Flock invitation",
-    "previewKingdomInvite": "🏰 Kingdom invite",
+    "previewKingdomInvite": "🏰 Kingdom invitation",
     "kingdomInvite": {"title": "Shall we build a kingdom together?", "sub": "Co-op game · 2 players", "defaultName": "Kingdom {code}", "from": "{name} invites you", "sent": "Invitation sent — waiting for a second player", "accepted": "Invitation accepted", "full": "This kingdom already has two players", "closed": "This is a single-player kingdom", "gone": "This kingdom no longer exists", "join": "Join", "open": "Open kingdom", "go": "Go to kingdom"},
     "previewGameInvite": "🎮 Game invitation",
     "gameInvite": {

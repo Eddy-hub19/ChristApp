@@ -399,6 +399,7 @@
     display: flex;
     flex-direction: column;
     padding-top: 10px;
+    animation: chatTabIn 0.22s ease-out;
 
     .chatItemSkeleton {
       list-style: none;
@@ -1571,4 +1572,17 @@ html[data-theme="light"] .chatListSection {
 /* Гирлянды выключены в админ-панели. */
 :global(html[data-garland="off"]) .chatListSection .header .brandTitle::after {
   display: none;
+}
+
+@keyframes chatTabIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chatListSection .chatList {
+    animation: none;
+  }
 }
