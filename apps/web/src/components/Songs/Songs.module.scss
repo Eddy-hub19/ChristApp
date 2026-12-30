@@ -1,0 +1,359 @@
+/* Песни: карточка, текст с аккордами, режим музыканта и редактор. Цвета - из темы приложения. */
+
+.card,
+.musician,
+.editor,
+.book,
+.popupBack {
+  --song-gold: #d4af5a;
+  --song-edge: color-mix(in srgb, var(--line-soft) 60%, transparent);
+  color: var(--foreground);
+  font-family: var(--ui-font);
+}
+
+.card,
+.editor,
+.book {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.hero {
+  display: flex;
+  gap: 14px;
+  align-items: flex-end;
+
+  h3 {
+    margin: 0;
+    font-size: 20px;
+    line-height: 1.2;
+    overflow-wrap: anywhere;
+  }
+  p {
+    margin: 3px 0 0;
+    color: var(--text-muted);
+    font-size: 13px;
+    overflow-wrap: anywhere;
+  }
+}
+
+.cover {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: clamp(88px, 28vw, 132px);
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: 18px;
+  background: radial-gradient(120% 90% at 20% 0%, color-mix(in srgb, var(--song-gold) 55%, transparent), transparent 65%),
+    color-mix(in srgb, var(--channel, var(--accent)) 45%, var(--surface-elevated));
+  box-shadow: 0 10px 26px -14px rgba(0, 0, 0, 0.6);
+
+  img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+}
+
+.params {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--foreground) 7%, transparent);
+    font-size: 12px;
+  }
+  b {
+    margin-left: 4px;
+  }
+}
+
+.player {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 12px 6px 6px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--foreground) 6%, transparent);
+
+  input {
+    flex: 1;
+    min-width: 0;
+    accent-color: var(--song-gold);
+  }
+  span {
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+    color: var(--text-muted);
+  }
+}
+
+.playButton {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--channel-fill, var(--channel, var(--accent)));
+  color: #fff;
+  cursor: pointer;
+}
+
+/* --- панель аккордов --- */
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.tool {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 36px;
+  min-height: 36px;
+  padding: 4px 12px;
+  border: 1px solid var(--song-edge);
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+
+  &[aria-pressed="true"] {
+    border-color: color-mix(in srgb, var(--song-gold) 70%, transparent);
+    background: color-mix(in srgb, var(--song-gold) 18%, transparent);
+  }
+  &:disabled {
+    opacity: 0.45;
+    cursor: default;
+  }
+  &:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+  }
+}
+
+select.tool {
+  font-size: 16px;
+}
+
+/* --- текст и аккорды --- */
+.sections {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  font-size: var(--song-size, 16px);
+}
+
+.section {
+  --section: #9a9aa8;
+  padding: 8px 12px;
+  border-radius: 14px;
+  border-left: 3px solid color-mix(in srgb, var(--section) 75%, transparent);
+  scroll-margin-top: 12px;
+}
+
+.section[data-kind="chorus"] {
+  background: color-mix(in srgb, var(--section) 13%, transparent);
+}
+
+.sectionHead {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 4px;
+  color: color-mix(in srgb, var(--section) 65%, var(--foreground));
+  font-size: 0.72em;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  min-height: 1.45em;
+  line-height: 1.45;
+}
+
+.word {
+  display: inline-flex;
+  align-items: flex-end;
+  max-width: 100%;
+}
+
+.segment {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  white-space: pre;
+}
+
+.chords {
+  display: flex;
+  gap: 3px;
+  min-height: 1.7em;
+  padding-right: 4px;
+}
+
+.chord {
+  padding: 0 6px;
+  border: 1px solid color-mix(in srgb, var(--song-gold) 45%, transparent);
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--song-gold) 15%, transparent);
+  color: color-mix(in srgb, var(--song-gold) 55%, var(--foreground));
+  font: inherit;
+  font-size: 0.78em;
+  font-weight: 600;
+  line-height: 1.6;
+  cursor: pointer;
+}
+
+.more {
+  align-self: flex-start;
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* --- окно аппликатуры --- */
+.popupBack {
+  position: fixed;
+  z-index: 450;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgba(6, 5, 8, 0.45);
+}
+
+.popup {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  width: min(360px, 100%);
+  max-height: 90dvh;
+  overflow-y: auto;
+  padding: 16px;
+  border: 1px solid var(--song-edge);
+  border-radius: 20px;
+  background: linear-gradient(var(--surface-elevated), var(--surface-elevated)), var(--background);
+
+  header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    width: 100%;
+    font-size: 20px;
+    font-weight: 700;
+  }
+  svg {
+    max-width: 100%;
+    fill: currentColor;
+    stroke: currentColor;
+  }
+}
+
+.diagrams {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 14px;
+}
+
+.hint {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+/* --- режим музыканта --- */
+.musician {
+  position: fixed;
+  z-index: 390;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  background: linear-gradient(var(--surface-elevated), var(--surface-elevated)), var(--background);
+}
+
+.musicianBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: max(8px, env(safe-area-inset-top, 0px)) max(10px, env(safe-area-inset-right, 0px)) 8px max(10px, env(safe-area-inset-left, 0px));
+  border-bottom: 1px solid var(--song-edge);
+
+  strong {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+.jumps {
+  display: flex;
+  flex-shrink: 0;
+  gap: 6px;
+  padding: 8px max(10px, env(safe-area-inset-right, 0px)) 8px max(10px, env(safe-area-inset-left, 0px));
+  overflow-x: auto;
+
+  button {
+    flex-shrink: 0;
+  }
+}
+
+.musicianBody {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  padding: 8px max(10px, env(safe-area-inset-right, 0px)) 40vh max(10px, env(safe-area-inset-left, 0px));
+
+  > * {
+    max-width: 860px;
+    margin-inline: auto;
+  }
+}
+
+.musicianFoot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 8px 12px max(8px, env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid var(--song-edge);
+
+  input {
+    width: min(220px, 45vw);
+    accent-color: var(--song-gold);
+  }
+}
