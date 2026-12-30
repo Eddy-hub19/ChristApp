@@ -77,6 +77,11 @@ export class ChannelsController {
     return this.channels.search(me(req), q);
   }
 
+  @Get('explore')
+  explore(@Req() req: Request, @Query('page') page?: string) {
+    return this.channels.explore(me(req), page);
+  }
+
   @Post()
   create(@Req() req: Request, @Body() body: Json) {
     return this.channels.create(me(req), body);

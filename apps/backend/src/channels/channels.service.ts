@@ -24,6 +24,7 @@ import { ChannelPollService } from './channel-poll';
 type Body = Record<string, unknown>;
 const PERSON = { id: true, username: true, nickname: true, avatarUrl: true } as const;
 const PUSH_GAP_MS = 3600_000;
+const EXPLORE_PAGE = 30;
 
 @Injectable()
 export class ChannelsService {
@@ -124,6 +125,34 @@ export class ChannelsService {
       take: 30,
     });
     return this.summaries(rows, userId);
+  }
+
+  /** Витрина: все открытые каналы приложения (постранично) и подборка тех, на которые человек ещё не подписан. */
+  async explore(userId: string, page: unknown) {
+    const n = Math.max(1, Math.floor(Number(page)) || 1);
+    const include = { members: { where: { userId } } };
+    const [recommended, rows] = await Promise.all([
+      n === 1
+        ? this.prisma.channel.findMany({
+            where: { isPublic: true, members: { none: { userId } } },
+            include,
+            orderBy: [{ subscribersCount: 'desc' }, { lastPostAt: { sort: 'desc', nulls: 'last' } }, { createdAt: 'desc' }],
+            take: 5,
+          })
+        : [],
+      this.prisma.channel.findMany({
+        where: { isPublic: true },
+        include,
+        orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+        skip: (n - 1) * EXPLORE_PAGE,
+        take: EXPLORE_PAGE + 1,
+      }),
+    ]);
+    return {
+      recommended: await this.summaries(recommended, userId),
+      channels: await this.summaries(rows.slice(0, EXPLORE_PAGE), userId),
+      nextPage: rows.length > EXPLORE_PAGE ? n + 1 : null,
+    };
   }
 
   async create(userId: string, body: Body) {
