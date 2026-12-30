@@ -30,7 +30,22 @@ export type ChannelCard = {
   audioTitle: string;
   imageAssetId: string | null;
   audioAssetId: string | null;
+  wide: boolean;
 };
+
+export type ChannelDesign = {
+  background: "default" | "image" | "color" | "gradient";
+  colors: string[];
+  angle: number;
+  dim: number;
+  cardOpacity: number;
+  accent2: string | null;
+  imageAssetId: string | null;
+  imageUrl: string | null;
+};
+
+export type SliderSize = "small" | "medium" | "large";
+export type ChannelSection = { id: string; title: string; visible: boolean };
 
 export type Channel = Omit<ChannelSummary, "lastPostAt" | "unread"> & {
   coverUrl: string | null;
@@ -38,6 +53,12 @@ export type Channel = Omit<ChannelSummary, "lastPostAt" | "unread"> & {
   notify: boolean;
   inviteToken: string | null;
   cards: ChannelCard[];
+  sliderSize: SliderSize;
+  sliderAuto: boolean;
+  commentsEnabled: boolean;
+  design: ChannelDesign;
+  sections: ChannelSection[];
+  collections: number;
 };
 
 export type Attachment = {
@@ -63,7 +84,41 @@ export type ChannelPost = {
   text: string;
   attachments: Attachment[];
   reactions: { emoji: string; count: number; mine: boolean }[];
+  sectionId: string | null;
+  saved: boolean;
+  /** null - комментарии выключены. */
+  comments: number | null;
+  commentsEnabled: boolean;
+  poll: Poll | null;
 };
+
+export type Poll = {
+  question: string;
+  options: string[];
+  multiple: boolean;
+  mine: number[];
+  voters: number;
+  /** null - итоги откроются после голоса. */
+  counts: number[] | null;
+  locked: boolean;
+};
+
+export type CommentAuthor = { id: string; username: string; nickname: string | null; avatarUrl: string | null };
+export type Comment = { id: string; text: string; createdAt: string; author: CommentAuthor; canDelete: boolean };
+export type CommentThread = Comment & { replies: Comment[] };
+
+export type CollectionTrack = {
+  postId: string;
+  assetId: string;
+  locked: boolean;
+  title: string;
+  artist: string;
+  url: string | null;
+  coverUrl: string | null;
+  durationSec: number;
+};
+export type Collection = { id: string; title: string; description: string; coverAssetId: string | null; coverUrl: string | null; tracks: CollectionTrack[] };
+export type SavedPost = { post: ChannelPost; channel: { id: string; username: string; title: string; accent: string } };
 
 export type ChannelMember = { id: string; username: string; nickname: string | null; avatarUrl: string | null; role: Exclude<ChannelRole, null> };
 
@@ -75,7 +130,11 @@ export const channelKeys = {
   mine: ["channels", "mine"] as const,
   search: (q: string) => ["channels", "search", q] as const,
   one: (ref: string) => ["channels", "one", ref] as const,
-  posts: (ref: string, post?: string) => ["channels", "posts", ref, post ?? ""] as const,
+  posts: (ref: string, post?: string, section?: string) => ["channels", "posts", ref, post ?? "", section ?? ""] as const,
+  collections: (ref: string) => ["channels", "collections", ref] as const,
+  tracks: (ref: string) => ["channels", "tracks", ref] as const,
+  comments: (postId: string) => ["channels", "comments", postId] as const,
+  saved: ["channels", "saved"] as const,
   members: (ref: string) => ["channels", "members", ref] as const,
 };
 

@@ -20,6 +20,7 @@ export default function ChannelForm({ channel, onClose, onSaved }: { channel?: C
   const [description, setDescription] = useState(channel?.description ?? "");
   const [accent, setAccent] = useState(channel?.accent ?? ACCENTS[0]);
   const [isPublic, setPublic] = useState(channel?.isPublic ?? true);
+  const [commentsEnabled, setComments] = useState(channel?.commentsEnabled ?? true);
   const [images, setImages] = useState<{ avatar?: string | null; cover?: string | null }>({});
   const [previews, setPreviews] = useState({ avatar: mediaUrl(channel?.avatarUrl), cover: mediaUrl(channel?.coverUrl) });
 
@@ -29,7 +30,7 @@ export default function ChannelForm({ channel, onClose, onSaved }: { channel?: C
         title,
         username,
         description,
-        accent,
+        ...(channel ? { commentsEnabled } : { accent }),
         isPublic,
         ...(images.avatar !== undefined ? { avatarAssetId: images.avatar } : {}),
         ...(images.cover !== undefined ? { coverAssetId: images.cover } : {}),
@@ -68,15 +69,22 @@ export default function ChannelForm({ channel, onClose, onSaved }: { channel?: C
           <span>{t("description")}</span>
           <textarea className={s.input} rows={3} value={description} maxLength={1000} onChange={(e) => setDescription(e.target.value)} />
         </label>
-        <div className={s.field}>
-          <span>{t("accent")}</span>
-          <div className={s.swatches}>
-            {ACCENTS.map((color) => (
-              <button key={color} type="button" className={s.swatch} style={{ background: color }} aria-label={color} aria-pressed={accent === color} onClick={() => setAccent(color)} />
-            ))}
-            <input type="color" className={s.colorInput} value={accent} onChange={(e) => setAccent(e.target.value)} aria-label={t("accent")} />
+        {channel ? (
+          <label className={s.check}>
+            <input type="checkbox" checked={commentsEnabled} onChange={(e) => setComments(e.target.checked)} />
+            <span>{t("channelComments")}</span>
+          </label>
+        ) : (
+          <div className={s.field}>
+            <span>{t("accent")}</span>
+            <div className={s.swatches}>
+              {ACCENTS.map((color) => (
+                <button key={color} type="button" className={s.swatch} style={{ background: color }} aria-label={color} aria-pressed={accent === color} onClick={() => setAccent(color)} />
+              ))}
+              <input type="color" className={s.colorInput} value={accent} onChange={(e) => setAccent(e.target.value)} aria-label={t("accent")} />
+            </div>
           </div>
-        </div>
+        )}
         <label className={s.check}>
           <input type="checkbox" checked={isPublic} onChange={(e) => setPublic(e.target.checked)} />
           <span>

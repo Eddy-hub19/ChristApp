@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { useSearchParams } from "next/navigation";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, Bell, BellOff, Flag, Images, Link2, Lock, PenSquare, Settings, Trash2, Users } from "lucide-react";
+import { ArrowLeft, Bell, BellOff, EyeOff, Flag, Images, LayoutList, Link2, Lock, Palette, PenSquare, Settings, Trash2, Users } from "lucide-react";
 import ShareButton from "@/components/ShareButton/ShareButton";
 import { useAuth } from "@/hooks/useAuth";
 import { forgetPostLoginPath, rememberPostLoginPath } from "@/lib/postLoginRedirect";
@@ -12,7 +12,12 @@ import { Link, useRouter } from "@/i18n/navigation";
 import { channelKeys, channelsFetch, isStaff, mediaUrl, type Channel, type ChannelPost } from "@/lib/channels/api";
 import { useChannelError, useMyChannels } from "@/lib/channels/hooks";
 import { usePlayer } from "@/providers/playerContext";
+import { backdropOf, channelVars } from "@/lib/channels/design";
 import CardsEditor from "./CardsEditor";
+import ChannelMenu, { type MenuItem } from "./ChannelMenu";
+import Collections from "./Collections";
+import DesignEditor from "./DesignEditor";
+import SectionsEditor from "./SectionsEditor";
 import ChannelForm from "./ChannelForm";
 import MembersSheet from "./MembersSheet";
 import PostCard from "./PostCard";
@@ -21,7 +26,8 @@ import Slider from "./Slider";
 import s from "./Channels.module.scss";
 
 type Feed = { nextCursor: string | null; posts: ChannelPost[] };
-type Panel = "settings" | "cards" | "members" | "compose" | null;
+type Panel = "settings" | "design" | "sections" | "cards" | "members" | "compose" | null;
+const COLLECTIONS = "collections";
 
 export default function ChannelScreen({ username }: { username: string }) {
   const t = useTranslations("channels");
@@ -32,7 +38,11 @@ export default function ChannelScreen({ username }: { username: string }) {
   const single = params.get("post") ?? "";
   const queryClient = useQueryClient();
   const { user } = useAuth({ redirectIfUnauthenticated: "/" });
-  const { setRoomQueue } = usePlayer();
+  const { setRoomQueue, currentTrack } = usePlayer();
+  const playingCollection = Boolean(currentTrack?.roomId?.startsWith("collection:"));
+  const [tab, setTab] = useState("");
+  const [expanded, setExpanded] = useState(false);
+  const section = tab === COLLECTIONS ? "" : tab;
   useMyChannels();
   // ссылку открыл не вошедший: после входа вернёмся к каналу
   useEffect(() => {
@@ -48,12 +58,13 @@ export default function ChannelScreen({ username }: { username: string }) {
   const channel = channelQuery.data;
 
   const feed = useInfiniteQuery({
-    queryKey: channelKeys.posts(username, single),
+    queryKey: channelKeys.posts(username, single, section),
     queryFn: ({ pageParam }) => {
       const search = new URLSearchParams();
       if (pageParam) search.set("cursor", pageParam);
       if (invite) search.set("invite", invite);
       if (single) search.set("post", single);
+      if (section) search.set("section", section);
       return channelsFetch<Feed>(`/${username}/posts?${search}`);
     },
     initialPageParam: "",
@@ -95,14 +106,15 @@ export default function ChannelScreen({ username }: { username: string }) {
 
   // аудио ленты - очередь общего плеера
   useEffect(() => {
-    if (!channel) return;
+    // идёт «Слушать всё» - очередь коллекции не подменяем лентой
+    if (!channel || playingCollection) return;
     const tracks = (feed.data?.pages.flatMap((p) => p.posts) ?? []).flatMap((p) =>
       p.attachments.flatMap((a) =>
         a.type === "audio" && a.url ? [{ id: a.assetId, audioUrl: mediaUrl(a.url)!, title: a.title || channel.title, artist: a.artist || channel.title, cover: mediaUrl(a.coverUrl), roomId: `channel:${channel.id}` }] : [],
       ),
     );
     setRoomQueue(`channel:${channel.id}`, tracks.length ? tracks : null);
-  }, [channel, feed.data, setRoomQueue]);
+  }, [channel, feed.data, setRoomQueue, playingCollection]);
 
   // просмотры отправляем пачкой
   const seen = useRef(new Set<string>());
@@ -128,7 +140,7 @@ export default function ChannelScreen({ username }: { username: string }) {
     });
     observer.observe(node);
     return () => observer.disconnect();
-  }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
+  }, [hasNextPage, isFetchingNextPage, fetchNextPage, tab]);
 
   if (channelQuery.isError) {
     return (
@@ -144,9 +156,27 @@ export default function ChannelScreen({ username }: { username: string }) {
 
   const staff = isStaff(channel.role);
   const owner = channel.role === "OWNER";
+  const backdrop = backdropOf(channel.design);
+  const showCollections = channel.collections > 0 || staff;
+  const menu: MenuItem[] = [
+    ...(owner
+      ? [
+          { key: "settings", label: t("settings"), icon: Settings, run: () => setPanel("settings") },
+          { key: "design", label: t("design"), icon: Palette, run: () => setPanel("design") },
+          { key: "sections", label: t("sections"), icon: LayoutList, run: () => setPanel("sections") },
+          { key: "cards", label: t("slider"), icon: Images, run: () => setPanel("cards") },
+        ]
+      : []),
+    { key: "members", label: t("subscribers"), icon: Users, run: () => setPanel("members") },
+    ...(owner && !channel.isPublic
+      ? [{ key: "invite", label: t("resetInvite"), icon: Link2, run: () => void (window.confirm(t("confirmResetInvite")) && channelsFetch(`/${channel.id}`, "PATCH", { resetInvite: true }).then(refresh)) }]
+      : []),
+    ...(owner ? [{ key: "delete", label: t("deleteChannel"), icon: Trash2, danger: true, run: () => void (window.confirm(t("confirmDelete")) && remove.mutate()) }] : []),
+  ];
 
   return (
-    <section className={s.page} style={{ "--channel": channel.accent } as React.CSSProperties}>
+    <section className={s.page} style={channelVars(channel.accent, channel.design)} data-custom={backdrop ? true : undefined}>
+      {backdrop ? <div className={s.backdrop} style={backdrop} aria-hidden /> : null}
       <header className={s.hero}>
         <div className={s.cover}>
           {channel.coverUrl ? (
@@ -157,21 +187,29 @@ export default function ChannelScreen({ username }: { username: string }) {
             <ArrowLeft size={20} aria-hidden />
           </Link>
         </div>
-        <span className={s.heroAvatar}>
-          {channel.avatarUrl ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={mediaUrl(channel.avatarUrl)} alt="" />
-          ) : (
-            channel.title.slice(0, 1).toUpperCase()
-          )}
-        </span>
-        <h1>
-          {channel.title} {channel.isPublic ? null : <Lock size={16} aria-label={t("private")} />}
-        </h1>
-        <p className={s.meta}>
-          @{channel.username} · {t("subscribersCount", { count: channel.subscribers })}
-        </p>
-        {channel.description ? <p className={s.description}>{channel.description}</p> : null}
+        <div className={s.heroRow}>
+          <span className={s.heroAvatar}>
+            {channel.avatarUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={mediaUrl(channel.avatarUrl)} alt="" />
+            ) : (
+              channel.title.slice(0, 1).toUpperCase()
+            )}
+          </span>
+          <div>
+            <h1>
+              {channel.title} {channel.isPublic ? null : <Lock size={14} aria-label={t("private")} />}
+            </h1>
+            <p className={s.meta}>
+              @{channel.username} · {t("subscribersCount", { count: channel.subscribers })}
+            </p>
+          </div>
+        </div>
+        {channel.description ? (
+          <button type="button" className={s.description} data-expanded={expanded || undefined} aria-expanded={expanded} onClick={() => setExpanded((v) => !v)}>
+            {channel.description}
+          </button>
+        ) : null}
         <div className={s.actions}>
           {!owner ? (
             <button type="button" className={channel.role ? s.secondary : s.primary} disabled={subscribe.isPending} onClick={() => subscribe.mutate()}>
@@ -186,58 +224,75 @@ export default function ChannelScreen({ username }: { username: string }) {
           {channel.isPublic || channel.inviteToken ? (
             <ShareButton path={channel.isPublic ? `/channels/${channel.username}` : `/channels/${channel.username}?invite=${channel.inviteToken}`} title={channel.title} />
           ) : null}
+          <span className={s.spacer} />
           {staff ? (
-            <button type="button" className={s.round} onClick={() => setPanel("members")} aria-label={t("subscribers")} title={t("subscribers")}>
-              <Users size={18} aria-hidden />
-            </button>
+            <ChannelMenu items={menu} />
           ) : (
             <button type="button" className={s.round} onClick={() => askReport()} aria-label={t("report")} title={t("report")}>
               <Flag size={18} aria-hidden />
             </button>
           )}
-          {owner ? (
-            <>
-              <button type="button" className={s.round} onClick={() => setPanel("cards")} aria-label={t("slider")} title={t("slider")}>
-                <Images size={18} aria-hidden />
-              </button>
-              <button type="button" className={s.round} onClick={() => setPanel("settings")} aria-label={t("settings")} title={t("settings")}>
-                <Settings size={18} aria-hidden />
-              </button>
-              {!channel.isPublic ? (
-                <button type="button" className={s.round} onClick={() => window.confirm(t("confirmResetInvite")) && void channelsFetch(`/${channel.id}`, "PATCH", { resetInvite: true }).then(refresh)} aria-label={t("resetInvite")} title={t("resetInvite")}>
-                  <Link2 size={18} aria-hidden />
-                </button>
-              ) : null}
-              <button type="button" className={s.round} onClick={() => window.confirm(t("confirmDelete")) && remove.mutate()} aria-label={t("deleteChannel")} title={t("deleteChannel")}>
-                <Trash2 size={18} aria-hidden />
-              </button>
-            </>
-          ) : null}
         </div>
         {note ? <p className={s.hint} role="status">{note}</p> : null}
       </header>
 
-      {channel.sliderEnabled ? <Slider cards={channel.cards} channelTitle={channel.title} onOpenPost={(id) => router.push(`/channels/${channel.username}?post=${id}`)} /> : null}
+      {channel.sliderEnabled ? <Slider cards={channel.cards} channelTitle={channel.title} size={channel.sliderSize} auto={channel.sliderAuto} onOpenPost={(id) => router.push(`/channels/${channel.username}?post=${id}`)} /> : null}
 
-      {staff ? (
-        <button type="button" className={s.compose} onClick={() => setPanel("compose")}>
-          <PenSquare size={18} aria-hidden /> {t("newPost")}
-        </button>
-      ) : null}
-      {single ? (
-        <Link href={`/channels/${channel.username}`} className={s.secondary}>
-          {t("allPosts")}
-        </Link>
+      {!single && (channel.sections.length || showCollections) ? (
+        <nav className={s.tabsRow} aria-label={t("sections")}>
+          <button type="button" className={s.chip} aria-pressed={tab === ""} onClick={() => setTab("")}>
+            {t("home")}
+          </button>
+          {channel.sections.map((x) => (
+            <button key={x.id} type="button" className={s.chip} aria-pressed={tab === x.id} onClick={() => setTab(x.id)}>
+              {x.visible ? null : <EyeOff size={13} aria-label={t("hidden")} />}
+              {x.title}
+            </button>
+          ))}
+          {showCollections ? (
+            <button type="button" className={s.chip} aria-pressed={tab === COLLECTIONS} onClick={() => setTab(COLLECTIONS)}>
+              {t("collections")}
+            </button>
+          ) : null}
+        </nav>
       ) : null}
 
-      <div className={s.feed}>
-        {posts.map((post) => (
-          <PostCard key={post.id} post={post} channelTitle={channel.title} username={channel.username} staff={staff} onEdit={() => setEditing(post)} onReport={() => askReport(post.id)} onSeen={onSeen} />
-        ))}
-        {feed.isSuccess && !posts.length ? <p className={s.empty}>{t("noPosts")}</p> : null}
-        {feed.isError ? <p className={s.error}>{errorText(feed.error)}</p> : null}
-        <div ref={more} className={s.sentinel} />
-      </div>
+      {tab === COLLECTIONS && !single ? (
+        <Collections channel={channel} staff={staff} invite={invite} />
+      ) : (
+        <>
+          {staff ? (
+            <button type="button" className={s.compose} onClick={() => setPanel("compose")}>
+              <PenSquare size={18} aria-hidden /> {t("newPost")}
+            </button>
+          ) : null}
+          {single ? (
+            <Link href={`/channels/${channel.username}`} className={s.secondary}>
+              {t("allPosts")}
+            </Link>
+          ) : null}
+
+          <div className={s.feed}>
+            {posts.map((post) => (
+              <PostCard
+                key={post.id}
+                post={post}
+                channelId={channel.id}
+                channelTitle={channel.title}
+                username={channel.username}
+                member={Boolean(channel.role)}
+                staff={staff}
+                onEdit={() => setEditing(post)}
+                onReport={() => askReport(post.id)}
+                onSeen={onSeen}
+              />
+            ))}
+            {feed.isSuccess && !posts.length ? <p className={s.empty}>{t("noPosts")}</p> : null}
+            {feed.isError ? <p className={s.error}>{errorText(feed.error)}</p> : null}
+            <div ref={more} className={s.sentinel} />
+          </div>
+        </>
+      )}
 
       {panel === "settings" ? (
         <ChannelForm
@@ -249,11 +304,15 @@ export default function ChannelScreen({ username }: { username: string }) {
           }}
         />
       ) : null}
+      {panel === "design" ? <DesignEditor channel={channel} onClose={() => setPanel(null)} /> : null}
+      {panel === "sections" ? <SectionsEditor channel={channel} onClose={() => setPanel(null)} /> : null}
       {panel === "cards" ? <CardsEditor channel={channel} posts={posts} onClose={() => setPanel(null)} /> : null}
       {panel === "members" ? <MembersSheet channel={channel} onClose={() => setPanel(null)} /> : null}
       {panel === "compose" || editing ? (
         <PostComposer
           channel={channel.id}
+          sections={channel.sections}
+          defaultSection={section}
           post={editing ?? undefined}
           onClose={() => {
             setPanel(null);

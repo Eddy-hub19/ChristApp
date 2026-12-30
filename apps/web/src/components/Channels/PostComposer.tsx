@@ -3,7 +3,7 @@ import { useTranslations } from "next-intl";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Trash2 } from "lucide-react";
 import Sheet from "@/components/Cinema/Sheet";
-import { channelKeys, channelsFetch, mediaUrl, type Attachment, type ChannelAccess, type ChannelPost } from "@/lib/channels/api";
+import { channelKeys, channelsFetch, mediaUrl, type Attachment, type ChannelAccess, type ChannelPost, type ChannelSection } from "@/lib/channels/api";
 import { useChannelError } from "@/lib/channels/hooks";
 import Uploader from "./Uploader";
 import s from "./Channels.module.scss";
@@ -12,12 +12,17 @@ const MAX_ATTACHMENTS = 10;
 type Draft = Pick<Attachment, "type" | "assetId" | "coverAssetId" | "title" | "artist" | "description"> & { preview?: string; coverPreview?: string };
 
 /** Новая публикация и редактирование: текст, картинки и аудио в любом сочетании. */
-export default function PostComposer({ channel, post, onClose }: { channel: string; post?: ChannelPost; onClose: () => void }) {
+export default function PostComposer({ channel, post, onClose, sections, defaultSection }: { channel: string; post?: ChannelPost; onClose: () => void; sections: ChannelSection[]; defaultSection: string }) {
   const t = useTranslations("channels");
   const errorText = useChannelError();
   const queryClient = useQueryClient();
   const [text, setText] = useState(post?.text ?? "");
   const [access, setAccess] = useState<ChannelAccess>(post?.access ?? "PUBLIC");
+  const [sectionId, setSectionId] = useState(post ? (post.sectionId ?? "") : defaultSection);
+  const [comments, setComments] = useState(post?.commentsEnabled ?? true);
+  const [poll, setPoll] = useState(() => (post?.poll ? { question: post.poll.question, options: post.poll.options, multiple: post.poll.multiple } : null));
+  const pollLocked = Boolean(post?.poll?.locked);
+  const pollReady = Boolean(poll && poll.question.trim() && poll.options.filter((o) => o.trim()).length > 1);
   const [items, setItems] = useState<Draft[]>(() => (post?.attachments ?? []).map((a) => ({ ...a, preview: mediaUrl(a.url), coverPreview: mediaUrl(a.coverUrl) })));
 
   const patch = (assetId: string, data: Partial<Draft>) => setItems((prev) => prev.map((a) => (a.assetId === assetId ? { ...a, ...data } : a)));
@@ -27,6 +32,10 @@ export default function PostComposer({ channel, post, onClose }: { channel: stri
       const body = {
         text,
         access,
+        sectionId: sectionId || null,
+        commentsEnabled: comments,
+        // опрос с голосами не пересылаем: менять его варианты нельзя
+        ...(pollLocked && poll ? {} : { poll }),
         attachments: items.map(({ type, assetId, coverAssetId, title, artist, description }) => ({ type, assetId, coverAssetId, title, artist, description })),
       };
       return post ? channelsFetch(`/posts/${post.id}`, "PATCH", body) : channelsFetch(`/${channel}/posts`, "POST", body);
@@ -47,7 +56,7 @@ export default function PostComposer({ channel, post, onClose }: { channel: stri
       title={post ? t("editPost") : t("newPost")}
       onClose={onClose}
       footer={
-        <button type="button" className={s.primary} disabled={(!text.trim() && !items.length) || save.isPending} onClick={() => save.mutate()}>
+        <button type="button" className={s.primary} disabled={(!text.trim() && !items.length && !pollReady) || (poll !== null && !pollReady) || save.isPending} onClick={() => save.mutate()}>
           {post ? t("save") : t("publish")}
         </button>
       }
@@ -61,6 +70,61 @@ export default function PostComposer({ channel, post, onClose }: { channel: stri
             <option value="SUBSCRIBERS">{t("accessSubscribers")}</option>
           </select>
         </label>
+
+        {sections.length ? (
+          <label className={s.field}>
+            <span>{t("section")}</span>
+            <select className={s.input} value={sectionId} onChange={(e) => setSectionId(e.target.value)}>
+              <option value="">{t("noSection")}</option>
+              {sections.map((x) => (
+                <option key={x.id} value={x.id}>
+                  {x.title}
+                </option>
+              ))}
+            </select>
+          </label>
+        ) : null}
+        <label className={s.check}>
+          <input type="checkbox" checked={comments} onChange={(e) => setComments(e.target.checked)} />
+          <span>{t("allowComments")}</span>
+        </label>
+
+        {poll ? (
+          <fieldset className={s.cardEdit}>
+            <div className={s.cardEditTools}>
+              <strong>{t("poll")}</strong>
+              <button type="button" className={s.iconButton} onClick={() => setPoll(null)} aria-label={t("remove")}>
+                <Trash2 size={16} aria-hidden />
+              </button>
+            </div>
+            {pollLocked ? <p className={s.hint}>{t("pollLocked")}</p> : null}
+            <input className={s.input} placeholder={t("pollQuestion")} maxLength={200} value={poll.question} disabled={pollLocked} onChange={(e) => setPoll({ ...poll, question: e.target.value })} />
+            {poll.options.map((option, index) => (
+              <input
+                key={index}
+                className={s.input}
+                placeholder={t("pollOption", { n: index + 1 })}
+                maxLength={100}
+                value={option}
+                disabled={pollLocked}
+                onChange={(e) => setPoll({ ...poll, options: poll.options.map((o, i) => (i === index ? e.target.value : o)) })}
+              />
+            ))}
+            {!pollLocked && poll.options.length < 10 ? (
+              <button type="button" className={s.linkButton} onClick={() => setPoll({ ...poll, options: [...poll.options, ""] })}>
+                {t("addOption")}
+              </button>
+            ) : null}
+            <label className={s.check}>
+              <input type="checkbox" checked={poll.multiple} disabled={pollLocked} onChange={(e) => setPoll({ ...poll, multiple: e.target.checked })} />
+              <span>{t("pollMultiple")}</span>
+            </label>
+          </fieldset>
+        ) : (
+          <button type="button" className={s.secondary} onClick={() => setPoll({ question: "", options: ["", ""], multiple: false })}>
+            {t("addPoll")}
+          </button>
+        )}
 
         {items.map((item) => (
           <fieldset key={item.assetId} className={s.cardEdit}>
