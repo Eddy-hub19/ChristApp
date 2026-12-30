@@ -1686,12 +1686,17 @@ export class FlockRubiesService {
 
   /** Обраний скін профілю (для старого клієнта без поля skin у вході); недоступний або чужий - 0. */
   async selectedSkinOf(userId: string): Promise<number> {
+    const sel = await this.storedSkinOf(userId);
+    return (await this.canUseSkin(userId, sel)) ? sel : 0;
+  }
+
+  /** Право на сохранённый облик проверяется по правилам конкретной игры. */
+  async storedSkinOf(userId: string): Promise<number> {
     const profile = await this.prisma.flockProfile.findUnique({
       where: { userId },
       select: { selectedSkin: true },
     });
-    const sel = profile?.selectedSkin ?? 0;
-    return (await this.canUseSkin(userId, sel)) ? sel : 0;
+    return profile?.selectedSkin ?? 0;
   }
 
   /** Запам'ятати скін, з яким гравець успішно зайшов на арену (перевірка доступності вже пройшла); пише лише при зміні. */

@@ -32,13 +32,25 @@ export const GRADIENT_BACKGROUNDS = [
   "grad-lagoon",
   "grad-ruby-sunset",
 ] as const;
-export type DesignBackgroundId = (typeof DESIGN_BACKGROUNDS)[number] | (typeof SCENE_BACKGROUNDS)[number] | (typeof GRADIENT_BACKGROUNDS)[number];
+/** Многослойные градиенты без картинок, бесплатные (стили: designV2.scss, $live-bgs). */
+export const LIVE_BACKGROUNDS = [
+  "live-ice-night",
+  "live-aurora",
+  "live-frost-lavender",
+  "live-winter-amber",
+  "live-snow-haze",
+  "live-fir",
+  "live-space",
+  "live-crimson",
+  "live-ocean",
+] as const;
+export type DesignBackgroundId = (typeof LIVE_BACKGROUNDS)[number] | (typeof DESIGN_BACKGROUNDS)[number] | (typeof SCENE_BACKGROUNDS)[number] | (typeof GRADIENT_BACKGROUNDS)[number];
 export const DEFAULT_DESIGN_BACKGROUND: DesignBackgroundId = "scene-cabin";
 export const DESIGN_BG_STORAGE_KEY = "christapp:designBg";
 
 export const isDesignBackgroundId = (v: unknown): v is DesignBackgroundId =>
   typeof v === "string" &&
-  ((DESIGN_BACKGROUNDS as readonly string[]).includes(v) || (SCENE_BACKGROUNDS as readonly string[]).includes(v) || (GRADIENT_BACKGROUNDS as readonly string[]).includes(v));
+  ((DESIGN_BACKGROUNDS as readonly string[]).includes(v) || (LIVE_BACKGROUNDS as readonly string[]).includes(v) || (SCENE_BACKGROUNDS as readonly string[]).includes(v) || (GRADIENT_BACKGROUNDS as readonly string[]).includes(v));
 
 export const isSceneBackground = (v: string): boolean => (SCENE_BACKGROUNDS as readonly string[]).includes(v);
 
@@ -63,6 +75,15 @@ export const DESIGN_BG_BASE_COLORS: Record<string, [string, string]> = {
   night: ["#070b16", "#e5edf9"],
   desert: ["#12100e", "#f4ede2"],
   aurora: ["#050d1f", "#e6f3f1"],
+  "live-ice-night": ["#050b1d", "#eaf3fd"],
+  "live-aurora": ["#040a17", "#e9f7f4"],
+  "live-frost-lavender": ["#120f28", "#f2eefc"],
+  "live-winter-amber": ["#140d12", "#fdf4e6"],
+  "live-snow-haze": ["#111a26", "#f4f7fb"],
+  "live-fir": ["#04120c", "#edf6ee"],
+  "live-space": ["#02030a", "#eeeefa"],
+  "live-crimson": ["#14061a", "#fdecf2"],
+  "live-ocean": ["#02101f", "#e6f6f8"],
   "scene-forest": ["#06140d", "#e7f2e9"],
   "scene-sunset": ["#1a1030", "#f6e6ee"],
   "scene-night": ["#070e22", "#e5edf9"],

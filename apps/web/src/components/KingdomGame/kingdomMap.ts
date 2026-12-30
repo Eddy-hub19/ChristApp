@@ -5,7 +5,7 @@
 export const MAP_VERSION = 1;
 export const WORLD = 1600;
 export const SPAWN = { x: 800, y: 820 } as const;
-export const PLAYER_SPEED = 120;
+export const PLAYER_SPEED = 144;
 export const PLAYER_RADIUS = 18;
 /** Отступ от края острова (зеркало player.border на сервере): дальше стоит забор. */
 export const PLAYER_BORDER = 46;
@@ -1185,6 +1185,17 @@ export function moveCart(walk: Rect[], sites: readonly { built: boolean }[], x: 
   return [x, y];
 }
 
+/**
+ * Разгон и торможение тележки: из скорости `v` к `target` (пикс/с) за dt секунд. Возвращает [путь, новая скорость].
+ * Считается точно, поэтому тик сервера и кадры клиента дают один и тот же путь. Зеркало: cartPace в kingdom.map.ts на сервере.
+ */
+export function cartPace(v: number, target: number, dt: number): [number, number] {
+  const rate = target > v ? CART.accel : CART.brake;
+  const t = Math.min(dt, Math.abs(target - v) / rate);
+  const next = t < dt ? target : v + Math.sign(target - v) * rate * dt;
+  return [((v + next) / 2) * t + next * (dt - t), next];
+}
+
 export function cartPusherPoint(walk: Rect[], sites: readonly { built: boolean }[], x: number, y: number, ang: number): [number, number] {
   for (const offset of [CART.pushOffset, CART.pushOffset / 2]) {
     const px = x - Math.cos(ang) * offset;
@@ -1539,7 +1550,10 @@ export const BOW = { cost: { w: 15, l: 5 } as Record<string, number>, arrowBatch
 export const SHIELD = { cost: { w: 10, i: 5 } as Record<string, number>, block: 0.7, speedMul: 0.6 } as const;
 export const ARROW_CODE = "n";
 export const CART = {
-  speedMul: 1.4,
+  speedMul: 1.1,
+  /** Разгон и торможение, пикс/с² (как на сервере). */
+  accel: 360,
+  brake: 640,
   cap: 30,
   cost: { w: 20, i: 5 },
   millLevel: 2,

@@ -818,3 +818,195 @@ html {
     --moonlake-image: url("/design-bg/scene-moonlake-portrait.webp");
   }
 }
+
+/* ───────── Многослойные градиенты (бесплатные) ─────────
+   Без картинок: три мягких свечения над основой - один статичный слой. Движение добавляется только на ПК с мышью и без
+   «уменьшить движение»: на телефонах (в т.ч. iOS PWA) фон неподвижен и не тратит батарею. */
+$live-bgs: (
+/* основа тёмной, свечения тёмной, rgb поверхностей, тинт (верх, низ, акцент), основа светлой, свечения светлой */
+  "ice-night": (
+    (#050b1d, #0c1e3d, #143456), (rgba(96,170,255,0.30), rgba(150,225,255,0.18), rgba(70,90,200,0.32)),
+    "14, 32, 62", (#1d4a74, #0e2444, #bfe4ff),
+    (#eaf3fd, #d5e6f7), (rgba(130,190,255,0.45), rgba(185,235,255,0.55), rgba(160,170,240,0.35))
+  ),
+  "aurora": (
+    (#040a17, #08192a, #0d2436), (rgba(60,240,170,0.30), rgba(60,190,220,0.26), rgba(150,100,240,0.28)),
+    "10, 36, 48", (#14584f, #10284a, #8ef5c8),
+    (#e9f7f4, #dcebf5), (rgba(120,235,190,0.45), rgba(130,210,235,0.45), rgba(195,170,250,0.40))
+  ),
+  "frost-lavender": (
+    (#120f28, #201a45, #33285c), (rgba(180,150,255,0.30), rgba(140,200,255,0.20), rgba(235,160,215,0.22)),
+    "48, 38, 88", (#4d3d86, #2a2154, #dccbff),
+    (#f2eefc, #e6e0f6), (rgba(190,165,250,0.48), rgba(175,215,255,0.42), rgba(245,190,230,0.40))
+  ),
+  "winter-amber": (
+    (#140d12, #24161a, #3a2318), (rgba(255,176,72,0.28), rgba(120,150,230,0.18), rgba(255,120,60,0.22)),
+    "64, 40, 30", (#6b4420, #3a2312, #ffd58a),
+    (#fdf4e6, #f4e6d8), (rgba(255,200,110,0.48), rgba(180,205,250,0.40), rgba(255,170,130,0.35))
+  ),
+  "snow-haze": (
+    (#111a26, #1d2a3a, #2e3f52), (rgba(220,235,250,0.18), rgba(160,190,225,0.22), rgba(255,255,255,0.12)),
+    "42, 58, 80", (#3c5571, #202f42, #dcebf8),
+    (#f4f7fb, #e3eaf3), (rgba(255,255,255,0.90), rgba(185,208,236,0.50), rgba(215,222,240,0.60))
+  ),
+  "fir": (
+    (#04120c, #0a2317, #103222), (rgba(60,170,105,0.30), rgba(225,60,70,0.20), rgba(245,200,100,0.18)),
+    "14, 48, 32", (#1d5a3a, #0e2f1f, #f2d488),
+    (#edf6ee, #ddeee2), (rgba(140,205,160,0.50), rgba(245,160,160,0.35), rgba(250,215,140,0.45))
+  ),
+  "space": (
+    (#02030a, #080a1c, #10102c), (rgba(110,80,220,0.28), rgba(40,120,220,0.20), rgba(200,70,170,0.16)),
+    "18, 18, 44", (#27245a, #12122e, #b9b4ff),
+    (#eeeefa, #e1e2f3), (rgba(175,160,245,0.42), rgba(150,195,250,0.42), rgba(235,175,225,0.32))
+  ),
+  "crimson": (
+    (#14061a, #2a0c2b, #481233), (rgba(230,60,120,0.30), rgba(255,140,100,0.22), rgba(110,70,210,0.26)),
+    "74, 24, 58", (#76204c, #3f102e, #ffb0c4),
+    (#fdecf2, #f6e0ee), (rgba(248,150,185,0.45), rgba(255,190,160,0.45), rgba(190,170,250,0.35))
+  ),
+  "ocean": (
+    (#02101f, #05263d, #07405a), (rgba(30,170,200,0.30), rgba(60,120,240,0.24), rgba(70,230,200,0.18)),
+    "8, 56, 80", (#0e5c7a, #05283c, #9ff0e4),
+    (#e6f6f8, #d6ecf4), (rgba(130,215,230,0.50), rgba(150,190,250,0.42), rgba(165,240,220,0.42))
+  ),
+);
+
+@function live-layers($base, $glow) {
+  @return radial-gradient(90% 55% at 12% 6%, #{list.nth($glow, 1)} 0%, transparent 70%),
+    radial-gradient(75% 60% at 96% 34%, #{list.nth($glow, 2)} 0%, transparent 72%),
+    radial-gradient(110% 60% at 30% 104%, #{list.nth($glow, 3)} 0%, transparent 70%),
+    linear-gradient(168deg, #{list.join($base, (), comma)});
+}
+
+@each $name, $c in $live-bgs {
+  $id: "live-#{$name}";
+  $dark-base: list.nth($c, 1);
+  $dark-glow: list.nth($c, 2);
+  $rgb: list.nth($c, 3);
+  $tint: list.nth($c, 4);
+  $light-base: list.nth($c, 5);
+  $light-glow: list.nth($c, 6);
+  $dark: live-layers($dark-base, $dark-glow);
+  $light: live-layers($light-base, $light-glow);
+
+  html[data-design="v2"][data-design-bg="#{$id}"] {
+    --tint-from: #{list.nth($tint, 1)};
+    --tint-to: #{list.nth($tint, 2)};
+    --tint-accent: #{list.nth($tint, 3)};
+  }
+  html[data-design="v2"][data-theme="dark"][data-design-bg="#{$id}"] {
+    background: list.nth($dark-base, 1);
+    --v2-base: #{list.nth($dark-base, 1)};
+    --v2-glass-border: rgba(255, 255, 255, 0.16);
+    --chat-column-surface: rgba(#{$rgb}, 0.5);
+    --surface: rgba(#{$rgb}, 0.64);
+    --surface-elevated: rgba(#{$rgb}, 0.6);
+    --design-bg-image: #{$dark};
+  }
+  html[data-design="v2"][data-theme="light"][data-design-bg="#{$id}"] {
+    --v2-text: #1d2440;
+    --v2-title: #232c55;
+    --v2-icon-filter: brightness(0) saturate(100%) invert(14%) sepia(20%) saturate(1200%) hue-rotate(190deg);
+    --v2-nav-icon-filter: brightness(0) saturate(100%) invert(14%) sepia(20%) saturate(1200%) hue-rotate(190deg);
+    --v2-logo-filter: brightness(0) saturate(100%) invert(14%) sepia(20%) saturate(1200%) hue-rotate(190deg);
+    --v2-glass-border: rgba(35, 44, 85, 0.22);
+    --foreground: #1d2440;
+    --text-muted: rgba(29, 36, 64, 0.72);
+    --text-dim: rgba(29, 36, 64, 0.56);
+    --line-soft: rgba(35, 44, 85, 0.22);
+    --chat-column-surface: rgba(255, 255, 255, 0.55);
+    --surface: rgba(255, 255, 255, 0.7);
+    --surface-elevated: rgba(255, 255, 255, 0.64);
+    --v2-base: #{list.nth($light-base, 1)};
+    background: list.nth($light-base, 1);
+    --design-bg-image: #{$light};
+  }
+  html[data-design="v2"][data-theme="dark"][data-design-bg="#{$id}"] [data-design-backdrop] {
+    background: $dark;
+
+    > i {
+      background: radial-gradient(closest-side, #{list.nth($dark-glow, 1)}, transparent);
+    }
+    > i[data-arc="b"] {
+      background: radial-gradient(closest-side, #{list.nth($dark-glow, 2)}, transparent);
+    }
+    > i[data-arc="c"] {
+      background: radial-gradient(closest-side, #{list.nth($dark-glow, 3)}, transparent);
+    }
+  }
+  html[data-design="v2"][data-theme="light"][data-design-bg="#{$id}"] [data-design-backdrop] {
+    background: $light;
+
+    > i {
+      background: radial-gradient(closest-side, #{list.nth($light-glow, 1)}, transparent);
+    }
+    > i[data-arc="b"] {
+      background: radial-gradient(closest-side, #{list.nth($light-glow, 2)}, transparent);
+    }
+    > i[data-arc="c"] {
+      background: radial-gradient(closest-side, #{list.nth($light-glow, 3)}, transparent);
+    }
+  }
+  html[data-design="v2"][data-theme="dark"][data-design-bg="#{$id}"] [role="dialog"][aria-modal="true"] {
+    --surface-elevated: #{list.nth($dark-base, 2)};
+  }
+  html[data-design="v2"][data-theme="light"][data-design-bg="#{$id}"] [role="dialog"][aria-modal="true"] {
+    --surface-elevated: #{list.nth($light-base, 1)};
+  }
+  html[data-design="v2"][data-theme="dark"] [data-design-thumb="#{$id}"] {
+    background: $dark;
+  }
+  html[data-design="v2"][data-theme="light"] [data-design-thumb="#{$id}"] {
+    background: $light;
+  }
+}
+
+/* Дуги стандартного фона здесь не нужны; размытие поверх гладкого градиента ничего не даёт, а пересчитывалось бы каждый кадр. */
+html[data-design="v2"][data-design-bg^="live-"] [data-design-backdrop] {
+  > i {
+    display: none;
+  }
+
+  &::after {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  html[data-design="v2"][data-design-bg^="live-"] [data-design-backdrop] > i[data-arc] {
+    display: block;
+    top: -20%;
+    right: auto;
+    bottom: auto;
+    left: -15%;
+    width: 75vmax;
+    height: 55vmax;
+    border: 0;
+    box-shadow: none;
+    filter: none;
+    animation: live-drift 38s ease-in-out infinite alternate;
+  }
+  html[data-design="v2"][data-design-bg^="live-"] [data-design-backdrop] > i[data-arc="b"] {
+    top: 20%;
+    left: 45%;
+    animation-duration: 52s;
+    animation-delay: -17s;
+  }
+  html[data-design="v2"][data-design-bg^="live-"] [data-design-backdrop] > i[data-arc="c"] {
+    top: 55%;
+    left: 5%;
+    animation-duration: 45s;
+    animation-delay: -29s;
+  }
+}
+
+/* Только transform: слой двигает видеокарта, без перерисовки. */
+@keyframes live-drift {
+  from {
+    transform: translate3d(-6%, -4%, 0) scale(0.92);
+  }
+  to {
+    transform: translate3d(12%, 9%, 0) scale(1.14);
+  }
+}

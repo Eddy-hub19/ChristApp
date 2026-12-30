@@ -85,6 +85,7 @@ export const resetKingdom = (code: string) => send<RemoveStatus>("POST", `/${cod
 export const cancelKingdomRequest = (code: string) => send<{ ok: boolean }>("POST", `/${code}/cancel`);
 export const leaveKingdom = (code: string) => send<RemoveStatus>("POST", `/${code}/leave`);
 /** Доступные облики (бесплатные + купленные в «Отаре») и выбранный. Не трогает экономику «Отары» (в отличие от /flock/me). */
+export const selectKingdomSkin = (skin: number) => send<{ selected: number }>("POST", "/skins", { skin });
 export const fetchKingdomSkins = () => call<{ skins: number[]; selected: number }>("/skins");
 
 export function kingdomInviteUrl(origin: string, locale: string, code: string): string {

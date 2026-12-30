@@ -9,6 +9,8 @@ export interface CartDraw {
   sang: number;
   roll: number;
   moving: boolean;
+  /** Фактическая скорость, пикс/с: от неё зависит покачивание. */
+  pace?: number;
   cargo: string;
   /** Уровень телеги 1..4 (по умолчанию 1). */
   level?: number;
@@ -67,7 +69,7 @@ export function drawCart(
   const L = LOOKS[lv - 1];
   const cos = Math.cos(cart.sang);
   const sin = Math.sin(cart.sang);
-  const rock = cart.moving ? Math.sin(cart.roll * 2) * 1.25 : 0;
+  const rock = Math.sin(cart.roll * 2) * 1.25 * Math.min(1, (cart.pace ?? (cart.moving ? 60 : 0)) / 60);
   const point = (u: number, v: number, h = 0) => {
     const { X, Y } = project(cart.x + u * cos - v * sin, cart.y + u * sin + v * cos);
     return { X, Y: Y - (h + rock + (u / 28) * rock * 0.45) * zoom };

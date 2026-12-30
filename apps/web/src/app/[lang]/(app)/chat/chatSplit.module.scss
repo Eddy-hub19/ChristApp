@@ -43,8 +43,12 @@
   flex-direction: column;
   overflow: hidden;
   border-radius: 28px;
+  /* То же стекло, что у карточек переписок слева. Без backdrop-filter: он стал бы контейнером для fixed-окон внутри чата. */
   border: 1px solid var(--v2-glass-border, rgba(255, 214, 170, 0.2));
-  background: rgba(24, 12, 32, 0.35);
+  background: var(--v2-glass-bg, rgba(255, 255, 255, 0.06));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    var(--v2-glass-shadow, none);
 }
 
 .empty {

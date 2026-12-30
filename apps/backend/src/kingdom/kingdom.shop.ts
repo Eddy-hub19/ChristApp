@@ -6,7 +6,7 @@ import { FlockRubiesService, kingdomDue } from 'src/flock/flock.rubies.service';
 import { KingdomEconomyService } from './economy/economy';
 import { KINGDOM_SKIN_PRICES } from './economy/economy.defaults';
 import { CARPET, FUN_IDS, WEAR_SLOT, isFunId } from './kingdom.fun';
-import { HIDDEN_SKINS, isHiddenSkin, isPremiumSkin } from 'src/flock/flock.config';
+import { HIDDEN_SKINS, isHiddenSkin, isPremiumSkin, NUM_SKINS, isLobbyHiddenSkin, isRemovedSkin } from 'src/flock/flock.config';
 
 /** Параметры улучшений магазина. Цены - в economy/economy.defaults.ts и панели администратора. */
 export const SHOP = {
@@ -129,6 +129,21 @@ export class KingdomShopService {
     if (!needsUnlock(skin) || isHiddenSkin(skin)) throw fail('invalid');
     const price = (await this.economy.load()).get(`skin:${skin}`);
     return this.rubies.buyForKingdom(userId, skin, price, expected);
+  }
+
+  /** Проверка прав при выборе и при восстановлении облика из профиля. */
+  async canUseSkin(userId: string, skin: number): Promise<boolean> {
+    if (!Number.isInteger(skin) || skin < 0) return false;
+    if (isVipSkin(skin)) return this.canUseVipSkin(userId, skin);
+    if (isOceanSkin(skin)) return this.ownsOceanSkin(userId, skin);
+    if (skin === SECRET.skin) return this.ownsDiamondSkin(userId);
+    return skin < NUM_SKINS && !isRemovedSkin(skin) && !isLobbyHiddenSkin(skin) && (await this.canUseFlockSkin(userId, skin));
+  }
+
+  /** Временная замена недоступного облика без изменения выбора в профиле. */
+  async activeSkin(userId: string, requested?: unknown): Promise<number> {
+    const skin = requested === undefined ? await this.rubies.storedSkinOf(userId) : requested;
+    return typeof skin === 'number' && (await this.canUseSkin(userId, skin)) ? skin : 0;
   }
 
   /** Можно ли играть в королевстве обычным скином «Отары» (общие платные - только разблокированные). */

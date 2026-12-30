@@ -2,7 +2,6 @@ import { sharedActivity } from 'src/activity/shared-activity.registry';
 import { flags } from 'src/flags/flag-registry';
 import { Logger, type OnModuleDestroy } from '@nestjs/common';
 import { funMask } from './kingdom.fun';
-import { SECRET } from './kingdom.config';
 import { JwtService } from '@nestjs/jwt';
 import {
   ConnectedSocket,
@@ -15,10 +14,9 @@ import {
 import type { Namespace, Socket } from 'socket.io';
 import { authUserCache } from 'src/auth/auth-user-cache';
 import { PrismaService } from 'src/prisma/prisma.service';
-import { NUM_SKINS, isLobbyHiddenSkin, isRemovedSkin } from 'src/flock/flock.config';
 import { FlockRubiesService } from 'src/flock/flock.rubies.service';
 import { KingdomEconomyService } from './economy/economy';
-import { KingdomShopService, SHOP, isVipSkin, isOceanSkin } from './kingdom.shop';
+import { KingdomShopService, SHOP } from './kingdom.shop';
 import { adminCan } from 'src/admin/access/role-registry';
 import { KingdomManager, cleanName, type EnterOpts } from './kingdom.manager';
 import { PrismaKingdomStore, PrismaKingdomTestStore } from './kingdom.store';
@@ -222,15 +220,6 @@ export class KingdomGateway implements OnGatewayInit, OnGatewayDisconnect, OnMod
     await this.testManager.kickUser(userId);
   }
 
-  /** Скин допустим: обычный (как в «Отаре») или VIP-скин королевства при isVip. */
-  private async skinOk(userId: string, skin: number): Promise<boolean> {
-    if (!Number.isInteger(skin) || skin < 0) return false;
-    if (isVipSkin(skin)) return this.shop.canUseVipSkin(userId, skin);
-    if (isOceanSkin(skin)) return this.shop.ownsOceanSkin(userId, skin);
-    if (skin === SECRET.skin) return this.shop.ownsDiamondSkin(userId);
-    return skin < NUM_SKINS && !isRemovedSkin(skin) && !isLobbyHiddenSkin(skin) && (await this.shop.canUseFlockSkin(userId, skin));
-  }
-
   private async perksOf(userId: string) {
     const p = await this.shop.perks(userId);
     const premium = await this.shop.isVip(userId);
@@ -245,12 +234,12 @@ export class KingdomGateway implements OnGatewayInit, OnGatewayDisconnect, OnMod
     // в тестовой комнате параметры задаёт только панель тестировщика
     if (c.data.training || c.data.replay) return;
     if (c.data.test) return this.tester.apply(this.testManager, c.id);
-    const raw = typeof b?.skin === 'number' ? Math.floor(b.skin) : await this.rubies.selectedSkinOf(userId);
-    if (!(await this.skinOk(userId, raw))) {
+    const skin = await this.shop.activeSkin(userId, b?.skin);
+    if (b?.skin !== undefined && skin !== b.skin) {
       c.emit('ue', { c: 'skin' });
       return;
     }
-    this.manager.applyPerks(c.id, raw, await this.perksOf(userId));
+    this.manager.applyPerks(c.id, skin, await this.perksOf(userId));
   }
 
   private async enter(client: KingdomSocket, body: { skin?: unknown; code?: unknown; mode?: unknown; name?: unknown } | undefined, kind: 'create' | 'open' | 'join') {
@@ -267,10 +256,8 @@ export class KingdomGateway implements OnGatewayInit, OnGatewayDisconnect, OnMod
         return;
       }
     }
-    // Скін: просимо в клієнта, перевіряє сервер (той самий canUseSkin, що й в «Отарі»); без поля - обраний у профілі.
-    const raw = typeof body?.skin === 'number' ? Math.floor(body.skin) : undefined;
-    const skin = raw ?? (await this.rubies.selectedSkinOf(userId));
-    if (!(await this.skinOk(userId, skin))) {
+    const skin = await this.shop.activeSkin(userId, body?.skin);
+    if (body?.skin !== undefined && skin !== body.skin) {
       client.emit('e', { code: 'skin' });
       return;
     }
@@ -350,8 +337,7 @@ export class KingdomGateway implements OnGatewayInit, OnGatewayDisconnect, OnMod
   @SubscribeMessage('tn')
   async trainingEnter(@ConnectedSocket() c: KingdomSocket, @MessageBody() b: { skin?: unknown } | undefined) {
     const userId = c.data.userId!;
-    const raw = typeof b?.skin === 'number' ? Math.floor(b.skin) : await this.rubies.selectedSkinOf(userId);
-    const skin = (await this.skinOk(userId, raw)) ? raw : 0;
+    const skin = await this.shop.activeSkin(userId, b?.skin);
     this.manager.leave(c.id);
     this.testManager.leave(c.id);
     this.replay.manager.leave(c.id);
@@ -386,8 +372,7 @@ export class KingdomGateway implements OnGatewayInit, OnGatewayDisconnect, OnMod
       c.emit('e', { code: 'notfound' });
       return;
     }
-    const raw = typeof b?.skin === 'number' ? Math.floor(b.skin) : await this.rubies.selectedSkinOf(userId);
-    const skin = (await this.skinOk(userId, raw)) ? raw : 0;
+    const skin = await this.shop.activeSkin(userId, b?.skin);
     this.manager.leave(c.id);
     this.testManager.leave(c.id);
     this.training.manager.leave(c.id);

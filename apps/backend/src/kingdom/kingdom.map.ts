@@ -634,6 +634,17 @@ export function moveCart(walk: Rect[], sites: readonly { built: boolean }[], x: 
   return [x, y];
 }
 
+/**
+ * Разгон и торможение тележки: из скорости `v` к `target` (пикс/с) за dt секунд. Возвращает [путь, новая скорость].
+ * Считается точно, поэтому тик сервера и кадры клиента дают один и тот же путь. Зеркало: cartPace в kingdomMap.ts на клиенте.
+ */
+export function cartPace(v: number, target: number, dt: number): [number, number] {
+  const rate = target > v ? CART.accel : CART.brake;
+  const t = Math.min(dt, Math.abs(target - v) / rate);
+  const next = t < dt ? target : v + Math.sign(target - v) * rate * dt;
+  return [((v + next) / 2) * t + next * (dt - t), next];
+}
+
 export function cartPusherPoint(walk: Rect[], sites: readonly { built: boolean }[], x: number, y: number, ang: number): [number, number] {
   for (const offset of [CART.pushOffset, CART.pushOffset / 2]) {
     const px = x - Math.cos(ang) * offset;

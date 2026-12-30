@@ -16,6 +16,7 @@ import PwaRegistration from "@/components/PwaRegistration/PwaRegistration";
 import PushAutoSync from "@/components/PushAutoSync/PushAutoSync";
 import PushEnablePrompt from "@/components/PushEnablePrompt/PushEnablePrompt";
 import BackgroundGuard from "@/components/BackgroundGuard/BackgroundGuard";
+import LiveEffectsLayer from "@/components/LiveEffects/LiveEffectsStage";
 import SnowEffect from "@/components/SnowEffect/SnowEffect";
 import SplashScreen from "@/components/SplashScreen/SplashScreen";
 import TabBar from "@/components/TabBar/TabBar";
@@ -72,6 +73,7 @@ export default function AppShellLayout({
             <SnowEffect />
             <BackgroundGuard />
             <AppBackground />
+            <LiveEffectsLayer />
             <ThemeToggle />
             <OnboardingGate />
             <AdaptiveMain>

@@ -51,7 +51,7 @@ interface Props {
 export default function KingdomShop({ skin, onClose, onChanged, onWallet, wingsOn = false, onWings, parrotOn = true, onParrot, full }: Props) {
   const t = useTranslations("kingdom.shop");
   const [s, setS] = useState<KingdomShopState | null>(null);
-  const [wear, setWear] = useState(skin);
+  const wear = skin;
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -78,10 +78,7 @@ export default function KingdomShop({ skin, onClose, onChanged, onWallet, wingsO
     }
   };
 
-  const put = (id: number) => {
-    setWear(id);
-    onChanged(id);
-  };
+  const put = (id: number) => onChanged(id);
 
   const rubyAmount = (amount: number | string) => (
     <span className={styles.rubyAmount}>

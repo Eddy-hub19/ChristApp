@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
-import { Image as ImageIcon } from "lucide-react";
+import { Image as ImageIcon, Sparkles } from "lucide-react";
+import LiveEffectsSettings from "@/components/LiveEffects/LiveEffectsSettings";
 import { EmeraldIcon } from "@/components/icons/game";
 import RubyIcon from "@/components/RubyIcon/RubyIcon";
 import { BackgroundsError } from "@/lib/backgrounds";
@@ -22,6 +23,7 @@ import {
   setBgBrightness,
   DESIGN_BACKGROUNDS,
   GRADIENT_BACKGROUNDS,
+  LIVE_BACKGROUNDS,
   SCENE_BACKGROUNDS,
   getDesignBackground,
   setDesignBackground,
@@ -69,6 +71,8 @@ const SHOW_SCENE_BACKGROUNDS = false;
 export default function DesignBackgroundSettings({ onClose }: { onClose: () => void; username?: string | null }) {
   const t = useTranslations("designBackground");
   const tBg = useTranslations("chatBackground");
+  const tFx = useTranslations("liveEffects");
+  const [effectsOpen, setEffectsOpen] = useState(false);
   const [current, choose] = useDesignBackground();
   const { data: bg } = useBackgroundsState();
   const buy = useBuyBackground();
@@ -144,8 +148,16 @@ export default function DesignBackgroundSettings({ onClose }: { onClose: () => v
     );
   };
   return (
-    <PrefsScreen title={t("title")} backLabel={tBg("back")} onClose={onClose} appBackground>
+    <PrefsScreen title={t("title")} backLabel={tBg("back")} onClose={effectsOpen ? () => {} : onClose} appBackground>
       <p className={styles.hint}>{t("hint")}</p>
+      <button type="button" className={`${base.row} ${styles.effectsRow}`} onClick={() => setEffectsOpen(true)} aria-haspopup="dialog">
+        <span className={base.rowIcon} aria-hidden>
+          <Sparkles size={22} strokeWidth={1.8} />
+        </span>
+        <span className={base.rowTitle}>{tFx("title")}</span>
+        <RowChevron />
+      </button>
+      {effectsOpen ? <LiveEffectsSettings onClose={() => setEffectsOpen(false)} /> : null}
       <div className={styles.brightness}>
         <div className={styles.brightnessHead}>
           <label htmlFor="design-bg-brightness">{t("brightness")}</label>
@@ -191,9 +203,9 @@ export default function DesignBackgroundSettings({ onClose }: { onClose: () => v
       <div className={styles.grid} role="radiogroup" aria-label={t("title")}>
         {DESIGN_BACKGROUNDS.map((id) => card(id))}
       </div>
-      <h3 className={styles.sectionTitle}>{t("gradientsTitle")}</h3>
-      <div className={styles.grid} role="radiogroup" aria-label={t("gradientsTitle")}>
-        {GRADIENT_BACKGROUNDS.map((id) => card(id))}
+      <h3 className={styles.sectionTitle}>{t("liveTitle")}</h3>
+      <div className={styles.grid} role="radiogroup" aria-label={t("liveTitle")}>
+        {LIVE_BACKGROUNDS.map((id) => card(id))}
       </div>
       {SHOW_SCENE_BACKGROUNDS ? (
         <>

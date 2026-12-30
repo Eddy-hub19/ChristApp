@@ -89,7 +89,6 @@ export class KingdomClient {
     });
     s.on("s", (m: SnapshotMsg) => o.onSnapshot(m));
     s.on("pk", (m: Parameters<NonNullable<KingdomClientOpts["onPerks"]>>[0]) => {
-      if (this.entry) this.entry.body.skin = m.skin;
       o.onPerks?.(m);
     });
     s.on("vs", (m: { f?: number; d?: VoicePayload }) => o.onVoice?.(m));
@@ -139,16 +138,16 @@ export class KingdomClient {
   }
 
   /** «Глава 0»: личная учебная поляна (без сохранения в королевствах и без наград). Повторный вход открывает ту же. */
-  training(skin: number) {
-    this.enter({ ev: "tn", body: { skin } });
+  training() {
+    this.enter({ ev: "tn", body: {} });
   }
   trainingDone() {
     if (this.socket.connected) this.socket.emit("tnx");
   }
 
   /** Повторить пройденную главу в отдельной копии: ни наград, ни изменений в королевстве. */
-  replay(chapter: number, skin: number) {
-    this.enter({ ev: "rp", body: { skin, chapter } });
+  replay(chapter: number) {
+    this.enter({ ev: "rp", body: { chapter } });
   }
   replayDone() {
     if (this.socket.connected) this.socket.emit("rpx");
@@ -194,15 +193,15 @@ export class KingdomClient {
   }
 
   /** Новое королевство выбранного режима. */
-  create(skin: number, mode: "solo" | "coop", name: string) {
-    this.enter({ ev: "kc", body: { skin, mode, name } });
+  create(mode: "solo" | "coop", name: string) {
+    this.enter({ ev: "kc", body: { mode, name } });
   }
   /** Продолжить конкретное сохранение. */
-  open(code: string, skin: number) {
-    this.enter({ ev: "kk", body: { skin, code } });
+  open(code: string) {
+    this.enter({ ev: "kk", body: { code } });
   }
-  join(code: string, skin: number) {
-    this.enter({ ev: "kj", body: { skin, code } });
+  join(code: string) {
+    this.enter({ ev: "kj", body: { code } });
   }
 
   private pending: { ang: number; pw: number } | null = null;
@@ -422,8 +421,8 @@ export class KingdomClient {
   }
 
   /** Применить купленное и надетый скин без перезахода. */
-  refreshPerks(skin?: number) {
-    if (this.socket.connected && this.joined) this.socket.emit("pk", skin === undefined ? {} : { skin });
+  refreshPerks() {
+    if (this.socket.connected && this.joined) this.socket.emit("pk", {});
   }
 
   /** Что сказал мой попугай - для напарника. */

@@ -202,7 +202,7 @@ import { RESOURCES, findSpot, fixedSpotOk } from './kingdom.resources';
 import { STORY_TALK } from './kingdom.talk';
 import { BIG_HP, storyOfChapter, storyOfZone, type StoryZone, type WaveRule } from './kingdom.story';
 import { checkpointOf, cleanZone, explored, freshZones, interiorAt, sectionAt, type ZoneState } from './kingdom.interior';
-import { cartPositionClear, cartPusherPoint, moveCart, generateMap, rng, guardPatrol, insideRects, landingGeom, lairRoute, moveWithin, moveFlying, nodeActive, openLandings, residentPos, shipwrightPos, shipDeckLocal, shipDeckRects, deckToWorld, worldToDeck, territoryAt, walkRects, boatObstacles, boatPath, boatPositionClear, inWater, moveBoat, nearestWater, nearestWalk, type GameMap, type MapNode, type NodeKind } from './kingdom.map';
+import { cartPositionClear, cartPusherPoint, cartPace, moveCart, generateMap, rng, guardPatrol, insideRects, landingGeom, lairRoute, moveWithin, moveFlying, nodeActive, openLandings, residentPos, shipwrightPos, shipDeckLocal, shipDeckRects, deckToWorld, worldToDeck, territoryAt, walkRects, boatObstacles, boatPath, boatPositionClear, inWater, moveBoat, nearestWater, nearestWalk, type GameMap, type MapNode, type NodeKind } from './kingdom.map';
 import type { Rect } from './kingdom.config';
 
 const RETIRED_LANDING_GEOMETRY = RETIRED_LANDINGS.map((landing) => ({
@@ -1115,6 +1115,8 @@ export class KingdomRoom {
   chests: Chest[] = [];
   nextChestId = 1;
   private cartMoving = false;
+  /** Текущая скорость тележки, пикс/с (не сохраняется). */
+  private cartV = 0;
   private cartChanged = false;
   /** Лодки королевства (до BOATS.max). Первая - `boat`; `boatBuilt` - есть ли хоть одна. */
   boats: Boat[] = [];
@@ -5445,6 +5447,7 @@ export class KingdomRoom {
     if (!position) return;
     Object.assign(cart, position);
     this.cartMoving = false;
+    this.cartV = 0;
     this.placeCartRiders(cart);
     this.dirty = true;
   }
@@ -5542,6 +5545,7 @@ export class KingdomRoom {
         passenger.cart = 1;
         p.pw = passenger.pw = 0;
         this.cartMoving = false;
+        this.cartV = 0;
         this.placeCartRiders(cart);
         return 'ok';
       }
@@ -5885,7 +5889,10 @@ export class KingdomRoom {
   private leaveCart(p: Player) {
     const cart = this.cart;
     if (!cart || !p.cart) return;
-    if (p.cart === 1) this.cartMoving = false;
+    if (p.cart === 1) {
+      this.cartMoving = false;
+      this.cartV = 0;
+    }
     p.cart = 0;
     p.pw = 0;
     for (const side of [1, -1]) {
@@ -5905,11 +5912,22 @@ export class KingdomRoom {
     const driver = this.cartDriver();
     if (this.cartMoving) this.cartChanged = true;
     this.cartMoving = false;
-    if (!cart || !driver || driver.deadUntil > 0 || driver.stunUntil > T ||
-      T - driver.inAt > KINGDOM.player.inputTimeoutMs || driver.pw <= 0) return;
-    const step = KINGDOM.player.speed * driver.speedMul * CART.speedMul * driver.pw * dt / 1000;
-    const [x, y] = moveCart(this.walk, this.sites, cart.x, cart.y, cart.x + Math.cos(driver.ang) * step, cart.y + Math.sin(driver.ang) * step);
-    if (x === cart.x && y === cart.y) return;
+    if (!cart || !driver || driver.deadUntil > 0 || driver.stunUntil > T) {
+      this.cartV = 0;
+      return;
+    }
+    // отпустил управление (или ввод устарел) - тележка тормозит и докатывается по прежнему направлению
+    const live = T - driver.inAt <= KINGDOM.player.inputTimeoutMs && driver.pw > 0;
+    const target = live ? KINGDOM.player.speed * driver.speedMul * CART.speedMul * driver.pw : 0;
+    const [step, v] = cartPace(this.cartV, target, dt / 1000);
+    this.cartV = v;
+    if (step <= 0) return;
+    const ang = live ? driver.ang : cart.ang;
+    const [x, y] = moveCart(this.walk, this.sites, cart.x, cart.y, cart.x + Math.cos(ang) * step, cart.y + Math.sin(ang) * step);
+    if (x === cart.x && y === cart.y) {
+      this.cartV = 0;
+      return;
+    }
     cart.ang = Math.atan2(y - cart.y, x - cart.x);
     cart.x = x;
     cart.y = y;
@@ -7099,7 +7117,7 @@ export class KingdomRoom {
       }
       return;
     }
-    const speed = KINGDOM.player.speed * CARPET.speedMul;
+    const speed = CARPET.speed;
     if (c.phase === 2 && T >= c.at + CARPET.riseMs) c.phase = 3;
     else if (c.phase === 3) {
       if (T >= c.end) this.carpetDescend(c);

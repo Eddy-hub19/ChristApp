@@ -1,5 +1,6 @@
 import { CART, KINGDOM, SITES, SOLID_RADIUS, type KingdomMode } from './kingdom.config';
 import { KingdomRoom } from './kingdom.room';
+import { cartPace } from './kingdom.map';
 
 const MILL = 2;
 const STORE = 1;
@@ -52,7 +53,7 @@ describe('Kingdom handcart', () => {
     room.setInput('a', Math.PI, 1);
     room.setInput('b', Math.PI / 2, 1);
     room.step(DT);
-    expect(cart.x).toBeCloseTo(start - KINGDOM.player.speed * CART.speedMul * DT / 1000);
+    expect(cart.x).toBeCloseTo(start - cartPace(0, KINGDOM.player.speed * CART.speedMul, DT / 1000)[0]);
     expect([b.x, b.y]).toEqual([cart.x, cart.y]);
     b.carry.push('r');
     b.hp = 6;

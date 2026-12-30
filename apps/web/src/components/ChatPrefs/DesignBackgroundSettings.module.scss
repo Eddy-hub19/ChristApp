@@ -13,6 +13,12 @@
   color: var(--text-muted);
 }
 
+.effectsRow {
+  margin-bottom: 16px;
+  border: 1px solid rgba(232, 189, 112, 0.45);
+  border-radius: 16px;
+}
+
 .grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

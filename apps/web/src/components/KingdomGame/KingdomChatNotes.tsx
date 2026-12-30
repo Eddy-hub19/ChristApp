@@ -6,7 +6,23 @@ import SkinPreview from "./kingdomSkins";
 import { NOTE_MS, NOTE_OUT_MS, type ChatNote } from "./kingdomNotify";
 import s from "./KingdomChatNotes.module.scss";
 
-function Note({ note, onDone }: { note: ChatNote; onDone: (id: number) => void }) {
+/** Телефон в любой ориентации: в ландшафте центр сверху занят заданиями, поэтому решает ещё и высота. */
+const PHONE = "(pointer: coarse) and (max-width: 760px), (pointer: coarse) and (max-height: 500px)";
+const TOUCH = "(pointer: coarse)";
+
+function useMedia(query: string): boolean {
+  const [matches, setMatches] = useState(false);
+  useEffect(() => {
+    const q = window.matchMedia(query);
+    const set = () => setMatches(q.matches);
+    set();
+    q.addEventListener("change", set);
+    return () => q.removeEventListener("change", set);
+  }, [query]);
+  return matches;
+}
+
+function Note({ note, onDone, avatar }: { note: ChatNote; onDone: (id: number) => void; avatar: number }) {
   const [leaving, setLeaving] = useState(false);
   useEffect(() => {
     const out = setTimeout(() => setLeaving(true), NOTE_MS);
@@ -18,7 +34,7 @@ function Note({ note, onDone }: { note: ChatNote; onDone: (id: number) => void }
   }, [note.id, onDone]);
   return (
     <div className={`${s.note} ${leaving ? s.leaving : ""}`}>
-      <SkinPreview skinId={note.skin} size={34} />
+      <SkinPreview skinId={note.skin} size={avatar} />
       <span className={s.body}>
         <b>{note.name}</b>
         <span>{note.text}</span>
@@ -28,24 +44,19 @@ function Note({ note, onDone }: { note: ChatNote; onDone: (id: number) => void }
 }
 
 /**
- * Всплывающие сообщения напарника вверху экрана. Ничего не перехватывают: без кнопок, фокуса и нажатий.
- * На узком экране встают в ленту под задачами, чтобы не закрывать HUD.
+ * Всплывающие сообщения напарника, одни на все способы управления: вверху по центру, на телефоне - меньше и в ленте
+ * под задачами, чтобы не закрывать кнопки, овечку и HUD. Ничего не перехватывают: без кнопок, фокуса и нажатий.
  */
 export default function KingdomChatNotes({ notes, onDone, feed }: { notes: readonly ChatNote[]; onDone: (id: number) => void; feed: HTMLElement | null }) {
-  const [narrow, setNarrow] = useState(false);
-  useEffect(() => {
-    const q = window.matchMedia("(max-width: 760px)");
-    const set = () => setNarrow(q.matches);
-    set();
-    q.addEventListener("change", set);
-    return () => q.removeEventListener("change", set);
-  }, []);
+  const phone = useMedia(PHONE);
+  const touch = useMedia(TOUCH);
+  const inFeed = phone && feed;
   const list = (
-    <div className={narrow && feed ? s.inFeed : s.top} role="status" aria-live="polite">
+    <div className={inFeed ? s.inFeed : s.top} role="status" aria-live="polite">
       {notes.map((n) => (
-        <Note key={n.id} note={n} onDone={onDone} />
+        <Note key={n.id} note={n} onDone={onDone} avatar={touch ? 27 : 34} />
       ))}
     </div>
   );
-  return narrow && feed ? createPortal(list, feed) : list;
+  return inFeed ? createPortal(list, inFeed) : list;
 }

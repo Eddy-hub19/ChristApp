@@ -24,7 +24,7 @@ export function spatialMix(p: Point, source: Point, range: number) {
     pan: clamp(((source.x - p.x) - (source.y - p.y)) * ISO_X / Math.max(100, d), -1, 1) };
 }
 
-function forestNear(w: KingdomWorld, p: Point): Point | undefined {
+export function forestNear(w: KingdomWorld, p: Point): Point | undefined {
   let nearest: Point | undefined, best = 650;
   const nodes = w.map.nodes;
   for (let i = 0; i < nodes.length; i++) {
@@ -50,7 +50,7 @@ interface Slot { next: number; placement?: Placement; voice?: Voice; pending?: b
 interface Shape { rate: [number, number]; lowpass: number; trim: [number, number]; fade: number }
 
 /** Скорость тележки, при которой колёса звучат «на полную» (пикс/с: базовая скорость овечки x множитель тележки). */
-export const CART_FULL_SPEED = 170;
+export const CART_FULL_SPEED = 158;
 
 /**
  * Звук тележки по скорости: медленно - тише, ниже и реже, быстро - чуть громче, выше и чаще. Всегда мягко:
