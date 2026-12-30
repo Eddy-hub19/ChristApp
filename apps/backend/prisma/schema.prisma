@@ -115,6 +115,7 @@ model User {
   userStickers        UserSticker[]
   memorizeVerses      MemorizeVerse[]
   memorizeStats       MemorizeStats?
+  channelComments ChannelComment[]
 }
 
 /// Лайк аватара: кто (liker) поставил кому (target).
@@ -1423,6 +1424,11 @@ model Channel {
   isPublic         Boolean         @default(true)
   inviteToken      String          @unique
   sliderEnabled    Boolean         @default(true)
+  sliderSize       String          @default("medium") @db.VarChar(8)
+  sliderAuto       Boolean         @default(false)
+  commentsEnabled  Boolean         @default(true)
+  /// Оформление страницы канала; разбирается `parseDesign`, пустой объект - стандартный вид.
+  design           Json            @default("{}")
   ownerId          String
   subscribersCount Int             @default(0)
   lastPostAt       DateTime?
@@ -1434,6 +1440,8 @@ model Channel {
   cards            ChannelCard[]
   assets           ChannelAsset[]
   reports          ChannelReport[]
+  sections         ChannelSection[]
+  collections      ChannelCollection[]
 
   @@index([ownerId])
   @@index([isPublic, subscribersCount])
@@ -1464,13 +1472,21 @@ model ChannelPost {
   pinnedAt    DateTime?
   editedAt    DateTime?
   views       Int                   @default(0)
+  sectionId   String?
+  commentsEnabled Boolean           @default(true)
   createdAt   DateTime              @default(now())
   channel     Channel               @relation(fields: [channelId], references: [id], onDelete: Cascade)
   attachments ChannelAttachment[]
   reactions   ChannelPostReaction[]
   viewers     ChannelPostView[]
+  section     ChannelSection?       @relation(fields: [sectionId], references: [id], onDelete: SetNull)
+  comments    ChannelComment[]
+  poll        ChannelPoll?
+  saves       ChannelPostSave[]
+  collected   ChannelCollectionItem[]
 
   @@index([channelId, createdAt])
+  @@index([channelId, sectionId, createdAt])
 }
 
 /// Вложение публикации. Новый тип контента (видео, документ) - новое значение `type`.
@@ -1519,9 +1535,95 @@ model ChannelCard {
   audioAssetId String?
   audioTitle   String  @default("") @db.VarChar(160)
   postId       String?
+  wide         Boolean @default(false)
   channel      Channel @relation(fields: [channelId], references: [id], onDelete: Cascade)
 
   @@index([channelId, position])
+}
+
+/// Вкладка канала («Музыка», «Проповеди»...). Публикация остаётся в общей ленте и без вкладки.
+model ChannelSection {
+  id        String        @id @default(uuid())
+  channelId String
+  title     String        @db.VarChar(40)
+  position  Int           @default(0)
+  visible   Boolean       @default(true)
+  channel   Channel       @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  posts     ChannelPost[]
+
+  @@index([channelId, position])
+}
+
+/// Альбом, серия проповедей, выпуски подкаста: ссылки на уже загруженные аудио, файлы не копируются.
+model ChannelCollection {
+  id           String                  @id @default(uuid())
+  channelId    String
+  title        String                  @db.VarChar(120)
+  description  String                  @default("") @db.VarChar(1000)
+  coverAssetId String?
+  createdAt    DateTime                @default(now())
+  channel      Channel                 @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  items        ChannelCollectionItem[]
+
+  @@index([channelId, createdAt])
+}
+
+/// Трек = (публикация, файл): id вложений меняются при редактировании публикации, эта пара - нет.
+model ChannelCollectionItem {
+  collectionId String
+  postId       String
+  assetId      String
+  position     Int               @default(0)
+  collection   ChannelCollection @relation(fields: [collectionId], references: [id], onDelete: Cascade)
+  post         ChannelPost       @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  @@id([collectionId, postId, assetId])
+  @@index([postId])
+}
+
+/// Комментарий; ответы - один уровень (parentId всегда корневой комментарий).
+model ChannelComment {
+  id        String           @id @default(uuid())
+  postId    String
+  authorId  String
+  parentId  String?
+  text      String           @db.VarChar(1000)
+  createdAt DateTime         @default(now())
+  post      ChannelPost      @relation(fields: [postId], references: [id], onDelete: Cascade)
+  author    User             @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  parent    ChannelComment?  @relation("ChannelCommentReplies", fields: [parentId], references: [id], onDelete: Cascade)
+  replies   ChannelComment[] @relation("ChannelCommentReplies")
+
+  @@index([postId, createdAt])
+  @@index([authorId, createdAt])
+}
+
+model ChannelPoll {
+  id       String            @id @default(uuid())
+  postId   String            @unique
+  question String            @db.VarChar(200)
+  options  String[]
+  multiple Boolean           @default(false)
+  post     ChannelPost       @relation(fields: [postId], references: [id], onDelete: Cascade)
+  votes    ChannelPollVote[]
+}
+
+model ChannelPollVote {
+  pollId String
+  userId String
+  option Int
+  poll   ChannelPoll @relation(fields: [pollId], references: [id], onDelete: Cascade)
+
+  @@id([pollId, userId, option])
+}
+
+model ChannelPostSave {
+  userId    String
+  postId    String
+  createdAt DateTime    @default(now())
+  post      ChannelPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  @@id([userId, postId])
 }
 
 /// Файл в Cloudinary. `deliveryType` = authenticated - отдаётся только через сервер после проверки доступа.

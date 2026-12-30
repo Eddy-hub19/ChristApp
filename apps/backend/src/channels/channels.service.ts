@@ -11,12 +11,15 @@ import {
   isStaff,
   isUploadKind,
   parseAccent,
+  parseDesign,
   parseAccess,
   parseText,
   parseUsername,
   REACTION_EMOJI,
   Role,
+  SLIDER_SIZES,
 } from './channel-rules';
+import { ChannelPollService } from './channel-poll';
 
 type Body = Record<string, unknown>;
 const PERSON = { id: true, username: true, nickname: true, avatarUrl: true } as const;
@@ -29,33 +32,34 @@ export class ChannelsService {
     private readonly media: ChannelMediaService,
     private readonly chat: ChatGateway,
     private readonly push: PushService,
+    private readonly polls: ChannelPollService,
   ) {}
 
   // ─── доступ ───
 
-  private assertMayWrite(userId: string) {
+  assertMayWrite(userId: string) {
     if (restrictions.has(userId, 'ban') || restrictions.has(userId, 'chat_mute')) throw new ForbiddenException('restricted');
   }
 
-  private async find(ref: string) {
+  async find(ref: string) {
     const channel = await this.prisma.channel.findFirst({ where: { OR: [{ id: ref }, { username: ref.toLowerCase() }] } });
     if (!channel) throw new NotFoundException('channel_not_found');
     return channel;
   }
 
-  private memberOf(channelId: string, userId: string) {
+  memberOf(channelId: string, userId: string) {
     return this.prisma.channelMember.findUnique({ where: { channelId_userId: { channelId, userId } } });
   }
 
   /** Канал, который человек вправе видеть. Чужой приватный неотличим от несуществующего. */
-  private async visible(ref: string, userId: string, invite?: string) {
+  async visible(ref: string, userId: string, invite?: string) {
     const channel = await this.find(ref);
     const member = await this.memberOf(channel.id, userId);
     if (!channel.isPublic && !member && invite !== channel.inviteToken) throw new NotFoundException('channel_not_found');
     return { channel, member };
   }
 
-  private async requireRole(ref: string, userId: string, roles: Role[]) {
+  async requireRole(ref: string, userId: string, roles: Role[]) {
     const channel = await this.find(ref);
     const member = await this.memberOf(channel.id, userId);
     if (!member || !roles.includes(member.role as Role)) throw new ForbiddenException('channel_forbidden');
@@ -64,14 +68,14 @@ export class ChannelsService {
 
   // ─── каналы ───
 
-  private async assetMap(ids: (string | null | undefined)[]) {
+  async assetMap(ids: (string | null | undefined)[]) {
     const list = ids.filter((v): v is string => Boolean(v));
     if (!list.length) return new Map<string, ChannelAsset>();
     const rows = await this.prisma.channelAsset.findMany({ where: { id: { in: list }, ready: true } });
     return new Map(rows.map((a) => [a.id, a]));
   }
 
-  private url(assets: Map<string, ChannelAsset>, id: string | null | undefined, viewerId: string) {
+  url(assets: Map<string, ChannelAsset>, id: string | null | undefined, viewerId: string) {
     const asset = id ? assets.get(id) : undefined;
     return asset ? this.media.urlFor(asset, viewerId) : null;
   }
@@ -151,7 +155,12 @@ export class ChannelsService {
     const cards = channel.sliderEnabled || isStaff(member?.role)
       ? await this.prisma.channelCard.findMany({ where: { channelId: channel.id }, orderBy: { position: 'asc' } })
       : [];
-    const assets = await this.assetMap([channel.avatarAssetId, channel.coverAssetId, ...cards.flatMap((c) => [c.imageAssetId, c.audioAssetId])]);
+    const design = parseDesign(channel.design);
+    const [sections, collections] = await Promise.all([
+      this.prisma.channelSection.findMany({ where: { channelId: channel.id }, orderBy: { position: 'asc' } }),
+      this.prisma.channelCollection.count({ where: { channelId: channel.id } }),
+    ]);
+    const assets = await this.assetMap([channel.avatarAssetId, channel.coverAssetId, design.imageAssetId, ...cards.flatMap((c) => [c.imageAssetId, c.audioAssetId])]);
     return {
       id: channel.id,
       username: channel.username,
@@ -160,6 +169,13 @@ export class ChannelsService {
       accent: channel.accent,
       isPublic: channel.isPublic,
       sliderEnabled: channel.sliderEnabled,
+      sliderSize: channel.sliderSize,
+      sliderAuto: channel.sliderAuto,
+      commentsEnabled: channel.commentsEnabled,
+      design: { ...design, imageUrl: this.url(assets, design.imageAssetId, userId) },
+      // скрытые вкладки видят только владелец и администраторы
+      sections: sections.filter((s) => s.visible || isStaff(member?.role)).map((s) => ({ id: s.id, title: s.title, visible: s.visible })),
+      collections,
       subscribers: channel.subscribersCount,
       avatarUrl: this.url(assets, channel.avatarAssetId, userId),
       coverUrl: this.url(assets, channel.coverAssetId, userId),
@@ -177,6 +193,7 @@ export class ChannelsService {
         audioTitle: c.audioTitle,
         imageAssetId: c.imageAssetId,
         audioAssetId: c.audioAssetId,
+        wide: c.wide,
       })),
     };
   }
@@ -192,7 +209,18 @@ export class ChannelsService {
     if (body.sliderEnabled !== undefined) data.sliderEnabled = body.sliderEnabled === true;
     if (body.isPublic !== undefined) data.isPublic = body.isPublic === true;
     if (body.resetInvite === true) data.inviteToken = newToken();
+    if (body.sliderAuto !== undefined) data.sliderAuto = body.sliderAuto === true;
+    if (body.sliderSize !== undefined) data.sliderSize = SLIDER_SIZES.find((size) => size === body.sliderSize) ?? 'medium';
+    if (body.commentsEnabled !== undefined) data.commentsEnabled = body.commentsEnabled === true;
     const dropped: string[] = [];
+    if (body.design !== undefined) {
+      // null - сброс к стандартному виду
+      const next = parseDesign(body.design);
+      if (next.imageAssetId) await this.ownAsset(channel.id, next.imageAssetId, 'image');
+      const previous = parseDesign(channel.design).imageAssetId;
+      if (previous && previous !== next.imageAssetId) dropped.push(previous);
+      data.design = next;
+    }
     for (const field of ['avatarAssetId', 'coverAssetId'] as const) {
       if (body[field] === undefined) continue;
       const next = body[field] === null ? null : await this.ownAsset(channel.id, body[field], 'image');
@@ -201,9 +229,7 @@ export class ChannelsService {
     }
     try {
       const updated = await this.prisma.channel.update({ where: { id: channel.id }, data });
-      if (dropped.length) {
-        await this.media.destroy(await this.prisma.channelAsset.findMany({ where: { id: { in: dropped } } }));
-      }
+      await this.dropUnused(dropped);
       if (updated.isPublic !== channel.isPublic) await this.reprotect(updated);
       return { username: updated.username };
     } catch (e) {
@@ -320,7 +346,7 @@ export class ChannelsService {
     return this.media.sign(channel.id, userId, body.kind, closed);
   }
 
-  private async ownAsset(channelId: string, id: unknown, resourceType: 'image' | 'audio') {
+  async ownAsset(channelId: string, id: unknown, resourceType: 'image' | 'audio') {
     const asset = typeof id === 'string' ? await this.prisma.channelAsset.findUnique({ where: { id } }) : null;
     const wanted = resourceType === 'audio' ? 'video' : 'image';
     if (!asset || asset.channelId !== channelId || !asset.ready || asset.resourceType !== wanted) {
@@ -350,13 +376,10 @@ export class ChannelsService {
     );
   }
 
-  async feed(ref: string, userId: string, cursor?: string, invite?: string, postId?: string) {
+  async feed(ref: string, userId: string, cursor?: string, invite?: string, postId?: string, sectionId?: string) {
     const { channel, member } = await this.visible(ref, userId, invite);
-    const include = {
-      attachments: { orderBy: { position: 'asc' as const } },
-      reactions: true,
-    };
-    const where: Prisma.ChannelPostWhereInput = { channelId: channel.id };
+    const include = postInclude(userId);
+    const where: Prisma.ChannelPostWhereInput = { channelId: channel.id, ...(sectionId ? { sectionId } : {}) };
     const rows = postId
       ? await this.prisma.channelPost.findMany({ where: { ...where, id: postId }, include })
       : await this.prisma.channelPost.findMany({
@@ -371,44 +394,62 @@ export class ChannelsService {
       ? await this.prisma.channelPost.findMany({ where: { ...where, pinnedAt: { not: null } }, include, orderBy: { pinnedAt: 'desc' } })
       : [];
     const all = [...pinned, ...page];
-    const assets = await this.assetMap(all.flatMap((p) => p.attachments.flatMap((a) => [a.assetId, a.coverAssetId])));
     return {
       nextCursor: rows.length > CHANNEL_LIMITS.pageSize ? page[page.length - 1].id : null,
-      posts: all.map((p) => {
-        const locked = p.access === 'SUBSCRIBERS' && !member;
-        const counts = new Map<string, number>();
-        for (const r of p.reactions) counts.set(r.emoji, (counts.get(r.emoji) ?? 0) + 1);
-        return {
-          id: p.id,
-          createdAt: p.createdAt,
-          editedAt: p.editedAt,
-          pinned: Boolean(p.pinnedAt),
-          access: p.access,
-          locked,
-          views: p.views,
-          // не подписчику закрытая публикация не отдаётся вовсе: ни текста, ни ссылок
-          text: locked ? '' : p.text,
-          attachments: locked
-            ? []
-            : p.attachments.map((a) => ({
-                type: a.type,
-                assetId: a.assetId,
-                coverAssetId: a.coverAssetId,
-                title: a.title,
-                artist: a.artist,
-                description: a.description,
-                url: this.url(assets, a.assetId, userId),
-                coverUrl: this.url(assets, a.coverAssetId, userId),
-                durationSec: assets.get(a.assetId)?.durationSec ?? 0,
-              })),
-          reactions: [...counts].map(([emoji, count]) => ({
-            emoji,
-            count,
-            mine: p.reactions.some((r) => r.userId === userId && r.emoji === emoji),
-          })),
-        };
-      }),
+      posts: await this.present(all, userId, () => member, () => channel.commentsEnabled),
     };
+  }
+
+  /** Публикации в виде для клиента. Членство и комментарии - по каналу каждой (в избранном каналы разные). */
+  async present(rows: PostRow[], userId: string, memberOf: (p: PostRow) => ChannelMember | null | undefined, commentsOf: (p: PostRow) => boolean) {
+    const assets = await this.assetMap(rows.flatMap((p) => p.attachments.flatMap((a) => [a.assetId, a.coverAssetId])));
+    return rows.map((p) => {
+      const member = memberOf(p);
+      const locked = p.access === 'SUBSCRIBERS' && !member;
+      const counts = new Map<string, number>();
+      for (const r of p.reactions) counts.set(r.emoji, (counts.get(r.emoji) ?? 0) + 1);
+      return {
+        id: p.id,
+        createdAt: p.createdAt,
+        editedAt: p.editedAt,
+        pinned: Boolean(p.pinnedAt),
+        access: p.access,
+        locked,
+        views: p.views,
+        sectionId: p.sectionId,
+        saved: p.saves.length > 0,
+        comments: p.commentsEnabled && commentsOf(p) ? p._count.comments : null,
+        commentsEnabled: p.commentsEnabled,
+        poll: locked || !p.poll ? null : this.polls.present(p.poll, userId, isStaff(member?.role)),
+        // не подписчику закрытая публикация не отдаётся вовсе: ни текста, ни ссылок
+        text: locked ? '' : p.text,
+        attachments: locked
+          ? []
+          : p.attachments.map((a) => ({
+              type: a.type,
+              assetId: a.assetId,
+              coverAssetId: a.coverAssetId,
+              title: a.title,
+              artist: a.artist,
+              description: a.description,
+              url: this.url(assets, a.assetId, userId),
+              coverUrl: this.url(assets, a.coverAssetId, userId),
+              durationSec: assets.get(a.assetId)?.durationSec ?? 0,
+            })),
+        reactions: [...counts].map(([emoji, count]) => ({
+          emoji,
+          count,
+          mine: p.reactions.some((r) => r.userId === userId && r.emoji === emoji),
+        })),
+      };
+    });
+  }
+
+  private async ownSection(channelId: string, raw: unknown) {
+    if (!raw) return null;
+    const section = typeof raw === 'string' ? await this.prisma.channelSection.findFirst({ where: { id: raw, channelId } }) : null;
+    if (!section) throw new BadRequestException('section_invalid');
+    return section.id;
   }
 
   async createPost(ref: string, userId: string, body: Body) {
@@ -418,15 +459,26 @@ export class ChannelsService {
     if (today >= CHANNEL_LIMITS.postsPerDay) throw new HttpException('posts_limit', HttpStatus.TOO_MANY_REQUESTS);
     const text = parseText(body.text, 8000, 'text_invalid');
     const attachments = await this.parseAttachments(channel.id, body.attachments);
-    if (!text && !attachments.length) throw new BadRequestException('post_empty');
+    const poll = this.polls.parse(body.poll);
+    if (!text && !attachments.length && !poll) throw new BadRequestException('post_empty');
+    const sectionId = await this.ownSection(channel.id, body.sectionId);
     const access = parseAccess(body.access);
     await this.media.setProtected(assetIdsOf(attachments), !channel.isPublic || access === 'SUBSCRIBERS');
     const post = await this.prisma.channelPost.create({
-      data: { channelId: channel.id, authorId: userId, text, access, attachments: { create: attachments } },
+      data: {
+        channelId: channel.id,
+        authorId: userId,
+        text,
+        access,
+        sectionId,
+        commentsEnabled: body.commentsEnabled !== false,
+        attachments: { create: attachments },
+        ...(poll ? { poll: { create: poll } } : {}),
+      },
     });
     await this.prisma.channel.update({ where: { id: channel.id }, data: { lastPostAt: post.createdAt } });
     await this.prisma.channelMember.updateMany({ where: { channelId: channel.id, userId }, data: { lastSeenAt: post.createdAt } });
-    void this.announce(channel, userId, text || attachments.find((a) => a.title)?.title || '', access);
+    void this.announce(channel, userId, text || attachments.find((a) => a.title)?.title || poll?.question || '', access);
     return { id: post.id };
   }
 
@@ -451,8 +503,8 @@ export class ChannelsService {
     );
   }
 
-  private async postFor(postId: string, userId: string, roles: Role[]) {
-    const post = await this.prisma.channelPost.findUnique({ where: { id: postId }, include: { attachments: true, channel: true } });
+  async postFor(postId: string, userId: string, roles: Role[]) {
+    const post = await this.prisma.channelPost.findUnique({ where: { id: postId }, include: { attachments: true, channel: true, poll: { include: { votes: { take: 1 } } } } });
     if (!post) throw new NotFoundException('post_not_found');
     await this.requireRole(post.channelId, userId, roles);
     return post;
@@ -464,7 +516,10 @@ export class ChannelsService {
     const text = body.text === undefined ? post.text : parseText(body.text, 8000, 'text_invalid');
     const access = body.access === undefined ? (post.access as 'PUBLIC' | 'SUBSCRIBERS') : parseAccess(body.access);
     const attachments = body.attachments === undefined ? null : await this.parseAttachments(post.channelId, body.attachments);
-    if (!text && !(attachments ?? post.attachments).length) throw new BadRequestException('post_empty');
+    const poll = body.poll === undefined ? undefined : this.polls.parse(body.poll);
+    const keepsPoll = poll === undefined ? Boolean(post.poll) : Boolean(poll);
+    if (!text && !(attachments ?? post.attachments).length && !keepsPoll) throw new BadRequestException('post_empty');
+    const sectionId = body.sectionId === undefined ? post.sectionId : await this.ownSection(post.channelId, body.sectionId);
     await this.media.setProtected(assetIdsOf(attachments ?? post.attachments), !post.channel.isPublic || access === 'SUBSCRIBERS');
     await this.prisma.channelPost.update({
       where: { id: postId },
@@ -472,9 +527,12 @@ export class ChannelsService {
         text,
         access,
         editedAt: new Date(),
+        sectionId,
+        ...(body.commentsEnabled === undefined ? {} : { commentsEnabled: body.commentsEnabled === true }),
         ...(attachments ? { attachments: { deleteMany: {}, create: attachments } } : {}),
       },
     });
+    if (poll !== undefined) await this.polls.replace(post.id, post.poll, poll);
     if (attachments) {
       const kept = new Set(assetIdsOf(attachments));
       await this.dropUnused(assetIdsOf(post.attachments).filter((id) => !kept.has(id)));
@@ -495,13 +553,20 @@ export class ChannelsService {
   }
 
   /** Файл удаляется, только если на него не ссылаются другие публикации и карточки. */
-  private async dropUnused(ids: string[]) {
+  async dropUnused(ids: string[]) {
     if (!ids.length) return;
-    const [attached, cards] = await Promise.all([
+    const [attached, cards, collections, channels] = await Promise.all([
       this.prisma.channelAttachment.findMany({ where: { OR: [{ assetId: { in: ids } }, { coverAssetId: { in: ids } }] } }),
       this.prisma.channelCard.findMany({ where: { OR: [{ imageAssetId: { in: ids } }, { audioAssetId: { in: ids } }] } }),
+      this.prisma.channelCollection.findMany({ where: { coverAssetId: { in: ids } }, select: { coverAssetId: true } }),
+      this.prisma.channel.findMany({ where: { assets: { some: { id: { in: ids } } } }, select: { avatarAssetId: true, coverAssetId: true, design: true } }),
     ]);
-    const used = new Set([...assetIdsOf(attached), ...cards.flatMap((c) => [c.imageAssetId, c.audioAssetId])]);
+    const used = new Set([
+      ...assetIdsOf(attached),
+      ...cards.flatMap((c) => [c.imageAssetId, c.audioAssetId]),
+      ...collections.map((c) => c.coverAssetId),
+      ...channels.flatMap((c) => [c.avatarAssetId, c.coverAssetId, parseDesign(c.design).imageAssetId]),
+    ]);
     await this.media.destroy(await this.prisma.channelAsset.findMany({ where: { id: { in: ids.filter((id) => !used.has(id)) } } }));
   }
 
@@ -511,7 +576,7 @@ export class ChannelsService {
     return { ok: true };
   }
 
-  private async readablePost(postId: string, userId: string) {
+  async readablePost(postId: string, userId: string) {
     const post = await this.prisma.channelPost.findUnique({ where: { id: postId } });
     if (!post) throw new NotFoundException('post_not_found');
     const { member } = await this.visible(post.channelId, userId);
@@ -559,6 +624,7 @@ export class ChannelsService {
         audioAssetId: c?.audioAssetId ? await this.ownAsset(channel.id, c.audioAssetId, 'audio') : null,
         audioTitle: parseText(c?.audioTitle, 160, 'card_invalid'),
         postId: typeof c?.postId === 'string' && c.postId ? c.postId : null,
+        wide: c?.wide === true,
       })),
     );
     const before = await this.prisma.channelCard.findMany({ where: { channelId: channel.id } });
@@ -607,6 +673,15 @@ export class ChannelsService {
     return { ok: true };
   }
 }
+
+export const postInclude = (userId: string) => ({
+  attachments: { orderBy: { position: 'asc' as const } },
+  reactions: true,
+  poll: { include: { votes: true } },
+  saves: { where: { userId } },
+  _count: { select: { comments: true } },
+});
+export type PostRow = Prisma.ChannelPostGetPayload<{ include: ReturnType<typeof postInclude> }>;
 
 function newToken() {
   return randomBytes(18).toString('base64url');
