@@ -6,7 +6,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "@/i18n/navigation";
 import PrefsScreen from "@/components/ChatPrefs/PrefsScreen";
 import base from "@/components/BubbleStyleSettings/BubbleStyleSettings.module.scss";
-import { fetchOnboarding, onboardingKey } from "./onboardingApi";
+import { fetchOnboarding, onboardingKey, useOnboardingUserId } from "./onboardingApi";
 import { HINTS } from "./hintIds";
 import { hintKey } from "./onboardingData";
 import { requestOnboardingHint, requestOnboardingReplay } from "./onboardingBus";
@@ -16,7 +16,8 @@ import styles from "./OnboardingSettings.module.scss";
 export default function OnboardingSettings({ onClose, closeSettings }: { onClose: () => void; closeSettings: () => void }) {
   const t = useTranslations("onboarding");
   const router = useRouter();
-  const q = useQuery({ queryKey: onboardingKey, queryFn: fetchOnboarding, staleTime: Infinity, retry: false });
+  const userId = useOnboardingUserId();
+  const q = useQuery({ queryKey: onboardingKey(userId), enabled: Boolean(userId), queryFn: fetchOnboarding, staleTime: Infinity, retry: false });
   const seen = q.data?.state.hintsSeen ?? [];
 
   const replay = useCallback(() => {

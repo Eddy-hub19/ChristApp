@@ -1,6 +1,8 @@
 import { apiFetch } from "@/lib/apiFetch";
 import { getHttpApiBase } from "@/lib/apiBase";
 import { getAuthToken } from "@/lib/auth";
+import { getAuthSessionSnapshot, subscribeAuthSession } from "@/lib/authSession";
+import { useSyncExternalStore } from "react";
 
 export type OnboardingView = {
   state: { kind: "new" | "legacy"; welcomeDone: boolean; skipped: boolean; tourStep: number; updateStep: number; tourDone: boolean; hintsSeen: string[]; version: number; rewardClaimed: boolean };
@@ -19,7 +21,12 @@ export type OnboardingAction =
   | { type: "replay" }
   | { type: "hints_reset" };
 
-export const onboardingKey = ["onboarding"] as const;
+export function useOnboardingUserId() {
+  const session = useSyncExternalStore(subscribeAuthSession, getAuthSessionSnapshot, getAuthSessionSnapshot);
+  return session.user?.id;
+}
+
+export const onboardingKey = (userId?: string) => ["onboarding", userId] as const;
 
 function headers(): Record<string, string> {
   const token = getAuthToken();

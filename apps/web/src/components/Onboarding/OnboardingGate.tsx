@@ -4,8 +4,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { usePathname } from "@/i18n/navigation";
-import { AUTH_CHANGED_EVENT, getAuthToken } from "@/lib/auth";
-import { fetchOnboarding, onboardingKey, sendOnboarding, type OnboardingAction } from "./onboardingApi";
+import { getAuthSessionSnapshot } from "@/lib/authSession";
+import { fetchOnboarding, onboardingKey, sendOnboarding, useOnboardingUserId, type OnboardingAction } from "./onboardingApi";
 import { hintForPath } from "./hintIds";
 import { ONBOARDING_HINT_EVENT, ONBOARDING_REPLAY_EVENT, setOnboardingBusy } from "./onboardingBus";
 
@@ -25,31 +25,19 @@ type Pending = { id: string; force: boolean } | null;
  * и на публичных страницах (в (site) его нет). Пока идёт плашка/тур, другие всплывающие окна ждут (onboardingBus).
  */
 export default function OnboardingGate() {
+  const userId = useOnboardingUserId();
+  return userId ? <AccountOnboarding key={userId} userId={userId} /> : null;
+}
+
+function AccountOnboarding({ userId }: { userId: string }) {
   const pathname = usePathname();
   const qc = useQueryClient();
-  const [authed, setAuthed] = useState(false);
   const [flowOpen, setFlowOpen] = useState(false);
   const [wake, setWake] = useState<Pending>(null);
   const dismissedRef = useRef(false);
 
-  useEffect(() => {
-    const sync = () => {
-      const signedIn = Boolean(getAuthToken());
-      setAuthed(signedIn);
-      if (!signedIn) {
-        dismissedRef.current = false;
-        setFlowOpen(false);
-        setWake(null);
-        qc.removeQueries({ queryKey: onboardingKey });
-      }
-    };
-    sync();
-    window.addEventListener(AUTH_CHANGED_EVENT, sync);
-    return () => window.removeEventListener(AUTH_CHANGED_EVENT, sync);
-  }, [qc]);
-
-  const allowed = authed && isMainPath(pathname);
-  const q = useQuery({ queryKey: onboardingKey, queryFn: fetchOnboarding, enabled: allowed, staleTime: Infinity, retry: false });
+  const allowed = isMainPath(pathname);
+  const q = useQuery({ queryKey: onboardingKey(userId), queryFn: fetchOnboarding, enabled: allowed, staleTime: Infinity, retry: false });
   const view = q.data;
   const hintsEnabledRef = useRef(false);
   const hintsEnabled = Boolean(view?.flags.hintsEnabled);
@@ -59,16 +47,13 @@ export default function OnboardingGate() {
 
   const send = useCallback(
     async (action: OnboardingAction) => {
-      const token = getAuthToken();
+      if (getAuthSessionSnapshot().user?.id !== userId) throw new Error("auth_changed");
       const next = await sendOnboarding(action);
-      if (!getAuthToken() || token !== getAuthToken()) {
-        void qc.invalidateQueries({ queryKey: onboardingKey });
-        throw new Error("auth_changed");
-      }
-      qc.setQueryData(onboardingKey, next);
+      if (getAuthSessionSnapshot().user?.id !== userId) throw new Error("auth_changed");
+      qc.setQueryData(onboardingKey(userId), next);
       return next;
     },
-    [qc],
+    [qc, userId],
   );
 
   // что показать: плашка/тур/предложение (один раз, пока не закрыто)
