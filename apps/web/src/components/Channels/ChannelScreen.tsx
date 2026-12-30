@@ -16,6 +16,8 @@ import CardsEditor from "./CardsEditor";
 import ChannelShare from "./ChannelShare";
 import ChannelMenu, { type MenuItem } from "./ChannelMenu";
 import Collections from "./Collections";
+import { LiveEffectsStage } from "@/components/LiveEffects/LiveEffectsStage";
+import { holdGlobalStage } from "@/lib/liveEffects";
 import Songbook from "@/components/Songs/Songbook";
 import DesignEditor from "./DesignEditor";
 import SectionsEditor from "./SectionsEditor";
@@ -58,6 +60,10 @@ export default function ChannelScreen({ username }: { username: string }) {
 
   const channelQuery = useQuery({ queryKey: channelKeys.one(username), queryFn: () => channelsFetch<Channel>(`/${username}${query}`), enabled: Boolean(user), retry: false });
   const channel = channelQuery.data;
+  const effects = channel?.effectsActive ? (channel.design.effects ?? []) : [];
+  const hasEffects = effects.length > 0;
+  // у канала свои эффекты: личные на это время ставим на паузу, чтобы не накладывались
+  useEffect(() => (hasEffects ? holdGlobalStage() : undefined), [hasEffects]);
 
   const feed = useInfiniteQuery({
     queryKey: channelKeys.posts(username, single, section),
@@ -180,6 +186,7 @@ export default function ChannelScreen({ username }: { username: string }) {
   return (
     <section className={s.page} style={channelVars(channel.accent, channel.design)} data-custom={backdrop ? true : undefined}>
       {backdrop ? <div className={s.backdrop} style={backdrop} aria-hidden /> : null}
+      {hasEffects ? <LiveEffectsStage effects={effects} scope="screen" /> : null}
       <header className={s.hero}>
         <div className={s.cover}>
           {channel.coverUrl ? (

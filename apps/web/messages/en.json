@@ -81,6 +81,9 @@
     }
   },
   "channels": {
+    "liveEffects": "Live effects",
+    "liveEffectsHint": "Seen by everyone who opens the channel. Up to three.",
+    "liveEffectsVip": "Adding effects to a channel needs VIP.",
     "songsTab": "Songs",
     "design": "Appearance",
     "background": "Page background",

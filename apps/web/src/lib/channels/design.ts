@@ -2,7 +2,7 @@ import type { CSSProperties } from "react";
 import { mediaUrl, type ChannelDesign } from "./api";
 
 export const DEFAULT_ACCENT = "#8b6cf0";
-export const DEFAULT_DESIGN: ChannelDesign = { background: "default", colors: [], angle: 160, dim: 40, cardOpacity: 86, accent2: null, imageAssetId: null, imageUrl: null };
+export const DEFAULT_DESIGN: ChannelDesign = { background: "default", colors: [], angle: 160, dim: 40, cardOpacity: 86, accent2: null, imageAssetId: null, imageUrl: null, effects: [] };
 
 /** Фон страницы канала; undefined - стандартный фон приложения. */
 export function backdropOf(design: ChannelDesign): CSSProperties | undefined {

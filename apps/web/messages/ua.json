@@ -81,6 +81,9 @@
     }
   },
   "channels": {
+    "liveEffects": "Живі ефекти",
+    "liveEffectsHint": "Видно всім, хто відкриває канал. До трьох одразу.",
+    "liveEffectsVip": "Додавати ефекти в канал можна з VIP.",
     "songsTab": "Пісні",
     "design": "Оформлення",
     "background": "Тло сторінки",

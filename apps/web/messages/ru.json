@@ -81,6 +81,9 @@
     }
   },
   "channels": {
+    "liveEffects": "Живые эффекты",
+    "liveEffectsHint": "Видны всем, кто открывает канал. До трёх сразу.",
+    "liveEffectsVip": "Добавлять эффекты в канал можно с VIP.",
     "songsTab": "Песни",
     "design": "Оформление",
     "background": "Фон страницы",

@@ -272,7 +272,7 @@ export const APP_WHATS_NEW: AppWhatsNewEntry[] = [
       { icon: "playlist", ua: "Плеєр згортається в овечку", ru: "Плеер сворачивается в овечку", en: "Player folds into a sheep" },
       { icon: "sparkle", ua: "Нове знайомство із застосунком", ru: "Новое знакомство с приложением", en: "New app introduction" },
       { icon: "globe", ua: "Гарні картки посилань", ru: "Красивые карточки ссылок", en: "Nicer link cards" },
-      { icon: "crystal", ua: "VIP: живі ефекти фону", ru: "VIP: живые эффекты фона", en: "VIP: live background effects" },
+      { icon: "crystal", ua: "VIP: живі ефекти фону й каналу", ru: "VIP: живые эффекты фона и канала", en: "VIP: live background and channel effects" },
       { icon: "castle", ua: "Королівство: швидша овечка і звуки погоди", ru: "Королевство: овечка быстрее и звуки погоды", en: "Kingdom: faster sheep and weather sounds" },
     ],
   },

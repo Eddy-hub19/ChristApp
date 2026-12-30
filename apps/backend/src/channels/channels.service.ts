@@ -204,6 +204,8 @@ export class ChannelsService {
       sliderAuto: channel.sliderAuto,
       commentsEnabled: channel.commentsEnabled,
       design: { ...design, imageUrl: this.url(assets, design.imageAssetId, userId) },
+      // эффекты сохраняются и после окончания VIP, но показываются только пока он у владельца есть
+      effectsActive: await this.isVip(channel.ownerId),
       // скрытые вкладки видят только владелец и администраторы
       sections: sections.filter((s) => s.visible || isStaff(member?.role)).map((s) => ({ id: s.id, title: s.title, visible: s.visible })),
       collections,
@@ -230,6 +232,11 @@ export class ChannelsService {
     };
   }
 
+  private async isVip(userId: string) {
+    const user = await this.prisma.user.findUnique({ where: { id: userId }, select: { isVip: true } });
+    return user?.isVip === true;
+  }
+
   async update(ref: string, userId: string, body: Body) {
     const { channel } = await this.requireRole(ref, userId, ['OWNER']);
     this.assertMayWrite(userId);
@@ -249,7 +256,10 @@ export class ChannelsService {
       // null - сброс к стандартному виду
       const next = parseDesign(body.design);
       if (next.imageAssetId) await this.ownAsset(channel.id, next.imageAssetId, 'image');
-      const previous = parseDesign(channel.design).imageAssetId;
+      const before = parseDesign(channel.design);
+      // без VIP эффекты можно только убрать
+      if (next.effects.length && !(await this.isVip(userId))) next.effects = before.effects;
+      const previous = before.imageAssetId;
       if (previous && previous !== next.imageAssetId) dropped.push(previous);
       data.design = next;
     }
