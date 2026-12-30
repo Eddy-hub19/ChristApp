@@ -1,12 +1,13 @@
-import { BookOpen, Brain, Clapperboard, Crown, Dices, Film, Footprints, Gift, HelpCircle, Music, PawPrint, Puzzle, Radio, UserSearch, Users, type LucideIcon } from "lucide-react";
 import { apiFetch } from "@/lib/apiFetch";
 import { getHttpApiBase } from "@/lib/apiBase";
 import { getAuthToken } from "@/lib/auth";
 
 export type Feature = {
   href: string;
-  icon: LucideIcon;
-  color: string;
+  /** Обложка карточки из уже имеющихся в public картинок. */
+  cover: string;
+  /** Что оставить в кадре при обрезке (CSS object-position). */
+  focus?: string;
   /** Страницы функции (путь без языка). Без `match` функция открывается на месте и сама зовёт trackFeature. */
   match?: RegExp;
 };
@@ -16,21 +17,21 @@ export type Feature = {
  * и `match` или вызов trackFeature(id). Сервер менять не нужно.
  */
 export const FEATURES: Record<string, Feature> = {
-  channels: { href: "/chat?tab=channels", icon: Radio, color: "#5b7fd6", match: /^\/channels\// },
-  bible: { href: "/bible", icon: BookOpen, color: "#8b6cf0", match: /^\/bible(\/(?!people)|$)/ },
-  people: { href: "/bible/people", icon: Users, color: "#c98a4b", match: /^\/bible\/people/ },
-  memorize: { href: "/bible?tab=memorize", icon: Brain, color: "#3aa6a0" },
-  wheel: { href: "/bible?tab=random", icon: Dices, color: "#d06aa8" },
-  kingdom: { href: "/games/kingdom", icon: Crown, color: "#e2a53a", match: /^\/games\/kingdom/ },
-  flock: { href: "/games/flock", icon: PawPrint, color: "#5caf5c", match: /^\/games\/flock/ },
-  cinema: { href: "/cinema", icon: Clapperboard, color: "#e0655a", match: /^\/cinema/ },
-  movies: { href: "/movie", icon: Film, color: "#b5564f", match: /^\/movie/ },
-  music: { href: "/music", icon: Music, color: "#4f8fe0", match: /^\/music/ },
-  bethlehem: { href: "/bethlehem", icon: Gift, color: "#cf4f4f", match: /^\/bethlehem/ },
-  quiz: { href: "/games?play=quiz", icon: HelpCircle, color: "#6f7fe0" },
-  puzzle: { href: "/games?play=puzzle", icon: Puzzle, color: "#3fae7d" },
-  guess: { href: "/games?play=guess", icon: UserSearch, color: "#a97a54" },
-  doodle: { href: "/games?play=doodle", icon: Footprints, color: "#7fb03c" },
+  channels: { href: "/chat?tab=channels", cover: "/og/art/chat.jpg", focus: "12% center", match: /^\/channels\// },
+  bible: { href: "/bible", cover: "/og/art/bible.jpg", focus: "72% center", match: /^\/bible(\/(?!people)|$)/ },
+  people: { href: "/bible/people", cover: "/og/people/moses.svg", focus: "center 28%", match: /^\/bible\/people/ },
+  memorize: { href: "/bible?tab=memorize", cover: "/og/art/memorize.jpg", focus: "82% center" },
+  wheel: { href: "/bible?tab=random", cover: "/og/art/night.jpg", focus: "30% center" },
+  kingdom: { href: "/games/kingdom", cover: "/flock/kingdom-card.webp", focus: "center 62%", match: /^\/games\/kingdom/ },
+  flock: { href: "/games/flock", cover: "/og/art/flock.jpg", focus: "56% center", match: /^\/games\/flock/ },
+  cinema: { href: "/cinema", cover: "/og/art/cinema.jpg", focus: "76% center", match: /^\/cinema/ },
+  movies: { href: "/movie", cover: "/promo/christmas/cinema.webp", focus: "52% center", match: /^\/movie/ },
+  music: { href: "/music", cover: "/og/art/music.jpg", focus: "72% center", match: /^\/music/ },
+  bethlehem: { href: "/bethlehem", cover: "/og/art/cabin.jpg", focus: "72% center", match: /^\/bethlehem/ },
+  quiz: { href: "/games?play=quiz", cover: "/og/art/games.jpg" },
+  puzzle: { href: "/games?play=puzzle", cover: "/kingdom-lobby/kingdom-middle.webp" },
+  guess: { href: "/games?play=guess", cover: "/flock/invite-sheep.png" },
+  doodle: { href: "/games?play=doodle", cover: "/promo/banner-day.webp", focus: "10% center" },
 };
 
 export const featureForPath = (path: string) => Object.keys(FEATURES).find((id) => FEATURES[id].match?.test(path));
