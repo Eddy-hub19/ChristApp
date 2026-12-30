@@ -2538,7 +2538,7 @@ export class KingdomRoom {
       addToSite: (id, type) => {
         const st = this.sites[id];
         st.have[type] = (st.have[type] ?? 0) + 1;
-        this.emit('Hd', id, RES_CODE[type]);
+        this.emit('Ud', id, RES_CODE[type]);
         if (this.needOf(id)?.every(([t, n]) => (st.have[t] ?? 0) >= n)) this.finishBuild(id);
       },
       stockSites: () => this.sites.flatMap((st, id) => (st.built && st.stock > 0 && PRODUCTION[SITES[id].type] && SITES[id].type !== 'storage' ? [id] : [])),
@@ -2557,7 +2557,7 @@ export class KingdomRoom {
       takeNode: (i) => {
         if (this.res[i] <= 0) return;
         this.res[i]--;
-        this.emit('Hg', i, this.res[i]);
+        this.emit('Ug', i, this.res[i]);
         if (this.res[i] === 0) this.regenAt[i] = this.time + regenOf(this.map.nodes[i].kind);
       },
       gatherMs: (kind) => (FRUIT_OF_NODE[kind] ? KINGDOM.node.fruitGatherMs : this.gatherMs(kind)),
@@ -2575,7 +2575,7 @@ export class KingdomRoom {
         const w = this.wolves.find((q) => q.id === id);
         if (!w) return;
         w.hp -= 1;
-        this.emit('Hk', id, Math.max(0, w.hp));
+        this.emit('Uk', id, Math.max(0, w.hp));
         if (w.hp <= 0) this.killWolf(w, 'guard');
       },
       player: (uid) => {

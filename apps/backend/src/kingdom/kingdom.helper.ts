@@ -214,7 +214,7 @@ export class KingdomHelper {
     this.path = [];
     this.pathFor = '';
     [this.x, this.y] = [door(HELPER_SITE).x, door(HELPER_SITE).y];
-    this.h.emit('Hn', 'down');
+    this.h.emit('Un', 'down');
     return true;
   }
 
@@ -366,7 +366,7 @@ export class KingdomHelper {
 
   /** Работу продолжать нечем: сообщаем один раз, пока ничего не изменилось. */
   private idleOut() {
-    if (this.status !== 'noTarget') this.h.emit('Hn', 'none');
+    if (this.status !== 'noTarget') this.h.emit('Un', 'none');
     this.status = 'noTarget';
   }
 
@@ -378,7 +378,7 @@ export class KingdomHelper {
     }
     this.goal = { kind: 'deposit' };
     if (this.h.storeRoom() <= 0) {
-      if (this.status !== 'full') this.h.emit('Hn', 'full');
+      if (this.status !== 'full') this.h.emit('Un', 'full');
       this.status = 'full';
       return;
     }
@@ -399,7 +399,7 @@ export class KingdomHelper {
   private finish() {
     this.order = 'home';
     this.goal = null;
-    this.h.emit('Hn', 'done');
+    this.h.emit('Un', 'done');
     this.h.dirty();
   }
 
@@ -512,7 +512,7 @@ export class KingdomHelper {
     if (g?.kind === 'node') this.skip.set(`n${g.i}`, this.h.time() + 30_000);
     else if (g?.kind === 'loot') this.skip.set(`l${g.id}`, this.h.time() + 30_000);
     else if (g && g.kind !== 'deposit') this.skip.set(`s${g.site}`, this.h.time() + 30_000);
-    if (this.status !== 'stuck') this.h.emit('Hn', 'stuck');
+    if (this.status !== 'stuck') this.h.emit('Un', 'stuck');
     this.status = 'stuck';
     this.goal = null;
     this.path = [];
@@ -580,6 +580,6 @@ export class KingdomHelper {
     const key = row.join('|');
     if (key === this.sent) return;
     this.sent = key;
-    this.h.emit('Hs', ...row);
+    this.h.emit('Us', ...row);
   }
 }
