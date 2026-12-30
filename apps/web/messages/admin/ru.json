@@ -699,6 +699,11 @@
     }
   },
   "community": {
+    "channelReports": "Жалобы на каналы",
+    "channel": "Канал",
+    "target": "Что",
+    "reason": "Причина",
+    "confirmChannelDelete": "Удалить это? Действие необратимо.",
     "reports": "Жалобы",
     "status": "Статус",
     "open": "Новые",

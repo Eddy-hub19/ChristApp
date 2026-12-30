@@ -14,6 +14,8 @@ const LOCAL_TTL_MS = 30 * 60_000;
 /** Приймаємо лише наші внутрішні шляхи, щоб сюди не можна було підсунути зовнішній redirect. */
 const ALLOWED = [
   /^\/cinema\/join\/[A-Za-z0-9_-]+$/,
+  // канал по ссылке, в том числе приглашение в приватный
+  /^\/channels\/[a-z0-9_]{4,32}(\?(invite=[A-Za-z0-9_-]+|post=[0-9a-f-]{36}))?$/,
   /^\/games\/flock(\?arena=\d{1,9})?$/,
   /^\/games\/kingdom(\?room=[A-Z2-9]{6})?$/,
   /^\/games\?play=(doodle|puzzle|guess|quiz)$/,

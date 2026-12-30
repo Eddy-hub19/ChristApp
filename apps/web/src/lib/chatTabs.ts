@@ -7,7 +7,8 @@ const KEY = "christapp:chat:tab";
 
 export function loadChatTab(): ChatTab {
   try {
-    const v = localStorage.getItem(KEY);
+    // ссылка /chat?tab=channels открывает нужную вкладку
+    const v = new URLSearchParams(globalThis.location?.search).get("tab") ?? localStorage.getItem(KEY);
     return CHAT_TABS.find((tab) => tab === v) ?? "personal";
   } catch {
     return "personal";

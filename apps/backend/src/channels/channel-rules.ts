@@ -33,7 +33,7 @@ export type UploadKind = keyof typeof UPLOAD_KINDS;
 export const isUploadKind = (v: unknown): v is UploadKind => typeof v === 'string' && Object.hasOwn(UPLOAD_KINDS, v);
 
 const USERNAME_RE = /^[a-z][a-z0-9_]{3,31}$/;
-const RESERVED = new Set(['admin', 'christapp', 'support', 'channel', 'channels', 'create', 'search', 'official', 'join', 'moderator']);
+const RESERVED = new Set(['admin', 'christapp', 'support', 'channel', 'channels', 'create', 'search', 'official', 'join', 'moderator', 'media', 'posts', 'uploads', 'views']);
 
 export function parseUsername(v: unknown): string {
   const name = typeof v === 'string' ? v.trim().toLowerCase().replace(/^@/, '') : '';

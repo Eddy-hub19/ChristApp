@@ -699,6 +699,11 @@
     }
   },
   "community": {
+    "channelReports": "Скарги на канали",
+    "channel": "Канал",
+    "target": "Що",
+    "reason": "Причина",
+    "confirmChannelDelete": "Видалити це? Дію не можна скасувати.",
     "reports": "Скарги",
     "status": "Статус",
     "open": "Нові",

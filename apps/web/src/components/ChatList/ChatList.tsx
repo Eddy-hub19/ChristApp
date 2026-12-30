@@ -38,6 +38,8 @@ import type { ChatListLast } from "@/lib/chatListPreview";
 import { chatsForTab, loadChatTab, saveChatTab, type ChatTab } from "@/lib/chatTabs";
 import ChatTabs from "@/components/ChatList/ChatTabs";
 import FrequentFeatures from "@/components/ChatList/FrequentFeatures";
+import ChannelsPanel from "@/components/Channels/ChannelsPanel";
+import { useMyChannels } from "@/lib/channels/hooks";
 
 /** Компактные галочки: одна - отправлено, две - прочитано (цвет акцента). */
 function ReadTicks({ status, label }: { status: "sent" | "read"; label: string }) {
@@ -194,9 +196,13 @@ const ChatList = ({
     saveChatTab(next);
   }, []);
   const list = useMemo(() => chatsForTab(items, tab, frequentPeople), [items, tab, frequentPeople]);
-  const unreadTabs = useMemo(
-    () => (["personal", "channels"] as const).filter((id) => chatsForTab(items, id, NO_PEOPLE).some((chat) => Boolean(chat.unread))),
-    [items],
+  const channelsUnread = Boolean(useMyChannels().data?.some((c) => c.unread));
+  const unreadTabs = useMemo<ChatTab[]>(
+    () => [
+      ...(chatsForTab(items, "personal", NO_PEOPLE).some((chat) => Boolean(chat.unread)) ? (["personal"] as const) : []),
+      ...(channelsUnread ? (["channels"] as const) : []),
+    ],
+    [items, channelsUnread],
   );
   const [nowMs, setNowMs] = useState(() => Date.now());
   // Промо-плашки: что крутится, задаёт админ; карточка меняется каждые 30 минут. Окно считаем после монтирования, чтобы не ломать гидрацию.
@@ -727,7 +733,9 @@ const ChatList = ({
 
         {tab === "frequent" ? <FrequentFeatures ids={frequentFeatures} /> : null}
 
-        <ul key={tab} id="chat-tab-panel" role="tabpanel" aria-labelledby={`chat-tab-${tab}`} className={styles.chatList}>
+        {tab === "channels" ? <ChannelsPanel /> : null}
+
+        <ul key={tab} hidden={tab === "channels"} id={tab === "channels" ? undefined : "chat-tab-panel"} role="tabpanel" aria-labelledby={`chat-tab-${tab}`} className={styles.chatList}>
           {isLoading
             ? Array.from({ length: 6 }, (_, index) => (
                 <li
