@@ -1,0 +1,97 @@
+.field {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  translate: calc(var(--px, 0) * -14px) calc(var(--py, 0) * -10px);
+  transition: translate 0.5s ease-out;
+
+  i {
+    position: absolute;
+    left: var(--x);
+    top: var(--y);
+    width: calc(var(--s) * 7px);
+    height: calc(var(--s) * 7px);
+    border-radius: 50%;
+    opacity: 0;
+  }
+}
+
+.snow i {
+  top: -4%;
+  background: #fff;
+  filter: blur(0.6px);
+  animation: fall var(--d) linear var(--o) infinite;
+}
+
+.petals i {
+  top: -4%;
+  width: calc(var(--s) * 11px);
+  border-radius: 80% 0;
+  background: #ffc0c8;
+  animation: fall var(--d) linear var(--o) infinite;
+}
+
+.dust i {
+  background: #ffd98a;
+  box-shadow: 0 0 10px 2px rgb(255 205 110 / 65%);
+  animation: rise var(--d) linear var(--o) infinite;
+}
+
+.fireflies i {
+  background: #f4ff9e;
+  box-shadow: 0 0 12px 4px rgb(220 255 120 / 55%);
+  animation: wander var(--d) ease-in-out var(--o) infinite;
+}
+
+.bubbles i {
+  width: calc(var(--s) * 18px);
+  height: calc(var(--s) * 18px);
+  border: 1px solid rgb(180 240 225 / 70%);
+  background: rgb(150 230 210 / 14%);
+  animation: rise var(--d) linear var(--o) infinite;
+}
+
+.sparks i {
+  width: calc(var(--s) * 9px);
+  height: calc(var(--s) * 9px);
+  background: #fff3c4;
+  border-radius: 0;
+  clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%);
+  animation: twinkle calc(var(--d) / 3) ease-in-out var(--o) infinite;
+}
+
+@keyframes fall {
+  0% { transform: translate(0, 0) rotate(0); opacity: 0; }
+  10%, 80% { opacity: 0.85; }
+  100% { transform: translate(var(--w), 108vh) rotate(300deg); opacity: 0; }
+}
+
+@keyframes rise {
+  0% { transform: translate(0, 30px); opacity: 0; }
+  25%, 70% { opacity: 0.8; }
+  100% { transform: translate(var(--w), -180px); opacity: 0; }
+}
+
+@keyframes wander {
+  0%, 100% { transform: translate(0, 0); opacity: 0.15; }
+  30% { transform: translate(var(--w), -30px); opacity: 0.95; }
+  65% { transform: translate(calc(var(--w) * -0.5), 18px); opacity: 0.4; }
+}
+
+@keyframes twinkle {
+  0%, 100% { transform: scale(0.3); opacity: 0; }
+  50% { transform: scale(1.1); opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .field {
+    translate: none;
+  }
+
+  .field i {
+    animation: none;
+    top: var(--y);
+    opacity: 0.45;
+  }
+}
