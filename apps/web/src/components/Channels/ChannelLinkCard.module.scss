@@ -1,0 +1,168 @@
+/* Карточка канала в сообщении: стекло, сквозь которое виден фон приложения; без него - обычная поверхность темы. */
+.card {
+  --channel: var(--accent);
+  display: flex;
+  flex-direction: column;
+  width: 340px;
+  max-width: 100%;
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--channel) 34%, var(--line-soft));
+  border-radius: 18px;
+  background: var(--v2-glass-bg, var(--surface-elevated));
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.18);
+  color: var(--foreground);
+  text-align: left;
+  text-decoration: none;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+  transition:
+    transform 0.15s ease,
+    box-shadow 0.2s ease;
+
+  &:hover {
+    box-shadow: 0 10px 28px color-mix(in srgb, var(--channel) 30%, rgba(0, 0, 0, 0.16));
+  }
+
+  &:active {
+    transform: scale(0.985);
+  }
+}
+
+.cover {
+  position: relative;
+  display: block;
+  aspect-ratio: 2.3;
+  overflow: hidden;
+  background: linear-gradient(135deg, var(--channel), color-mix(in srgb, var(--channel) 45%, #14101f));
+
+  img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(180deg, rgba(0, 0, 0, 0.34) 0%, transparent 42%, rgba(0, 0, 0, 0.28) 100%);
+  }
+}
+
+.badge {
+  position: absolute;
+  z-index: 1;
+  top: 9px;
+  left: 9px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  border-radius: 999px;
+  background: rgba(14, 10, 24, 0.42);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  color: #fff;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 0 12px 12px;
+}
+
+.head {
+  position: relative;
+  z-index: 1;
+  display: block;
+  margin-top: -30px;
+}
+
+.avatar {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  overflow: hidden;
+  border: 3px solid var(--v2-glass-border, var(--surface-elevated));
+  border-radius: 19px;
+  background: linear-gradient(145deg, var(--channel), color-mix(in srgb, var(--channel) 55%, #000));
+  color: #fff;
+  font-size: 22px;
+  font-weight: 700;
+
+  img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+}
+
+.title {
+  margin-top: 3px;
+  overflow: hidden;
+  font-size: 16px;
+  line-height: 1.25;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.meta {
+  overflow: hidden;
+  color: var(--text-muted);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.description {
+  display: -webkit-box;
+  overflow: hidden;
+  margin-top: 3px;
+  font-size: 13px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.skeleton {
+  width: 70%;
+  height: 12px;
+  margin-top: 8px;
+  border-radius: 6px;
+  background: color-mix(in srgb, currentColor 12%, transparent);
+}
+
+.skeletonShort {
+  width: 45%;
+}
+
+.button {
+  display: block;
+  margin-top: 9px;
+  padding: 9px 12px;
+  border: 1px solid color-mix(in srgb, var(--channel) 46%, transparent);
+  border-radius: 12px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--channel) 26%, transparent), color-mix(in srgb, var(--channel) 14%, transparent));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  font-size: 13.5px;
+  font-weight: 700;
+  text-align: center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card {
+    transition: none;
+  }
+}

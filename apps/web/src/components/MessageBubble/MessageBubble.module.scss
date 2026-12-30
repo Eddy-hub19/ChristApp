@@ -313,6 +313,16 @@
   opacity: 0.9;
 }
 
+/* Пузырь с карточкой канала: на узких экранах шире обычного, иначе обложка мельчит. */
+.bubble:has([data-channel-card]) {
+  max-width: min(520px, 86%);
+}
+
+/* От сообщения «Поделиться каналом» может остаться пустой абзац. */
+.messageContent:empty {
+  display: none;
+}
+
 .linkPreviewList {
   display: flex;
   flex-direction: column;

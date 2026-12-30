@@ -18,7 +18,7 @@ import {
 import { useTranslations } from "next-intl";
 import { useHydrated } from "@/hooks/useHydrated";
 import { getInitials } from "@/lib/utils";
-import ChannelLinkCard, { parseChannelLink } from "@/components/Channels/ChannelLinkCard";
+import ChannelLinkCard, { HideChannelTitle, parseChannelLink } from "@/components/Channels/ChannelLinkCard";
 import styles from "@/components/MessageBubble/MessageBubble.module.scss";
 import { BUBBLE_STYLES_WITH_CHARACTER, DEFAULT_BUBBLE_STYLE, type BubbleStyleId } from "@/lib/bubbleStyles";
 import sharedStyles from "@/components/ChatShared/ChatShared.module.scss";
@@ -766,6 +766,34 @@ function MessageBubble({
                 .map((chunk) => chunk.href),
             ),
           ).slice(0, 2);
+          // Ссылка на канал отдельной строкой заменяется карточкой; внутри фразы остаётся как есть.
+          const channelHrefs = new Set(previewLinks.filter((href) => parseChannelLink(href)));
+          const textChunks = chunks.filter((chunk, idx) => {
+            if (chunk.type !== "link" || !channelHrefs.has(chunk.href)) return true;
+            const before = chunks[idx - 1]?.value ?? "";
+            const after = chunks[idx + 1]?.value ?? "";
+            return !((before === "" || /\n[ \t]*$/.test(before)) && (after === "" || /^[ \t]*(\n|$)/.test(after)));
+          });
+          const cardOnly = textChunks.length < chunks.length;
+          const plainText = textChunks.every((chunk) => chunk.type === "text") ? textChunks.map((chunk) => chunk.value).join("").trim() : null;
+          const textNodes = (cardOnly && plainText === "" ? [] : textChunks).map((chunk, idx) =>
+            chunk.type === "text" ? (
+              <span key={`txt-${idx}`}>{cardOnly ? chunk.value.replace(/\n{2,}/g, "\n").replace(idx === 0 ? /^\s+/ : /$^/, "").replace(idx === textChunks.length - 1 ? /\s+$/ : /$^/, "") : chunk.value}</span>
+            ) : (
+              <a
+                key={`lnk-${idx}`}
+                className={styles.inlineLink}
+                href={chunk.href}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={(event) => event.stopPropagation()}
+                data-bubble-control
+              >
+                {chunk.value}
+              </a>
+            ),
+          );
+          const sharedChannel = cardOnly && plainText && channelHrefs.size === 1 ? parseChannelLink([...channelHrefs][0]) : null;
           return (
             <>
               {showCompactSender ? (
@@ -784,22 +812,12 @@ function MessageBubble({
                   </>
                 ) : null}
                 {showInlineAuthor ? " " : null}
-                {chunks.map((chunk, idx) =>
-                  chunk.type === "text" ? (
-                    <span key={`txt-${idx}`}>{chunk.value}</span>
-                  ) : (
-                    <a
-                      key={`lnk-${idx}`}
-                      className={styles.inlineLink}
-                      href={chunk.href}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      onClick={(event) => event.stopPropagation()}
-                      data-bubble-control
-                    >
-                      {chunk.value}
-                    </a>
-                  ),
+                {sharedChannel ? (
+                  <HideChannelTitle link={sharedChannel} text={plainText ?? ""}>
+                    {textNodes}
+                  </HideChannelTitle>
+                ) : (
+                  textNodes
                 )}
               </p>
               {previewLinks.length > 0 ? (
