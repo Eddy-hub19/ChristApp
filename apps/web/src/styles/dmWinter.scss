@@ -54,7 +54,7 @@ html[data-design="v2"] [data-dm-winter] [data-dm-header] {
   }
 
   /* Кнопки шапки: ледяные стеклянные кольца вместо золотых и серых плашек. */
-  button:not([role="menuitem"]) {
+  button:not([role="menuitem"]):not([data-header-plain]) {
     border-color: var(--dm-ice);
     background:
       radial-gradient(circle at 30% 20%, rgba(255, 255, 255, 0.32), rgba(255, 255, 255, 0) 60%),
@@ -78,7 +78,7 @@ html[data-design="v2"][data-theme="light"] [data-dm-winter] [data-dm-header] {
     inset 0 1px 0 rgba(255, 255, 255, 0.95),
     0 0 18px var(--dm-ice-glow) !important;
 
-  button:not([role="menuitem"]) {
+  button:not([role="menuitem"]):not([data-header-plain]) {
     background:
       radial-gradient(circle at 30% 20%, rgba(255, 255, 255, 0.9), rgba(255, 255, 255, 0) 60%),
       rgba(255, 255, 255, 0.45) !important;
