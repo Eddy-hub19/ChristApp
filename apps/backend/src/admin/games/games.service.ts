@@ -207,6 +207,13 @@ export class AdminGamesService implements OnModuleInit, OnModuleDestroy {
     };
   }
 
+  async observeKingdom(userId: string, code: string) {
+    const id = code.toUpperCase().slice(0, 12);
+    const row = await this.prisma.kingdomRoom.findUnique({ where: { id }, select: { id: true } });
+    if (!row) throw new NotFoundException('kingdom_not_found');
+    return this.kingdomGateway.issueObserverTicket(userId, row.id);
+  }
+
   async bethlehem() {
     const stored = await this.memo('bethlehem', async () => {
       const [total, hidden, participants, byKind, perDay] = await Promise.all([

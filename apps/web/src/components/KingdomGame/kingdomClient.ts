@@ -42,7 +42,7 @@ export interface KingdomClientOpts {
 }
 
 export type TestCreate = { mode: "solo" | "coop"; name: string; chapter?: number; event?: string };
-type Entry = { ev: "kc" | "kk" | "kj" | "tn" | "rp"; test?: "create" | "open" | "join"; body: { skin: number; code?: string; mode?: "solo" | "coop"; name?: string; chapter?: number; event?: string } };
+type Entry = { ev: "kc" | "kk" | "kj" | "tn" | "rp" | "ob"; test?: "create" | "open" | "join"; body: { skin?: number; ticket?: string; code?: string; mode?: "solo" | "coop"; name?: string; chapter?: number; event?: string } };
 
 /** Тонкий клиент `/kingdom`: вход, ввод [угол, сила] (с keepalive), автоповтор входа после обрыва. Состояние мира - в KingdomWorld. */
 export class KingdomClient {
@@ -131,6 +131,11 @@ export class KingdomClient {
   private send(e: Entry) {
     if (e.test) this.socket.emit("te", [e.test, e.body]);
     else this.socket.emit(e.ev, e.body);
+  }
+
+  /** Административное наблюдение по билету из админ-панели; после обрыва повторяется тем же билетом, пока он жив. */
+  observe(ticket: string) {
+    this.enter({ ev: "ob", body: { ticket } });
   }
 
   /** «Глава 0»: личная учебная поляна (без сохранения в королевствах и без наград). Повторный вход открывает ту же. */

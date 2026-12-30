@@ -28,7 +28,7 @@ import { TrainingGround } from './tutorial/training';
 import { ReplayGround } from './kingdom.replay';
 
 interface KingdomSocket extends Socket {
-  data: { userId?: string; name?: string; admin?: boolean; test?: boolean; training?: boolean; replay?: boolean };
+  data: { userId?: string; name?: string; observeTimer?: ReturnType<typeof setInterval>; test?: boolean; training?: boolean; replay?: boolean };
 }
 
 /**
@@ -39,6 +39,9 @@ interface KingdomSocket extends Socket {
 const FLOOD_RATE = 40;
 const FLOOD_BURST = 80;
 const FLOOD_KICK = 400;
+
+const OBSERVER_TTL_S = 30 * 60;
+const observerSecret = () => `${process.env.JWT_SECRET}:kingdom-observe`;
 
 @WebSocketGateway({ namespace: '/kingdom', cors: { origin: '*' } })
 export class KingdomGateway implements OnGatewayInit, OnGatewayDisconnect, OnModuleDestroy {
@@ -151,7 +154,6 @@ export class KingdomGateway implements OnGatewayInit, OnGatewayDisconnect, OnMod
         if (!user) return next(new Error('unauthorized'));
         socket.data.userId = user.id;
         socket.data.name = user.nickname ?? user.username;
-        socket.data.admin = adminCan(user.id, 'games.manage');
         next();
       } catch {
         next(new Error('unauthorized'));
@@ -162,6 +164,57 @@ export class KingdomGateway implements OnGatewayInit, OnGatewayDisconnect, OnMod
   /** Менеджер комнаты, в которой сейчас сокет. */
   private of(c: KingdomSocket): KingdomManager {
     return c.data.replay ? this.replay.manager : c.data.training ? this.training.manager : c.data.test ? this.testManager : this.manager;
+  }
+
+  /**
+   * Билет наблюдателя: выдаётся только админ-API (права и журнал там). Подписан отдельным ключом, поэтому не годится
+   * как токен входа, а токен входа не годится как билет.
+   */
+  issueObserverTicket(userId: string, code: string): { ticket: string; expiresIn: number } {
+    return { ticket: this.jwt.sign({ sub: userId, room: code }, { secret: observerSecret(), expiresIn: OBSERVER_TTL_S }), expiresIn: OBSERVER_TTL_S };
+  }
+
+  private readObserverTicket(ticket: unknown, userId: string): { code: string; exp: number } | null {
+    if (typeof ticket !== 'string') return null;
+    try {
+      const p = this.jwt.verify<{ sub: string; room: string; exp: number }>(ticket, { secret: observerSecret() });
+      return p.sub === userId && adminCan(userId, 'games.manage') ? { code: p.room, exp: p.exp * 1000 } : null;
+    } catch {
+      return null;
+    }
+  }
+
+  /** Административное наблюдение: `{ticket}`. Единственный вход в этот режим; обычные `kk`/`kj` его не включают. */
+  @SubscribeMessage('ob')
+  async observe(@ConnectedSocket() c: KingdomSocket, @MessageBody() b: { ticket?: unknown } | undefined) {
+    const userId = c.data.userId!;
+    const access = this.readObserverTicket(b?.ticket, userId);
+    if (!access) {
+      c.emit('e', { code: 'closed', reason: 'revoked' });
+      return;
+    }
+    this.testManager.leave(c.id);
+    this.training.manager.leave(c.id);
+    this.replay.manager.leave(c.id);
+    c.data.replay = false;
+    c.data.test = false;
+    c.data.training = false;
+    const res = await this.manager.observe(c.id, access.code);
+    if (!c.connected) return void this.manager.leave(c.id);
+    if (!res.ok) {
+      c.emit('e', { code: res.error });
+      return;
+    }
+    c.emit('w', res.welcome);
+    // срок билета и права действуют и на уже открытое наблюдение
+    clearInterval(c.data.observeTimer);
+    c.data.observeTimer = setInterval(() => {
+      if (!this.manager.isObserving(c.id)) return clearInterval(c.data.observeTimer);
+      if (Date.now() < access.exp && adminCan(userId, 'games.manage')) return;
+      clearInterval(c.data.observeTimer);
+      this.manager.leave(c.id);
+      c.emit('e', { code: 'closed', reason: 'revoked' });
+    }, 15_000);
   }
 
   /** Отозвать доступ тестировщика: активные подключения выгоняются сразу. */
@@ -208,7 +261,7 @@ export class KingdomGateway implements OnGatewayInit, OnGatewayDisconnect, OnMod
     } else {
       const code = typeof body?.code === 'string' ? body.code.trim().toUpperCase() : undefined;
       if (code === undefined && kind === 'open') opts = { action: 'latest' };
-      else if (code && /^[A-Z2-9]{6}$/.test(code)) opts = { action: kind, code, admin: client.data.admin === true };
+      else if (code && /^[A-Z2-9]{6}$/.test(code)) opts = { action: kind, code };
       else {
         client.emit('e', { code: 'notfound' });
         return;
@@ -682,6 +735,7 @@ export class KingdomGateway implements OnGatewayInit, OnGatewayDisconnect, OnMod
   }
 
   handleDisconnect(c: KingdomSocket) {
+    clearInterval(c.data.observeTimer);
     this.manager.leave(c.id);
     this.testManager.leave(c.id);
     this.training.manager.leave(c.id);

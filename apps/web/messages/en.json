@@ -7635,5 +7635,35 @@
       "copied": "Link copied",
       "failed": "Could not share"
     }
+  },
+  "kingdomObserver": {
+    "banner": "Observer mode",
+    "back": "Back to admin",
+    "zoomIn": "Zoom in",
+    "zoomOut": "Zoom out",
+    "info": "Details",
+    "chapter": "Chapter {n}",
+    "solo": "Solo",
+    "coop": "Co-op",
+    "population": "Residents: {n}",
+    "players": "Players",
+    "online": "playing",
+    "offline": "away",
+    "inside": "inside a building",
+    "followHint": "Tap a player to make the camera follow them.",
+    "resources": "Storage",
+    "buildings": "Buildings",
+    "level": "lvl {n}",
+    "empty": "Nothing yet",
+    "loading": "Connecting…",
+    "reconnecting": "Reconnecting…",
+    "retry": "Connect again",
+    "problem": {
+      "ended": "The observation session expired or access was revoked.",
+      "denied": "You are not allowed to observe.",
+      "notfound": "Kingdom not found or deleted.",
+      "busy": "The server is busy. Try again later.",
+      "error": "Could not connect."
+    }
   }
 }
