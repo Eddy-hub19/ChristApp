@@ -1290,9 +1290,8 @@
       "doodle": "Стрибалка"
     },
     "allChats": {
-      "title": "Усі чати",
-      "count": "{count, plural, one {# чат} few {# чати} many {# чатів} other {# чату}}",
-      "unread": "Непрочитаних: {count}"
+      "hide": "Приховати чати",
+      "show": "Показати чати · {count}"
     },
     "tabs": {
       "aria": "Розділи чатів",

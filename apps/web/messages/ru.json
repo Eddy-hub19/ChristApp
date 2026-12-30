@@ -1290,9 +1290,8 @@
       "doodle": "Прыгалка"
     },
     "allChats": {
-      "title": "Все чаты",
-      "count": "{count, plural, one {# чат} few {# чата} many {# чатов} other {# чата}}",
-      "unread": "Непрочитанных: {count}"
+      "hide": "Скрыть чаты",
+      "show": "Показать чаты · {count}"
     },
     "tabs": {
       "aria": "Разделы чатов",
