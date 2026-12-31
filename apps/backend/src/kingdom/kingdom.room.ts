@@ -199,7 +199,7 @@ import {
   type SiteDef,
 } from './kingdom.config';
 import { bedPos, bedStage, herbSpots, mushroomSpots } from './kingdom.island';
-import { RESOURCES, findSpot, fixedSpotOk, lootSpotOk, misplacedNode } from './kingdom.resources';
+import { RESOURCES, findSpot, fixedSpotOk, lootSpotOk, misplacedNode, onRoad, onGarden } from './kingdom.resources';
 import { STORY_TALK } from './kingdom.talk';
 import { BIG_HP, storyOfChapter, storyOfZone, type StoryZone, type WaveRule } from './kingdom.story';
 import { checkpointOf, cleanZone, explored, freshZones, interiorAt, sectionAt, type ZoneState } from './kingdom.interior';
@@ -1257,6 +1257,7 @@ export class KingdomRoom {
       },
       spend: (slot, cost) => !!this.players[slot] && this.spend(this.players[slot], cost),
       spotOk: (x, y) => this.benchSpotOk(x, y),
+      manSpotOk: (x, y) => this.manSpotOk(x, y),
       walkChanged: () => this.refreshWalk(),
     };
   }
@@ -6875,6 +6876,17 @@ export class KingdomRoom {
 
   readonly benches: Bench[] = [];
   private nextBenchId = 1;
+
+  /** Место для снеговика: вне зданий и стройплощадок, мостов, причалов, воды, дорог и грядок, не в дереве и не в чужой вещи. */
+  private manSpotOk(x: number, y: number): boolean {
+    if (!this.campSpotOk(x, y, 60)) return false;
+    const island = TERRITORIES.find((t) => insideRects(x, y, [t.rect]));
+    if (!island || inWater(this.chapter, x, y) || onRoad(x, y) || (island.id === 0 && onGarden(x, y, 40))) return false;
+    const near = (q: { x: number; y: number }, r: number) => Math.hypot(x - q.x, y - q.y) < r;
+    if (this.map.nodes.some((q) => !q.cleared && near(q, q.kind === 'tree' ? 40 : 30))) return false;
+    if (this.chests.some((q) => near(q, 45)) || (this.cart && near(this.cart, 60))) return false;
+    return ![...this.benches, ...this.swings].some((b) => near({ x: b[1], y: b[2] }, 60));
+  }
 
   private benchSpotOk(x: number, y: number, ignore?: Bench): boolean {
     const R = BENCH.radius;

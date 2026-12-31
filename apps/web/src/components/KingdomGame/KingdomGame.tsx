@@ -60,7 +60,8 @@ import { inputMode, padSfx, pollPad } from "./gamepad/manager";
 import { padLabel, useConsole, useInputMode, useKingdomPad, type PadApi, type RadialItem } from "./gamepad/useKingdomPad";
 import RadialMenu from "./gamepad/RadialMenu";
 import PauseMenu, { type PauseExtra } from "./gamepad/PauseMenu";
-import WinterHud, { snowfallOn } from "./winter/WinterHud";
+import WinterHud, { saveSnow, snowfallOn } from "./winter/WinterHud";
+import { CtxGroup, CtxMenu, CtxMenus } from "./KingdomCtxMenu";
 import { FunActions, FunMenu, funHud, hasFunItems, type FunHud } from "./KingdomFunUi";
 import { KingdomMusic } from "./kingdomMusic";
 import KingdomLobbySettings, { type SettingsTab } from "./KingdomLobbySettings";
@@ -163,6 +164,8 @@ interface GoalView {
 }
 
 interface Hud {
+  /** Снежков в запасе, пока один из них в копытцах; 0 - в копытцах ничего. */
+  ball: number;
   farm: { near: boolean; tool: number; crop: number; hold: boolean; blocked: string; seeds: number; water: number; gt: number; herbs: boolean };
   templeReserve: number;
   ancientCrown: boolean;
@@ -252,7 +255,7 @@ interface Hud {
 }
 
 const HUD0: Hud = {
-  farm: { near: false, tool: 0, crop: 1, hold: false, blocked: "", seeds: 0, water: 0, gt: 0, herbs: false }, templeReserve: 0, ancientCrown: false, fun: { own: 0, act: 0, tune: 0, swing: null, premium: false, cd: 0, carpetBusy: false, carpet: null }, wings: { show: false, flying: false, fly: 0, cd: 0, can: false }, parrotOn: false, freeBtn: false, freeMode: 0, torch: { owned: false, on: false }, weather: 0, bell: null, ship: null, voyage: null, finale: false, bench: null, campNear: 0, campBuild: "", boss: null, zoneBtn: null, isle: null, gate: { btn: null, near: false, k: 0, i: 0, f: 0 }, henNear: false, fixNear: -1, henDef: { state: 0, wave: 0, total: 0, left: 0 }, ancient: [], guardsLeft: 0, ferryBtn: 0, shearId: 0, passengers: 0, chatOther: 0, chatN: 0, helper: "", helperNear: false, boatBtn: 0, fishBtn: 0, cart: null, chest: { near: 0, pick: false, open: false, place: false, carried: [] }, neck: { own: false, on: false, cd: 0, signal: 0, place: "" }, carried: 0, cap: 12, partnerOnline: false, partnerName: "", chapter: 1, goals: [], armed: true, weapon: 0, guard: false, hasBow: false, hasShield: false, arrows: 0, auto: true, gather: false, hp: 10, near: -1, fruit: "", fruitN: 0, pop: 0, popCap: 0, fox: -1, alerts: [], siege: { wave: 0, total: 0, left: 0, night: false }, h: { ok: 0, wounded: 0, taken: 0, cursed: 0, guards: 0 } };
+  ball: 0, farm: { near: false, tool: 0, crop: 1, hold: false, blocked: "", seeds: 0, water: 0, gt: 0, herbs: false }, templeReserve: 0, ancientCrown: false, fun: { own: 0, act: 0, tune: 0, swing: null, premium: false, cd: 0, carpetBusy: false, carpet: null }, wings: { show: false, flying: false, fly: 0, cd: 0, can: false }, parrotOn: false, freeBtn: false, freeMode: 0, torch: { owned: false, on: false }, weather: 0, bell: null, ship: null, voyage: null, finale: false, bench: null, campNear: 0, campBuild: "", boss: null, zoneBtn: null, isle: null, gate: { btn: null, near: false, k: 0, i: 0, f: 0 }, henNear: false, fixNear: -1, henDef: { state: 0, wave: 0, total: 0, left: 0 }, ancient: [], guardsLeft: 0, ferryBtn: 0, shearId: 0, passengers: 0, chatOther: 0, chatN: 0, helper: "", helperNear: false, boatBtn: 0, fishBtn: 0, cart: null, chest: { near: 0, pick: false, open: false, place: false, carried: [] }, neck: { own: false, on: false, cd: 0, signal: 0, place: "" }, carried: 0, cap: 12, partnerOnline: false, partnerName: "", chapter: 1, goals: [], armed: true, weapon: 0, guard: false, hasBow: false, hasShield: false, arrows: 0, auto: true, gather: false, hp: 10, near: -1, fruit: "", fruitN: 0, pop: 0, popCap: 0, fox: -1, alerts: [], siege: { wave: 0, total: 0, left: 0, night: false }, h: { ok: 0, wounded: 0, taken: 0, cursed: 0, guards: 0 } };
 
 /** Полоса босса: зверь главы 23/25 (тип 0/1) или альфа-волк главы 15 (тип 2, фазы по доле здоровья: 66% и 33%). */
 function bossOf(w: KingdomWorld): Hud["boss"] {
@@ -339,7 +342,7 @@ function hudOf(w: KingdomWorld, now = performance.now()): Hud {
   const sec = (until: number) => Math.max(0, Math.ceil((until - now) / 1000));
   const signal = sec(w.bells[1 - w.you]?.until ?? 0);
   const neck = { own: !!me?.hasBell, on: !!me?.bellOn, cd: sec(w.bells[w.you]?.cdAt ?? 0), signal, place: signal ? w.partnerPlace() : "" };
-  return { neck, farm, fun: funHud(w, now, w.mode === "solo"), templeReserve: w.templeReserve, ancientCrown: w.ancientCrown, wings, parrotOn: !!me?.parrot, freeBtn: w.canFree(), freeMode: w.freeMode(), torch: { owned: !!me?.hasTorch, on: !!me?.torch }, weather: w.myZone < 0 ? w.weather[0] : 0, bell: w.bellAction(now), ship: w.shipControls(), voyage: w.voyageControls(), finale: w.finaleAt !== null, bench: w.benchActions(), campNear: w.nearCamp()?.id ?? 0, campBuild: w.chapter >= 2 && me && me.hp > 0 && !me.boat && !me.cart && !me.sit ? w.campBuildState() : "", boss: bossOf(w), zoneBtn: w.zoneButton(), isle: w.isleHud(), gate: { btn: w.gateButton(), near: w.nearGate(), k: w.secret.k, i: w.secret.i, f: w.secret.f }, henNear: w.nearKing(), fixNear: w.nearFix(), henDef: { state: w.hen.def, wave: w.hen.waves + 1, total: w.hen.total, left: w.hen.left }, ancient: w.ancientActions(), guardsLeft: w.anc.guards ? w.anc.left : 0, ferryBtn: w.ferryMode(), shearId: w.shearTarget(performance.now())?.id ?? 0, passengers: w.passengers, chatOther: w.chatOther, chatN: w.chatTotal, helper: w.helper ? `${w.helper.order}|${w.helper.status}|${w.helper.hp}|${w.helper.bag}|${w.helper.done}|${w.helper.amount}` : "", helperNear: w.helperNear(), boatBtn, fishBtn, cart, chest: w.chestActions(), carried: w.carried, cap: w.cap, partnerOnline: !!partner?.online, partnerName: partner?.name ?? "", chapter: w.chapter, goals, armed: w.me?.armed ?? true, weapon: w.me?.weapon ?? 0, guard: w.me?.guard ?? false, hasBow: w.me?.hasBow ?? false, hasShield: w.me?.hasShield ?? false, arrows: w.me?.arrows ?? 0, auto: w.me?.auto ?? true, gather: w.gatherTarget(), hp: w.me?.hp ?? 10, near: w.nearSite(), ...fruitOf(w), pop: w.population, popCap: w.popCap, fox: w.story === 2 ? w.residents.filter((r) => r.st !== RES_FOX).length : -1, alerts, siege: atHome ? { ...w.siege } : { wave: 0, total: 0, left: 0, night: false }, h: w.health() };
+  return { ball: me && w.winter.holding(me.slot) ? (w.winter.players[me.slot]?.[4] ?? 0) : 0, neck, farm, fun: funHud(w, now, w.mode === "solo"), templeReserve: w.templeReserve, ancientCrown: w.ancientCrown, wings, parrotOn: !!me?.parrot, freeBtn: w.canFree(), freeMode: w.freeMode(), torch: { owned: !!me?.hasTorch, on: !!me?.torch }, weather: w.myZone < 0 ? w.weather[0] : 0, bell: w.bellAction(now), ship: w.shipControls(), voyage: w.voyageControls(), finale: w.finaleAt !== null, bench: w.benchActions(), campNear: w.nearCamp()?.id ?? 0, campBuild: w.chapter >= 2 && me && me.hp > 0 && !me.boat && !me.cart && !me.sit ? w.campBuildState() : "", boss: bossOf(w), zoneBtn: w.zoneButton(), isle: w.isleHud(), gate: { btn: w.gateButton(), near: w.nearGate(), k: w.secret.k, i: w.secret.i, f: w.secret.f }, henNear: w.nearKing(), fixNear: w.nearFix(), henDef: { state: w.hen.def, wave: w.hen.waves + 1, total: w.hen.total, left: w.hen.left }, ancient: w.ancientActions(), guardsLeft: w.anc.guards ? w.anc.left : 0, ferryBtn: w.ferryMode(), shearId: w.shearTarget(performance.now())?.id ?? 0, passengers: w.passengers, chatOther: w.chatOther, chatN: w.chatTotal, helper: w.helper ? `${w.helper.order}|${w.helper.status}|${w.helper.hp}|${w.helper.bag}|${w.helper.done}|${w.helper.amount}` : "", helperNear: w.helperNear(), boatBtn, fishBtn, cart, chest: w.chestActions(), carried: w.carried, cap: w.cap, partnerOnline: !!partner?.online, partnerName: partner?.name ?? "", chapter: w.chapter, goals, armed: w.me?.armed ?? true, weapon: w.me?.weapon ?? 0, guard: w.me?.guard ?? false, hasBow: w.me?.hasBow ?? false, hasShield: w.me?.hasShield ?? false, arrows: w.me?.arrows ?? 0, auto: w.me?.auto ?? true, gather: w.gatherTarget(), hp: w.me?.hp ?? 10, near: w.nearSite(), ...fruitOf(w), pop: w.population, popCap: w.popCap, fox: w.story === 2 ? w.residents.filter((r) => r.st !== RES_FOX).length : -1, alerts, siege: atHome ? { ...w.siege } : { wave: 0, total: 0, left: 0, night: false }, h: w.health() };
 }
 
 /** Значки кнопок действий древнего острова. */
@@ -597,9 +600,18 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
   const tradeAtRef = useRef(-1e9);
   /** Когда в последний раз ушло действие на грядке: ответы-отказы сервера в это время не показываем всплывашкой (гонка с напарником - обычное дело). */
   const farmAtRef = useRef(-1e9);
+  // снегопад - местная настройка графики этого устройства
+  const [snowfall, setSnowfall] = useState(true);
   const snowRef = useRef(true);
-  useEffect(() => { snowRef.current = snowfallOn(); }, []);
-  const onSnow = useCallback((on: boolean) => { snowRef.current = on; }, []);
+  useEffect(() => {
+    snowRef.current = snowfallOn();
+    setSnowfall(snowRef.current);
+  }, []);
+  const onSnow = useCallback((on: boolean) => {
+    snowRef.current = on;
+    setSnowfall(on);
+    saveSnow(on);
+  }, []);
   const funAtRef = useRef(-1e9);
   const markFun = useCallback(() => { funAtRef.current = performance.now(); }, []);
   // рюкзак: окно выбрасывания ресурсов (выбранный код, сколько, подтверждение очистки)
@@ -720,6 +732,10 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
   tutBusy.current = dialogQueue.length > 0 || done !== null || newBlock !== null || finale;
   /** Колонка под заданиями: сюда встаёт наставник. */
   const [feed, setFeed] = useState<HTMLDivElement | null>(null);
+  useEffect(() => {
+    const w = worldRef.current;
+    if (!hud.farm.near && w?.farm.tool) w.farmEquip(w.farm.tool);
+  }, [hud.farm.near, hud.farm.tool]);
   const padApi = useRef<PadApi>(null) as React.MutableRefObject<PadApi>;
   const { context: padContext, radial: padRadial } = useKingdomPad(padApi);
   const padMode = useInputMode() === "pad";
@@ -1463,6 +1479,11 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
     const w = worldRef.current;
     const c = clientRef.current;
     if (!w || !c) return;
+    // снежок в копытцах: кнопка действия бросает его туда, куда смотрит овечка
+    if (w.me && w.winter.holding(w.you)) {
+      c.winter("ball", Math.round(Math.atan2(Math.sin(w.me.ang), Math.cos(w.me.ang)) * 1000));
+      return;
+    }
     // без меча кнопка достаёт его
     if (w.me && !w.me.armed) {
       c.equip(w.toggleArmed(performance.now()));
@@ -1602,7 +1623,15 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
     return () => window.clearTimeout(id);
   }, [parrotLine]);
 
+  /** Убрать снежок: выбран меч, лук или инструмент. Возвращает, был ли он в копытцах. */
+  const stowBall = useCallback(() => {
+    const w = worldRef.current;
+    if (!w?.winter.holding(w.you)) return false;
+    clientRef.current?.winter("hold", 0);
+    return true;
+  }, []);
   const toggleSword = useCallback(() => {
+    if (stowBall()) return;
     const w = worldRef.current;
     const c = clientRef.current;
     if (w && c) {
@@ -1639,6 +1668,7 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
   }, [stopGather]);
   useEffect(() => stopGather, [stopGather]);
   const pickWeapon = useCallback(() => {
+    stowBall();
     const w = worldRef.current;
     const c = clientRef.current;
     if (!w?.me || !c || !w.me.hasBow) return;
@@ -1855,6 +1885,7 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
     },
     cycleTool: () => {
       const w = worldRef.current;
+      stowBall();
       if (w?.farmNear()) w.farmEquip(((w.farm.tool % 4) + 1) as FarmTool);
       else clientRef.current?.fish();
     },
@@ -1877,7 +1908,10 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
     else if (item === "torch") {
       if (hud.torch.owned) clientRef.current?.torch(!hud.torch.on);
     } else if (item === "shield") toggleGuard();
-    else if (w.farmNear()) w.farmEquip(Number(item.slice(4)) as FarmTool);
+    else if (w.farmNear()) {
+      stowBall();
+      w.farmEquip(Number(item.slice(4)) as FarmTool);
+    }
   };
   const slotState = (item: Exclude<SlotItem, "">) => {
     if (item === "food") return { count: hud.fruit ? hud.fruitN : 0, off: !hud.fruit };
@@ -2161,6 +2195,7 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
         const other = w?.players.find((p) => p && p.slot !== w.you);
         setMapSkins({ me: w?.me?.skin ?? skin, partner: other ? other.skin : null });
         setMapSnap(w ? snapshotOfWorld(w) : null);
+        setMapWinter({ flags: w?.winter.flags ?? 0, tree: w?.winter.tree.stage ?? 0 });
         setScreen("chapters");
         void clientRef.current?.chapterTimes().then((v) => v && setMapTimes(v));
       }
@@ -2259,7 +2294,11 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
     flash((await copyText(inviteOf(code))) ? t("share.copied") : t("share.failed"));
   };
   /** Открывает карту глав; облики овечек читаем из мира один раз при открытии. */
+  /** Сезон в момент открытия карты. */
+  const [mapWinter, setMapWinter] = useState({ flags: 0, tree: 0 });
   const openChapters = () => {
+    const winter = worldRef.current?.winter;
+    setMapWinter({ flags: winter?.flags ?? 0, tree: winter?.tree.stage ?? 0 });
     const w = worldRef.current;
     const other = w?.players.find((p) => p && p.slot !== w.you);
     setMapSkins({ me: w?.me?.skin ?? skin, partner: other ? other.skin : null });
@@ -2445,6 +2484,8 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
       onVoice={changeVoice}
       graphics={graphics}
       onGraphics={changeGraphics}
+      snowfall={snowfall}
+      onSnowfall={onSnow}
       hudLabels={hudLabels}
       onHudLabels={(on) => { setHudLabels(on); storeHudLabels(on); }}
       hudHidden={hudHidden}
@@ -2658,6 +2699,8 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
         partnerSkin={playing ? mapSkins.partner : null}
         goalProgress={playing ? hud.goals : null}
         snapshot={playing ? mapSnap : (chaptersRoom?.map ?? null)}
+        winter={playing ? mapWinter.flags : (list?.season ?? 0)}
+        winterTree={playing ? mapWinter.tree : chaptersRoom?.winterTree}
         goalLabel={goalLabel}
         times={playing ? mapTimes : chaptersRoom?.times}
         seenKey={(playing ? roomCode : chaptersRoom?.code) ? `kingdom.mapseen.${playing ? roomCode : chaptersRoom?.code}` : undefined}
@@ -3017,7 +3060,7 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
       {testMode ? <TutorialTester api={tut} lang={lang} /> : null}
       {diagnostics ? <pre ref={diagnosticsRef} className={styles.performance} /> : null}
       {campOpen && hud.campNear && worldRef.current ? <KingdomCampPanel world={worldRef.current} campId={hud.campNear} onAct={campAct} onClose={() => setCampOpen(false)} /> : null}
-      <WinterHud client={clientRef} world={worldRef} onSnow={onSnow} side={winterSide} ctx={winterCtx} />
+      <WinterHud client={clientRef} world={worldRef} side={winterSide} ctx={winterCtx} />
       {hud.finale ? <KingdomFinale getWorld={getWorld} t={t} /> : null}
       {exOpen && hud.chapter >= 31 ? <KingdomExpedition getWorld={getWorld} onAct={onExpAct} onClose={closeExp} onOpenMap={() => { closeExp(); openChapters(); }} onRestart={(scope) => setRestartUi({ step: "confirm", scope })} /> : null}
       {henOpen && hud.henNear && worldRef.current ? (
@@ -3047,57 +3090,14 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
                 🎒 {t("helper.name")}
               </button>
             ) : null}
-            {hud.farm.near || hud.farm.tool ? (
-              <div className={styles.farmBar} data-key-skip role="group" aria-label={t("farm.tools")}>
-                <div className={styles.farmTools}>
-                  {FARM_TOOLS.map((tl) => {
-                    const owned = tl.id === 1 ? !!(hud.farm.gt & 1) : tl.id === 3 ? !!(hud.farm.gt & 2) : true;
-                    const count = tl.id === 2 ? hud.farm.seeds : tl.id === 3 ? hud.farm.water : null;
-                    return (
-                      <button
-                        key={tl.id}
-                        type="button"
-                        className={`${styles.farmTool} ${hud.farm.tool === tl.id ? styles.farmOn : ""}`}
-                        aria-pressed={hud.farm.tool === tl.id}
-                        disabled={!owned}
-                        title={owned ? t(`farm.tool_${tl.key}`) : t("farm.needTool")}
-                        aria-label={t(`farm.tool_${tl.key}`)}
-                        onPointerDown={(e) => {
-                          e.stopPropagation();
-                          playSfx("tap");
-                          worldRef.current?.farmEquip(tl.id);
-                        }}
-                      >
-                        <span aria-hidden>{tl.emoji}</span>
-                        {count !== null ? <small>{count}</small> : null}
-                      </button>
-                    );
-                  })}
-                </div>
-                {hud.farm.tool === 2 ? (
-                  <div className={styles.farmTools} role="group" aria-label={t("panel.gardenCrop")}>
-                    {(hud.farm.herbs ? [1, 2, 3, GARDEN.herbCrop] : [1, 2, 3]).map((c) => (
-                      <button
-                        key={c}
-                        type="button"
-                        className={`${styles.farmTool} ${hud.farm.crop === c ? styles.farmOn : ""}`}
-                        aria-pressed={hud.farm.crop === c}
-                        aria-label={t(`res.${GARDEN.crop[c]}`)}
-                        onPointerDown={(e) => {
-                          e.stopPropagation();
-                          if (worldRef.current) worldRef.current.farm.crop = c;
-                        }}
-                      >
-                        <span aria-hidden>{RES_EMOJI[GARDEN.crop[c]]}</span>
-                      </button>
-                    ))}
-                  </div>
-                ) : null}
+            {hud.farm.near ? (
+              <div className={styles.farmBar} role="group" aria-label={t("farm.tools")}>
                 {hud.farm.tool ? (
                   <button
                     type="button"
                     className={`${styles.act} ${styles.farmGo} ${hud.farm.hold ? styles.farmHeld : ""}`}
                     data-pad-skip
+                    data-key-skip
                     onPointerDown={(e) => {
                       e.stopPropagation();
                       e.currentTarget.setPointerCapture(e.pointerId);
@@ -3110,10 +3110,57 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
                   >
                     <span>{t(`farm.act_${hud.farm.tool}`)}</span>
                   </button>
-                ) : (
-                  <small className={styles.farmHint}>{t("farm.pickTool")}</small>
-                )}
+                ) : null}
                 {hud.farm.blocked ? <small className={styles.farmHint}>{t(`farm.blocked_${hud.farm.blocked}`)}</small> : null}
+                <CtxMenu
+                  id="farm"
+                  icon={FARM_TOOLS.find((tl) => tl.id === hud.farm.tool)?.emoji ?? "🌱"}
+                  label={hud.farm.tool === 2 ? t(`res.${GARDEN.crop[hud.farm.crop]}`) : hud.farm.tool ? t(`farm.tool_${FARM_TOOLS.find((tl) => tl.id === hud.farm.tool)!.key}`) : t("ctx.garden")}
+                >
+                  {FARM_TOOLS.filter((tl) => (tl.id === 1 ? hud.farm.gt & 1 : tl.id === 3 ? hud.farm.gt & 2 : true)).flatMap((tl) =>
+                    tl.id === 2
+                      ? (hud.farm.herbs ? [1, 2, 3, GARDEN.herbCrop] : [1, 2, 3]).map((crop) => (
+                          <button
+                            key={`seed${crop}`}
+                            type="button"
+                            className={styles.act}
+                            onClick={() => {
+                              const w = worldRef.current;
+                              if (!w) return;
+                              playSfx("tap");
+                              stowBall();
+                              w.farm.crop = crop;
+                              if (w.farm.tool !== 2) w.farmEquip(2);
+                            }}
+                          >
+                            <span aria-hidden>{RES_EMOJI[GARDEN.crop[crop]]}</span>
+                            <span>{`${t("ctx.plant", { name: t(`res.${GARDEN.crop[crop]}`) })} · ${hud.farm.seeds}`}</span>
+                          </button>
+                        ))
+                      : [
+                          <button
+                            key={tl.id}
+                            type="button"
+                            className={styles.act}
+                            onClick={() => {
+                              const w = worldRef.current;
+                              if (!w) return;
+                              playSfx("tap");
+                              stowBall();
+                              if (w.farm.tool !== tl.id) w.farmEquip(tl.id);
+                            }}
+                          >
+                            <span aria-hidden>{tl.emoji}</span>
+                            <span>{`${t(`farm.tool_${tl.key}`)}${tl.id === 3 ? ` · ${hud.farm.water}` : ""}`}</span>
+                          </button>,
+                        ],
+                  )}
+                  {hud.farm.tool ? (
+                    <button type="button" className={styles.act} onClick={() => { const w = worldRef.current; if (w?.farm.tool) w.farmEquip(w.farm.tool); }}>
+                      <span>{t("ctx.empty")}</span>
+                    </button>
+                  ) : null}
+                </CtxMenu>
               </div>
             ) : null}
             {hud.near >= 0 && panelSite === null ? (
@@ -3134,6 +3181,7 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
                 <span>{t("hen.fixBtn", { name: t(`hen.repair.${hud.fixNear}`) })}</span>
               </button>
             ) : null}
+            <CtxGroup id="ancient" icon="🗿" label={t("ctx.ancient")}>
             {hud.ancient.map((a) => (
               <button
                 key={`${a.op}${a.arg}`}
@@ -3149,15 +3197,16 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
                 <span>{t(`ancient.act.${a.op}`)}</span>
               </button>
             ))}
+            </CtxGroup>
             {hud.guardsLeft > 0 ? <span className={`${styles.act} ${styles.actInfo}`}>🗿 {t("ancient.guards", { n: hud.guardsLeft })}</span> : null}
             {hud.henDef.state === 2 ? <span className={`${styles.act} ${styles.actInfo}`}>🛡️ {t("hen.banner", { n: hud.henDef.wave, total: hud.henDef.total, left: hud.henDef.left })}</span> : null}
             {hud.ship ? <KingdomHelmBar ship={hud.ship} t={t} onShip={onShip} onPass={() => say(t("ship.passed"))} labels={helmLesson} /> : null}
             {hud.voyage && !hud.ship?.helming ? <KingdomVoyageBar voyage={hud.voyage} t={t} onAct={onExpAct} /> : null}
-            {hud.bell ? (
-              <button type="button" className={styles.act} disabled={!hud.bell.ready}
+            {hud.bell?.ready ? (
+              <button type="button" className={styles.act}
                 onPointerDown={e => e.stopPropagation()} onClick={() => clientRef.current?.use(TOWNHALL_SITE, "bell")}>
                 <span aria-hidden>🔔</span>
-                <span>{t(hud.bell.ready ? "bell.ring" : "bell.cooldown")}</span>
+                <span>{t("bell.ring")}</span>
               </button>
             ) : null}
             <FunActions fun={hud.fun} client={clientRef} world={worldRef} mark={markFun} />
@@ -3182,18 +3231,18 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
               <button type="button" className={styles.act} onPointerDown={e => e.stopPropagation()}
                 onClick={() => clientRef.current?.camp("benchStand")}>{t("bench.stand")}</button>
             ) : hud.bench?.near ? (
-              <>
+              <CtxGroup id="bench" icon="🪑" label={t("ctx.bench")}>
                 <button type="button" className={styles.act} onPointerDown={e => e.stopPropagation()}
                   onClick={() => clientRef.current?.camp("benchSit", hud.bench?.near)}>{t("bench.sit")}</button>
                 {hud.bench.free ? (
-                  <>
                     <button type="button" className={styles.act} onPointerDown={e => e.stopPropagation()}
                       onClick={() => startBenchPlacement(hud.bench!.near)}>{t("bench.move")}</button>
+                ) : null}
+                {hud.bench.free ? (
                     <button type="button" className={styles.act} onPointerDown={e => e.stopPropagation()}
                       onClick={() => clientRef.current?.camp("benchRemove", hud.bench?.near)}>{t("bench.remove")}</button>
-                  </>
                 ) : null}
-              </>
+              </CtxGroup>
             ) : null}
             {hud.campNear && !campOpen ? (
               <button type="button" className={styles.act} onPointerDown={(e) => { e.stopPropagation(); setCampOpen(true); setPanelSite(null); }} aria-label={t("camp.open")}>
@@ -3273,12 +3322,14 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
               </button>
             ) : null}
             {hud.cart ? (
-              <>
-                <button type="button" className={styles.act} disabled={hud.cart.carrying} title={hud.cart.carrying ? t("use.carry") : undefined} onClick={() => clientRef.current?.cart("seat")}>
-                  {t(`cart.${hud.cart.seat}`)}
-                </button>
-                {hud.cart.role ? (
-                  <button type="button" className={styles.act} disabled={hud.cart.carrying} onClick={() => hud.cart?.role && clientRef.current?.cart(hud.cart.role)}>
+              <CtxGroup id="cart" icon="🛒" label={t("ctx.cart")}>
+                {hud.cart.carrying ? null : (
+                  <button type="button" className={styles.act} onClick={() => clientRef.current?.cart("seat")}>
+                    {t(`cart.${hud.cart.seat}`)}
+                  </button>
+                )}
+                {hud.cart.role && !hud.cart.carrying ? (
+                  <button type="button" className={styles.act} onClick={() => hud.cart?.role && clientRef.current?.cart(hud.cart.role)}>
                     {t(`cart.${hud.cart.role}`)}
                   </button>
                 ) : null}
@@ -3293,8 +3344,9 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
                 {hud.cart.pack ? <button type="button" className={styles.act} onClick={() => clientRef.current?.cart("pack")}>{t("cart.pack")}</button> : null}
                 {hud.cart.unload ? <button type="button" className={styles.act} onClick={() => onUse(SITE_STORAGE, "c-")}>{t("cart.unload")}</button> : null}
                 <span className={`${styles.act} ${styles.actInfo}`}>{t("cart.cargo", { n: hud.cart.cargo, max: hud.cart.cap })} · {t("cart.level", { n: hud.cart.level })}</span>
-              </>
+              </CtxGroup>
             ) : null}
+            <CtxGroup id="chest" icon="🧰" label={t("ctx.chest")}>
             {hud.chest.open && typeof stash !== "number" ? (
               <button type="button" className={styles.act} onClick={() => { playSfx("tap"); setPanelSite(null); setStash(hud.chest.near); }}>
                 {t("chest.open")}
@@ -3312,6 +3364,7 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
                   </button>
                 ))
               : null}
+            </CtxGroup>
             {hud.gather ? (
               <button
                 type="button"
@@ -3388,9 +3441,9 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
                 e.stopPropagation();
                 doSwing();
               }}
-              aria-label={hud.weapon === 1 ? t("hud.shoot") : hud.armed ? t("hud.sword") : t("hud.drawSword")}
+              aria-label={hud.ball ? t("winter.throw") : hud.weapon === 1 ? t("hud.shoot") : hud.armed ? t("hud.sword") : t("hud.drawSword")}
             >
-              {hud.weapon === 1 ? <span className={styles.bowIcon} aria-hidden>🏹<i>{hud.arrows}</i></span> : <Swords size={28} style={hud.armed ? undefined : { opacity: 0.45 }} />}
+              {hud.ball ? <span className={styles.bowIcon} aria-hidden>❄<i>{hud.ball}</i></span> : hud.weapon === 1 ? <span className={styles.bowIcon} aria-hidden>🏹<i>{hud.arrows}</i></span> : <Swords size={28} style={hud.armed ? undefined : { opacity: 0.45 }} />}
             </button>
           </div>
         </div>
@@ -3576,12 +3629,14 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
 
   return (
     <div className={styles.overlay} data-kg-root data-lesson={lessonMode}>
+      <CtxMenus>
       <PadLayer context={padContext} say={say} />
       {phase === "playing" ? world : null}
       {/* отправка приглашения в чат прямо из игры; остальные окна живут в лобби */}
       {screen === "world" && dialog?.kind === "share" ? renderDialog(dialog) : null}
       {screen === "lobby" ? lobby : null}
       {screen === "chapters" ? chapters : null}
+      </CtxMenus>
     </div>
   );
 }

@@ -82,6 +82,10 @@ import { bossState, liveBossDone, liveGoalDone, segmentGold, siteState, territor
 import { visibleArcs, type Arc } from "./campaignArcs";
 import { arcRouteSegments, type RoutePart } from "./campaignRoute";
 import { buildProps, type SceneProp } from "./campaignScene";
+import { TREE, TREE_SCALE, winterBit, type WinterFeature } from "../winter/config";
+import { Plaza } from "../winter/plaza";
+import * as winterScene from "../winter/scene";
+import { snowLayer, snowSprite } from "../winter/snow";
 
 export interface MapState {
   /** Сид карты королевства (настоящий серверный, если известен; иначе стабильный из кода комнаты). */
@@ -94,6 +98,9 @@ export interface MapState {
   live?: LiveGoals;
   solo: boolean;
   reduced: boolean;
+  /** Маска зимнего сезона (0 - обычный вид) и этап ели. */
+  winter?: number;
+  winterTree?: number;
   /** Уровень эффектов по настройке графики игры: 0 экономный, 1 обычный, 2 высокий. */
   fx: 0 | 1 | 2;
 }
@@ -180,6 +187,15 @@ export class CampaignWorldRenderer {
   private ns = 1;
   private env: PieceEnv | null = null;
   private sig = "";
+  /** Зимние заснеженные копии спрайтов, долина, площадь и ель - только пока идёт сезон. */
+  private snowed = new WeakMap<Sprite, Sprite>();
+  private valley: Layer | null = null;
+  private plaza = new Plaza();
+  private tree = new winterScene.TreeCache();
+
+  private wintry(f: WinterFeature = "look") {
+    return ((this.state?.winter ?? 0) & winterBit(f)) !== 0;
+  }
 
   constructor(private canvas: HTMLCanvasElement) {
     this.ctx = canvas.getContext("2d", { alpha: false })!;
@@ -215,16 +231,23 @@ export class CampaignWorldRenderer {
   setState(s: MapState) {
     const first = !this.state;
     this.state = s;
-    const sig = JSON.stringify([s.seed, s.cur, s.snapshot ?? null, s.live?.map((g) => g.done) ?? null, s.solo]);
+    const sig = JSON.stringify([s.seed, s.cur, s.snapshot ?? null, s.live?.map((g) => g.done) ?? null, s.solo, s.winter ?? 0]);
     if (sig !== this.sig) {
       this.sig = sig;
       this.world = createMapWorld({ cur: s.cur, seed: s.seed, snapshot: s.snapshot, live: s.live, solo: s.solo });
+      this.world.winter.flags = s.winter ?? 0;
       this.levels = siteLevels({ cur: s.cur, snapshot: s.snapshot, live: s.live });
       this.props = buildProps(this.world, s.cur);
       for (const v of this.islands.values()) v.layer.cv.width = v.layer.cv.height = 0;
       this.islands.clear();
       this.dropLands();
       this.env = null;
+      for (const v of this.pieceCache.values()) v.canvas.width = v.canvas.height = 0;
+      this.pieceCache.clear();
+      this.piecePixels = 0;
+      if (this.valley) this.valley.cv.width = this.valley.cv.height = 0;
+      this.valley = null;
+      this.plaza.free();
     }
     for (const t of TERRITORIES) {
       this.revTo.set(t.id, territoryOpen(t.id, s.cur) ? 1 : 0);
@@ -257,6 +280,9 @@ export class CampaignWorldRenderer {
 
   dispose() {
     this.dropLands();
+    if (this.valley) this.valley.cv.width = this.valley.cv.height = 0;
+    this.valley = null;
+    this.plaza.free();
     if (this.ship) freeShipSprites(this.ship);
     this.ship = null;
     for (const v of this.islands.values()) v.layer.cv.width = v.layer.cv.height = 0;
@@ -375,6 +401,7 @@ export class CampaignWorldRenderer {
     }
     if (!e) {
       e = { layer: islandSprite(id, this.state?.seed ?? 1, pier, river), river, pier, seen: now };
+      if (this.wintry()) snowLayer(e.layer, TERRITORIES[id].rect, id * 101 + 7);
       this.islands.set(id, e);
     }
     e.seen = now;
@@ -424,7 +451,7 @@ export class CampaignWorldRenderer {
       e.layer.cv.width = e.layer.cv.height = 0;
       e = undefined;
     }
-    if (!e) this.lands.set(land.zone, (e = { layer: landSprite(land, this.world!, locked, res), locked, res, seen: now }));
+    if (!e) this.lands.set(land.zone, (e = { layer: landSprite(land, this.world!, locked, res, this.wintry()), locked, res, seen: now }));
     e.seen = now;
     return e.layer;
   }
@@ -610,6 +637,8 @@ export class CampaignWorldRenderer {
     }
     this.evictIslands(now);
     this.drawLands(cam, now, t, vr, vis, layer);
+    if (this.wintry() && this.wintry("valley")) layer((this.valley ??= winterScene.valleyLayer()));
+    if (this.wintry("tree")) this.plaza.ground(c, (x, y) => P(x, y), z, this.W, this.H, (id) => (this.levels[id] ?? 0) > 0);
     this.drawPiers(cam, vis, layer);
     this.drawWaterfalls(cam, t);
     this.drawRoads(cam, t);
@@ -619,6 +648,7 @@ export class CampaignWorldRenderer {
     items.length = 0;
     this.fx.length = 0;
     this.collectProps(items, cam, open);
+    this.collectWinter(items, cam, st);
     this.collectBuildings(items, cam, open, st, t, now);
     this.collectPieces(items, cam, open, st, now);
     this.collectLairs(items, cam, open, st);
@@ -666,6 +696,11 @@ export class CampaignWorldRenderer {
   private spr(s: Sprite, X: number, Y: number, z: number, alpha = 1) {
     const c = this.ctx;
     if (alpha < 1) c.globalAlpha = alpha;
+    if (this.wintry()) {
+      let snow = this.snowed.get(s);
+      if (!snow) this.snowed.set(s, (snow = snowSprite(s)));
+      s = snow;
+    }
     c.drawImage(s.cv, X - s.ax * z, Y - s.ay * z, s.cv.width * s.k * z, s.cv.height * s.k * z);
     if (alpha < 1) c.globalAlpha = 1;
   }
@@ -673,8 +708,8 @@ export class CampaignWorldRenderer {
   private drawWater(cam: Camera, t: number) {
     const c = this.ctx;
     const g = c.createLinearGradient(0, 0, 0, this.H);
-    g.addColorStop(0, "#74c9db");
-    g.addColorStop(1, "#3c9bbf");
+    g.addColorStop(0, this.wintry() ? "#8fbbd6" : "#74c9db");
+    g.addColorStop(1, this.wintry() ? "#46759d" : "#3c9bbf");
     c.fillStyle = g;
     c.fillRect(0, 0, this.W, this.H);
     const pat = this.waterPat();
@@ -749,7 +784,7 @@ export class CampaignWorldRenderer {
     const ll = iso(R.x0, R.y1);
     const X = (p: Pt) => p.x * z + cam.x;
     const Y = (p: Pt, d = 0) => p.y * z + cam.y + d * z;
-    c.fillStyle = "#6e5338";
+    c.fillStyle = this.wintry() ? "#7f97b0" : "#6e5338";
     c.beginPath();
     c.moveTo(X(ll), Y(ll));
     c.lineTo(X(bb), Y(bb));
@@ -759,7 +794,7 @@ export class CampaignWorldRenderer {
     c.lineTo(X(ll), Y(ll, 46));
     c.closePath();
     c.fill();
-    c.fillStyle = (this.rev.get(id) ?? 0) > 0.02 ? "#7fc063" : "#5f8a62";
+    c.fillStyle = this.wintry() ? ((this.rev.get(id) ?? 0) > 0.02 ? "#eef6fd" : "#b7c9db") : (this.rev.get(id) ?? 0) > 0.02 ? "#7fc063" : "#5f8a62";
     c.beginPath();
     c.moveTo(X(tl), Y(tl));
     c.lineTo(X(rr), Y(rr));
@@ -1088,10 +1123,35 @@ export class CampaignWorldRenderer {
       g.clearRect(left, top, right - left, bottom - top);
       const P = (x: number, y: number) => ({ X: (x - piece.x - (y - piece.y)) * ISO_X, Y: (x - piece.x + (y - piece.y)) * ISO_Y });
       piece.draw({ ...env, c: g, P, z: 1, now: tick, lights: [] });
+      if (this.wintry()) {
+        g.globalCompositeOperation = "source-atop";
+        g.fillStyle = "rgba(236,245,253,0.45)";
+        g.fillRect(left, top, right - left, bottom - top);
+        g.globalCompositeOperation = "source-over";
+      }
       entry.tick = tick;
     }
     entry.last = env.now;
     this.ctx.drawImage(entry.canvas, o.X + left * z, o.Y + top * z, (right - left) * z, (bottom - top) * z);
+  }
+
+  /** Ель на площади и лес с домиком в долине. */
+  private collectWinter(items: Item[], cam: Camera, st: MapState) {
+    const z = cam.z;
+    const add = (x: number, y: number, draw: (X: number, Y: number) => void) => {
+      const q = iso(x, y);
+      const X = q.x * z + cam.x;
+      const Y = q.y * z + cam.y;
+      if (X > -200 && X < this.W + 200 && Y > -100 && Y < this.H + 400) items.push({ y: q.y, draw: () => draw(X, Y) });
+    };
+    const stage = st.winterTree ?? 0;
+    if (this.wintry("tree") && stage >= 2)
+      add(TREE.x, TREE.y, (X, Y) => this.tree.draw(this.ctx, X, Y, z * TREE_SCALE, { stage, have: {}, orn: [], gar: 0, gifts: [], litAt: 0 }, 0));
+    if (!this.wintry() || !this.wintry("valley") || z < LOD_ISLAND) return;
+    for (const p of winterScene.PROPS) {
+      if (p.kind === "tree") add(p.x, p.y, (X, Y) => this.spr(this.stat(`tree${p.v}`, () => treeSprite(p.v)), X, Y, z));
+      else if (p.kind === "cabin") add(p.x, p.y, (X, Y) => winterScene.cabin({ c: this.ctx, z, now: 4000, night: 0, glow: () => {} }, X, Y));
+    }
   }
 
   private collectLairs(items: Item[], cam: Camera, open: (t: number) => number, st: MapState) {

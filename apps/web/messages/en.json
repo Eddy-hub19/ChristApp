@@ -4201,8 +4201,15 @@
     "saveFailed": "Your answer wasn't saved. Check your connection."
   },
   "kingdom": {
+    "ctx": {"garden": "Garden", "plant": "Plant: {name}", "empty": "Put the tool away", "ancient": "Ancient site", "bench": "Bench", "cart": "Cart", "chest": "Chest"},
     "winter": {
       "menu": {
+        "ladder": "Ladder",
+        "hold": "Take a snowball",
+        "stow": "Put the snowball away",
+        "building": "Building a snowman: {n}/{total}",
+        "here": "Build here",
+        "cancel": "Cancel",
         "button": "Holiday",
         "title": "Holiday menu",
         "tree": "Christmas tree",
@@ -4291,6 +4298,7 @@
         "lantern": "Lantern"
       },
       "err": {
+        "spot": "No room here: step away from buildings, roads and water",
         "bad": "You can't do that right now",
         "far": "Come closer",
         "poor": "Not enough resources",
@@ -7490,7 +7498,7 @@
       "quick": "Quick phrases",
       "unread": "Unread: {n}"
     },
-    "graphics": {
+    "graphics": {"snowfall": "Snowfall", 
       "title": "Graphics",
       "auto": "Auto",
       "high": "High quality",

@@ -22,9 +22,14 @@ interface View {
 }
 
 export interface Snowball {
-  from: number;
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+  /** В кого летит (-1 - мимо). */
   to: number;
   born: number;
+  ms: number;
 }
 
 const EMPTY: View = { f: 0, t: { stage: 0, have: {}, orn: [], gar: 0, gifts: [], litAt: 0 }, d: [], m: [], s: [], p: [] };
@@ -55,6 +60,14 @@ export class WinterClient {
   sleds: number[][] = [];
   players: number[][] = [];
   balls: Snowball[] = [];
+  /** Где снежки только что разлетелись. */
+  splashes: { x: number; y: number; born: number }[] = [];
+  /** Когда овечка слепила снежок, по слотам. */
+  madeAt: number[] = [-1e9, -1e9];
+  /** Когда у снеговика появилась новая часть, по его id. */
+  grownAt = new Map<number, number>();
+  /** Выбираем место для снеговика: перед овечкой виден его контур. */
+  placing = false;
   /** Когда в кого попали (для реакции), по слотам. */
   hitAt: number[] = [-1e9, -1e9];
   /** Момент смены ступени на лестнице и прежняя ступень - для плавного подъёма. */
@@ -78,6 +91,7 @@ export class WinterClient {
     this.flags = v.f;
     this.tree = v.t;
     this.decor = v.d;
+    for (const m of v.m) if (m[3] > (this.men.find((q) => q[0] === m[0])?.[3] ?? m[3])) this.grownAt.set(m[0], now);
     this.men = v.m;
     this.players = v.p;
     v.p.forEach((row, i) => {
@@ -109,6 +123,21 @@ export class WinterClient {
 
   ski(slot: number): boolean {
     return this.players[slot]?.[3] === 1;
+  }
+
+  /** Снежок в копытцах: главная кнопка действия бросает его. */
+  holding(slot: number): boolean {
+    return this.players[slot]?.[6] === 1;
+  }
+
+  /** Снеговик, которого сейчас лепит овечка. */
+  building(slot: number): number[] | undefined {
+    const id = this.players[slot]?.[7];
+    return id ? this.men.find((m) => m[0] === id) : undefined;
+  }
+
+  throwBall(x0: number, y0: number, x1: number, y1: number, to: number, now: number) {
+    this.balls.push({ x0, y0, x1, y1, to, born: now, ms: 280 + Math.hypot(x1 - x0, y1 - y0) });
   }
 
   sledOf(slot: number): number {
@@ -163,16 +192,18 @@ export class WinterClient {
     const top = t.stage >= 9 ? 3 : 2;
     const sled = this.sledOf(slot);
     const free: number[] = [];
-    if (held === 1 && t.stage - 4 === level) for (let i = 0; i < BRANCH_SLOTS[level]; i++) if (!t.orn.some((o) => o[0] === level && o[1] === i)) free.push(i);
+    // игрушки можно вешать, как только стоит ель; на верхние ветви ведёт лестница
+    const trimming = t.stage >= 2 && t.stage <= 6;
+    const room = (l: number) => t.orn.filter((o) => o[0] === l).length < BRANCH_SLOTS[l];
+    if (held === 1 && trimming && level <= 2) for (let i = 0; i < BRANCH_SLOTS[level]; i++) if (!t.orn.some((o) => o[0] === level && o[1] === i)) free.push(i);
     if (held === 3 && t.stage === 8 && !level) for (let i = 0; i < GIFTS; i++) if (!t.gifts.includes(i)) free.push(i);
     const snow = this.players[slot]?.[4] ?? 0;
     const man = this.men.find((m) => m[3] < SNOWMAN_PARTS && near(m[1], m[2], 120));
+    const mine = this.building(slot);
+    const snowOn = this.on("snowmen") && !level && sled < 0;
     return {
       stage: t.stage,
       card: tree ? treeCard(t) : null,
-      decorFeature: this.on("decor"),
-      snowFeature: this.on("snowmen"),
-      ridesFeature: this.on("rides"),
       valleyFeature: this.on("valley"),
       build: tree && atTree && t.stage < TREE_COSTS.length ? Object.entries(TREE_COSTS[t.stage]).map(([code, need]) => [code, t.have[code] ?? 0, need] as const) : null,
       held,
@@ -180,7 +211,8 @@ export class WinterClient {
       slots: tree && atTree ? free : [],
       garland: tree && atTree && held === 2 && t.gar === level,
       star: tree && atTree && held === 4 && level === 3,
-      take: tree && atTree && !level && !held && t.stage >= 4 && t.stage < TREE_DONE,
+      take: tree && atTree && !level && !held && (trimming ? room(0) || (t.stage >= 3 && (room(1) || room(2))) : t.stage >= 7 && t.stage < TREE_DONE),
+      atTree: tree && atTree,
       up: tree && t.stage >= 3 && level < top && (level > 0 || (atLadder && sled < 0)),
       down: level > 0,
       hand: tree && !!held && !level && atLadder && !!partner && this.level(partner.slot) > 0 && !this.held(partner.slot)[0],
@@ -191,11 +223,13 @@ export class WinterClient {
       sledPhase: sled >= 0 ? this.sleds[sled][1] : -1,
       sledTime: sled >= 0 && this.sleds[sled][1] === 3 ? this.runAt[sled] : 0,
       best: this.players[slot]?.[5] ?? 0,
-      snowOn: this.on("snowmen") && !level && sled < 0,
+      snowOn,
+      holding: this.holding(slot),
       snow,
       snowMax: SNOW_MAX,
-      ball: this.on("snowmen") && snow > 0 && !!partner && Math.hypot(partner.x - me.x, partner.y - me.y) <= 420,
-      manPart: man ? man[3] : 0,
+      building: mine ? mine[3] : -1,
+      /** Рядом недостроенный снеговик, за которого можно взяться. */
+      join: snowOn && !mine && !!man,
       decorOn: this.on("decor") && !level && sled < 0,
       decorCost: DECOR_COST,
       ornaments: ORNAMENTS,

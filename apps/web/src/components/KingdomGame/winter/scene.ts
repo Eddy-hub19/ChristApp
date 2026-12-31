@@ -357,15 +357,42 @@ export function snowman(c: C, X: number, Y: number, z: number, parts: number, va
     for (const s of [-1, 1]) line(c, [X + s * 11 * z, Y - 38 * z, X + s * 25 * z, Y - 49 * z, X + s * 29 * z, Y - 46 * z], "#7a5434", 2.4 * z);
   if (parts >= 6) {
     const color = COLORS[variant % COLORS.length];
+    // шарф
+    line(c, [X - 10 * z, Y - 47 * z, X, Y - 45 * z, X + 10 * z, Y - 47 * z], color, 5 * z);
+    line(c, [X + 5 * z, Y - 46 * z, X + 9 * z, Y - 33 * z], color, 4.6 * z);
+    // головной убор: цилиндр или колпак с помпоном
     if (variant % 2) {
-      line(c, [X - 10 * z, Y - 47 * z, X, Y - 45 * z, X + 10 * z, Y - 47 * z], color, 5 * z);
-      line(c, [X + 5 * z, Y - 46 * z, X + 9 * z, Y - 33 * z], color, 4.6 * z);
+      poly(c, [X - 9 * z, Y - 62 * z, X + 9 * z, Y - 62 * z, X + 4 * z, Y - 80 * z], color);
+      line(c, [X - 10 * z, Y - 62 * z, X + 10 * z, Y - 62 * z], "#f4f9ff", 4 * z);
+      ell(c, X + 4 * z, Y - 81 * z, 3.4 * z, 3.4 * z, "#f4f9ff");
     } else {
       poly(c, [X - 7 * z, Y - 63 * z, X + 7 * z, Y - 63 * z, X + 6 * z, Y - 76 * z, X - 6 * z, Y - 76 * z], "#39424e");
       line(c, [X - 11 * z, Y - 63 * z, X + 11 * z, Y - 63 * z], "#39424e", 3 * z);
       line(c, [X - 6.6 * z, Y - 66 * z, X + 6.6 * z, Y - 66 * z], color, 3 * z);
     }
   }
+}
+
+/** Снежные хлопья: разлетаются при ударе и пока катают ком; `k` 0..1 - время разлёта. */
+export function puff(c: C, X: number, Y: number, z: number, k: number, r: number) {
+  c.fillStyle = `rgba(255,255,255,${Math.max(0, 1 - k).toFixed(2)})`;
+  c.beginPath();
+  for (let i = 0; i < 10; i++) {
+    const a = (i / 10) * TAU;
+    const d = r * (0.3 + k) * (0.6 + noise(i) * 0.6);
+    const x = X + Math.cos(a) * d;
+    const y = Y + Math.sin(a) * d * 0.6 + k * k * 18 * z;
+    const s = (1.8 + noise(i + 7) * 2.6) * z * (1 - k * 0.5);
+    c.moveTo(x + s, y);
+    c.arc(x, y, Math.max(0.3, s), 0, TAU);
+  }
+  c.fill();
+}
+
+/** Снежок: комок с голубой тенью. */
+export function snowball(c: C, X: number, Y: number, r: number) {
+  ell(c, X, Y, r, r, "#cfe0f2");
+  ell(c, X - r * 0.15, Y - r * 0.15, r * 0.82, r * 0.82, "#ffffff");
 }
 
 /** Сани; `dir` - экранный угол хода. */

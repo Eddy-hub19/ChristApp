@@ -37,7 +37,10 @@ export const DECOR_MAX = 60;
 export const SNOWMEN_MAX = 12;
 export const SNOWMAN_PARTS = 6;
 export const SNOW_MAX = 5;
-const BALL_RANGE = 420;
+/** Сколько один строитель тратит на следующую часть снеговика; вдвоём - вдвое быстрее. */
+export const PART_MS = 1400;
+/** Дальность броска, ширина попадания и помощь прицелу (радианы). */
+export const THROW = { range: 340, width: 46, aim: 0.35, cooldownMs: 900 } as const;
 
 export type HeldKind = 0 | 1 | 2 | 3 | 4; // пусто, игрушка, гирлянда, подарок, звезда
 
@@ -74,6 +77,8 @@ export interface WinterHost {
   spend: (slot: number, cost: [string, number][]) => boolean;
   /** Можно ли поставить украшение (не дорога, не здание, не ресурс, не сюжетный объект). */
   spotOk: (x: number, y: number) => boolean;
+  /** Можно ли слепить здесь снеговика: не в здании, не на воде, дороге или стройке. */
+  manSpotOk: (x: number, y: number) => boolean;
   walkChanged: () => void;
 }
 
@@ -87,6 +92,12 @@ interface Status {
   snow: number;
   snowAt: number;
   ballAt: number;
+  /** Держит снежок, готовый к броску. */
+  hold: boolean;
+  /** Какой снеговик лепит (0 - никакой) и откуда: отошёл - работа остановилась. */
+  build: number;
+  bx: number;
+  by: number;
 }
 
 interface Sled {
@@ -99,7 +110,7 @@ interface Sled {
   at: number;
 }
 
-export type WinterResult = 'ok' | 'bad' | 'far' | 'poor' | 'closed' | 'busy' | 'cap' | 'held' | 'cooldown';
+export type WinterResult = 'ok' | 'bad' | 'far' | 'poor' | 'closed' | 'busy' | 'cap' | 'held' | 'cooldown' | 'spot';
 
 // ---------------------------------------------------------------- трасса и высота
 
@@ -154,6 +165,8 @@ export class Winter {
   men: number[][] = [];
   records: Record<string, number> = {};
   private next = 1;
+  /** Накопленное время работы над снеговиком, по его id. */
+  private work = new Map<number, number>();
   private status = new Map<string, Status>();
   private sleds: Sled[] = SLED_BASES.map(() => ({ rider: -1, phase: 0, s: 0, u: 0, v: 0, at: 0 }));
 
@@ -164,7 +177,7 @@ export class Winter {
     const t = saved.tree;
     if (t) this.tree = { stage: Math.max(0, Math.min(TREE_DONE, t.stage | 0)), have: { ...t.have }, orn: (t.orn ?? []).map((o) => [...o]), gar: t.gar | 0, gifts: [...(t.gifts ?? [])], litAt: t.litAt || 0 };
     this.decor = (saved.decor ?? []).map((d) => [...d]);
-    this.men = (saved.men ?? []).map((d) => [...d]);
+    this.men = (saved.men ?? []).map((d) => [...d]).filter((m) => m[3] > 0);
     this.records = { ...saved.rec };
     // украшения и снеговики, оказавшиеся на площади, отодвигаются за её край
     for (const [list, i] of [[this.decor, 2], [this.men, 1]] as const)
@@ -196,7 +209,7 @@ export class Winter {
 
   private st(uid: string): Status {
     let s = this.status.get(uid);
-    if (!s) this.status.set(uid, (s = { level: 0, held: 0, variant: 0, ski: false, vx: 0, vy: 0, snow: 0, snowAt: -1e9, ballAt: -1e9 }));
+    if (!s) this.status.set(uid, (s = { level: 0, held: 0, variant: 0, ski: false, vx: 0, vy: 0, snow: 0, snowAt: -1e9, ballAt: -1e9, hold: false, build: 0, bx: 0, by: 0 }));
     return s;
   }
 
@@ -204,7 +217,7 @@ export class Winter {
     const players = Array.from({ length: this.host.count() }, (_, i) => {
       const p = this.host.player(i)!;
       const s = this.st(p.uid);
-      return [s.level, s.held, s.variant, s.ski ? 1 : 0, s.snow, this.records[p.uid] ?? 0];
+      return [s.level, s.held, s.variant, s.ski ? 1 : 0, s.snow, this.records[p.uid] ?? 0, s.hold ? 1 : 0, s.build];
     });
     return { f: this.flags, t: this.tree, d: this.decor, m: this.men, s: this.sleds.map((q) => [q.rider, q.phase, q.phase === 3 ? Math.round(this.host.time() - q.at) : 0]), p: players };
   }
@@ -227,7 +240,11 @@ export class Winter {
         s.held = 0;
       }
       if (!this.on('rides')) s.ski = false;
-      if (!this.on('snowmen')) s.snow = 0;
+      if (!this.on('snowmen')) {
+        s.snow = 0;
+        s.hold = false;
+        s.build = 0;
+      }
     }
     for (let i = 0; i < this.sleds.length; i++) if (!this.on('rides') || !this.on('valley')) this.release(i);
     this.host.walkChanged();
@@ -271,7 +288,9 @@ export class Winter {
     const s = this.st(p.uid);
     const i = this.sledOf(slot);
     if (i >= 0) this.release(i);
-    if (s.level || s.held || s.ski || i >= 0) {
+    if (s.level || s.held || s.ski || s.hold || s.build || i >= 0) {
+      s.hold = false;
+      s.build = 0;
       s.level = 0;
       s.held = 0;
       s.ski = false;
@@ -301,7 +320,44 @@ export class Winter {
     return [p.x + s.vx * sec, p.y + s.vy * sec];
   }
 
+  /** Лепка идёт сама, пока строитель стоит рядом; части добавляются по одной. */
+  private build(dt: number) {
+    const crews = new Map<number, Status[]>();
+    let stopped = false;
+    for (let i = 0; i < this.host.count(); i++) {
+      const p = this.host.player(i)!;
+      const s = this.st(p.uid);
+      if (!s.build) continue;
+      const man = this.men.find((m) => m[0] === s.build);
+      if (!man || man[3] >= SNOWMAN_PARTS || !p.online || !p.free || this.holds(i) || Math.hypot(p.x - s.bx, p.y - s.by) > 40) {
+        s.build = 0;
+        stopped = true;
+        continue;
+      }
+      const crew = crews.get(man[0]);
+      if (crew) crew.push(s);
+      else crews.set(man[0], [s]);
+    }
+    let grown = false;
+    for (const [id, crew] of crews) {
+      const man = this.men.find((m) => m[0] === id)!;
+      const ms = (this.work.get(id) ?? 0) + dt * crew.length;
+      if (ms < PART_MS) {
+        this.work.set(id, ms);
+        continue;
+      }
+      this.work.delete(id);
+      man[3]++;
+      grown = true;
+      if (man[3] >= SNOWMAN_PARTS) for (const s of crew) s.build = 0;
+    }
+    // брошенный до первого кома снеговик не остаётся пустым местом
+    if (stopped) this.men = this.men.filter((m) => m[3] > 0 || crews.has(m[0]));
+    if (grown || stopped) this.changed(grown);
+  }
+
   step(dt: number) {
+    this.build(dt);
     for (let i = 0; i < this.sleds.length; i++) {
       const q = this.sleds[i];
       if (q.rider < 0) continue;
@@ -369,7 +425,8 @@ export class Winter {
       case 'ski': return this.ski(slot, p);
       case 'sled': case 'haul': case 'go': case 'off': return this.sled(slot, p, op, n);
       case 'snow': return this.snow(slot, p);
-      case 'ball': return this.ball(slot, p);
+      case 'ball': return this.ball(slot, p, arg);
+      case 'hold': return this.holdBall(slot, p, n);
       case 'man': return this.snowman(slot, p, n);
       case 'deco': return this.decorate(slot, p, n);
       case 'undeco': return this.undecorate(p);
@@ -393,20 +450,28 @@ export class Winter {
     return 'ok';
   }
 
+  private full(level: number) {
+    return this.tree.orn.filter((o) => o[0] === level).length >= BRANCH_SLOTS[level];
+  }
+
   private advance() {
     this.tree.stage++;
     this.tree.have = {};
     this.host.emit('Xd', this.tree.stage);
+    // ветки, украшенные заранее, засчитываются сразу
+    if (this.tree.stage >= 4 && this.tree.stage <= 6 && this.full(this.tree.stage - 4)) this.advance();
   }
 
   private take(p: WinterPlayer, variant: number): WinterResult {
     const t = this.tree;
     const s = this.st(p.uid);
-    if (!this.on('tree') || !p.free || s.level > 0 || t.stage < 4 || t.stage >= TREE_DONE) return 'bad';
+    if (!this.on('tree') || !p.free || s.level > 0 || t.stage < 2 || t.stage >= TREE_DONE) return 'bad';
     if (!near(p, TREE.x, TREE.y, TREE.reach)) return 'far';
     if (s.held) return 'held';
+    // игрушки вешают, как только стоит ель; остальное - по своим этапам
     const kind: HeldKind = t.stage <= 6 ? 1 : t.stage === 7 ? 2 : t.stage === 8 ? 3 : 4;
     s.held = kind;
+    s.hold = false;
     s.variant = Math.max(0, Math.min(ORNAMENTS - 1, variant));
     this.changed(false);
     return 'ok';
@@ -418,12 +483,12 @@ export class Winter {
     if (!this.on('tree') || !s.held) return 'bad';
     if (!s.level && !near(p, TREE.x, TREE.y, TREE.reach)) return 'far';
     if (s.held === 1) {
-      const level = t.stage - 4;
-      if (level < 0 || level > 2 || s.level !== level) return 'closed';
+      const level = s.level;
+      if (t.stage < 2 || t.stage > 6 || level > 2) return 'closed';
       if (place < 0 || place >= BRANCH_SLOTS[level]) return 'bad';
       if (t.orn.some((o) => o[0] === level && o[1] === place)) return 'busy';
       t.orn.push([level, place, s.variant]);
-      if (t.orn.filter((o) => o[0] === level).length >= BRANCH_SLOTS[level]) this.advance();
+      if (t.stage >= 4 && this.full(t.stage - 4)) this.advance();
     } else if (s.held === 2) {
       // гирлянды идут снизу вверх: каждая со своей ступени
       if (t.stage !== 7 || s.level !== t.gar) return 'closed';
@@ -465,6 +530,7 @@ export class Winter {
     const level = s.level + dir;
     if (level < 0 || level > top) return 'bad';
     s.level = level;
+    s.hold = false;
     this.host.move(slot, TREE.ladder[0], TREE.ladder[1]);
     this.changed(false);
     return 'ok';
@@ -508,6 +574,7 @@ export class Winter {
       if (!near(p, x, y, SLED.reach)) return 'far';
       s.ski = false;
       s.held = 0;
+      s.hold = false;
       q.rider = slot;
       q.phase = 0;
       this.host.move(slot, x, y);
@@ -537,56 +604,89 @@ export class Winter {
     if (this.host.time() - s.snowAt < 600) return 'cooldown';
     s.snowAt = this.host.time();
     s.snow++;
+    s.build = 0;
+    this.host.emit('Xs', slot);
     this.changed(false);
     return 'ok';
   }
 
-  /** Снежок в напарника: только реакция, без урона и остановки. */
-  private ball(slot: number, p: WinterPlayer): WinterResult {
+  /** Взять снежок в копытца (1) или убрать (0). */
+  private holdBall(slot: number, p: WinterPlayer, on: number): WinterResult {
     const s = this.st(p.uid);
-    if (!this.on('snowmen') || !s.snow) return 'bad';
-    if (this.host.time() - s.ballAt < 900) return 'cooldown';
+    if (on !== 1) {
+      if (!s.hold) return 'ok';
+      s.hold = false;
+    } else {
+      if (!this.on('snowmen') || !s.snow || !p.free || this.holds(slot) || s.held) return 'bad';
+      s.hold = true;
+      s.build = 0;
+    }
+    this.changed(false);
+    return 'ok';
+  }
+
+  /**
+   * Бросок в сторону `arg` (радианы * 1000). Летит по прямой; в напарника - если он на линии или рядом с ней.
+   * Только веселье: ни урона, ни остановки.
+   */
+  private ball(slot: number, p: WinterPlayer, arg: unknown): WinterResult {
+    const s = this.st(p.uid);
+    if (!this.on('snowmen') || !s.hold || !s.snow || !p.free) return 'bad';
+    if (this.host.time() - s.ballAt < THROW.cooldownMs) return 'cooldown';
+    const ang = typeof arg === 'number' && Number.isFinite(arg) && Math.abs(arg) <= 7000 ? arg / 1000 : p.ang;
+    let target = -1;
+    let x = p.x + Math.cos(ang) * THROW.range;
+    let y = p.y + Math.sin(ang) * THROW.range;
+    let best: number = THROW.range;
     for (let i = 0; i < this.host.count(); i++) {
       const q = this.host.player(i)!;
-      if (i === slot || !q.online || !near(p, q.x, q.y, BALL_RANGE)) continue;
-      s.ballAt = this.host.time();
-      s.snow--;
-      this.host.emit('Xb', slot, i);
-      this.changed(false);
-      return 'ok';
+      if (i === slot || !q.online) continue;
+      const d = Math.hypot(q.x - p.x, q.y - p.y);
+      const off = Math.atan2(Math.sin(Math.atan2(q.y - p.y, q.x - p.x) - ang), Math.cos(Math.atan2(q.y - p.y, q.x - p.x) - ang));
+      const onLine = Math.cos(off) > 0 && Math.abs(Math.sin(off) * d) < THROW.width;
+      if (d > best || !(onLine || Math.abs(off) < THROW.aim)) continue;
+      best = d;
+      target = i;
+      x = q.x;
+      y = q.y;
     }
-    return 'far';
+    s.ballAt = this.host.time();
+    s.snow--;
+    if (!s.snow) s.hold = false;
+    this.host.emit('Xb', slot, Math.round(p.x), Math.round(p.y), Math.round(x), Math.round(y), target);
+    this.changed(false);
+    return 'ok';
   }
 
   private ahead(p: WinterPlayer, d: number): [number, number] {
     return [Math.round(p.x + Math.cos(p.ang) * d), Math.round(p.y + Math.sin(p.ang) * d)];
   }
 
-  private placeOk(x: number, y: number, gap: number): boolean {
+  private placeOk(x: number, y: number, gap: number, man = false): boolean {
     if (near({ x, y }, TREE.x, TREE.y, TREE.reach - 40)) return false;
     if ([...this.decor.map((d) => [d[2], d[3]]), ...this.men.map((m) => [m[1], m[2]])].some(([dx, dy]) => Math.hypot(dx - x, dy - y) < gap)) return false;
     if (inValley(x, y)) return !SLED_BASES.some(([sx, sy]) => Math.hypot(sx - x, sy - y) < 90) && !TRACK.some((q) => Math.hypot(q.x - x, q.y - y) < SLED.half + 30);
-    return this.host.spotOk(x, y);
+    return man ? this.host.manSpotOk(x, y) : this.host.spotOk(x, y);
   }
 
-  /** `man`: следующая часть своего недостроенного снеговика рядом, иначе новый. `variant` - наряд, задаётся на последних частях. */
+  /** `man`: взяться за недостроенного снеговика рядом (вместе - быстрее) или начать нового перед собой. Снежки не тратятся. */
   private snowman(slot: number, p: WinterPlayer, variant: number): WinterResult {
     const s = this.st(p.uid);
     if (!this.on('snowmen') || !p.free || this.holds(slot)) return 'bad';
+    if (s.build) return 'ok';
     let man = this.men.find((m) => m[3] < SNOWMAN_PARTS && near(p, m[1], m[2], 120));
-    const parts = man?.[3] ?? 0;
-    if (parts < 3 && !s.snow) return 'poor';
     if (!man) {
       if (this.men.length >= SNOWMEN_MAX) return 'cap';
       const [x, y] = this.ahead(p, 70);
-      if (!this.placeOk(x, y, 60)) return 'closed';
-      man = [this.next++, x, y, 0, 0];
+      if (!this.placeOk(x, y, 60, true)) return 'spot';
+      man = [this.next++, x, y, 0, variant >= 0 && variant < 4 ? variant : 0];
       this.men.push(man);
     }
-    if (man[3] < 3) s.snow--;
-    man[3]++;
-    if (variant >= 0 && variant < 4) man[4] = variant;
-    this.changed();
+    s.build = man[0];
+    s.hold = false;
+    s.bx = p.x;
+    s.by = p.y;
+    this.changed(false);
     return 'ok';
   }
 

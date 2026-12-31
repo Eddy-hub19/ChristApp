@@ -57,11 +57,13 @@ const LANES: readonly Point[] = [
   ...LANDINGS.filter((l) => l.territory === 0).map((l) => landingGeom(l).tip),
 ];
 const LANE_HALF = 48;
+/** Тропа от места появления к мостам главного острова. */
+export const onRoad = (x: number, y: number) => LANES.some((l) => segmentDist(x, y, SPAWN.x, SPAWN.y, l.x, l.y) < LANE_HALF);
 
 /** Радиус вокруг грядки: кроны и камни не должны закрывать посадки. */
 const BED_CLEAR = 80;
 
-const onGarden = (x: number, y: number, r: number): boolean => GARDEN_BED_POS.some((b) => near(x, y, b, r)) || LEGACY_BED_POS.some((b) => near(x, y, b, 60));
+export const onGarden = (x: number, y: number, r: number): boolean => GARDEN_BED_POS.some((b) => near(x, y, b, r)) || LEGACY_BED_POS.some((b) => near(x, y, b, 60));
 
 /** Точка за зданием (выше него на экране): в изометрии предмет там выглядит лежащим на крыше. */
 export function behindBuilding(x: number, y: number, counts: (id: number) => boolean = () => true): boolean {

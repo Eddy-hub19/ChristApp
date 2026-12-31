@@ -1,8 +1,8 @@
 /** Зимний слой рендерера: всё, что сезон добавляет в кадр. Без сезона не создаёт ни кэшей, ни предметов. */
-import { ISO_X, ISO_Y, TERRITORIES } from "../kingdomMap";
+import { ISO_X, ISO_Y, SITES, SOLID_RADIUS, TERRITORIES, inWater, insideRects } from "../kingdomMap";
 import type { Layer, Sprite } from "../kingdomSprites";
 import type { KingdomWorld, PlayerView } from "../kingdomWorld";
-import { SLED_BASES, TREE, TREE_DONE, TREE_SCALE, VALLEY, heightAt } from "./config";
+import { PLAZA_R, SLED_BASES, SNOWMAN_PARTS, TREE, TREE_DONE, TREE_SCALE, VALLEY, heightAt } from "./config";
 import { CORNERS, Plaza, post } from "./plaza";
 import * as scene from "./scene";
 import { Snowfall, Tracks, drawFloes, garlandPoints, noise, snowLayer, snowSprite } from "./snow";
@@ -27,7 +27,7 @@ export interface WinterQuality {
   flakes: number;
 }
 
-type Item = { kind: "guest" | "post" | "ladder" | "tree" | "decor" | "man" | "sled" | "prop"; i: number; x: number; y: number };
+type Item = { kind: "guest" | "post" | "ladder" | "tree" | "decor" | "man" | "sled" | "prop" | "ghost"; i: number; x: number; y: number };
 
 /** Сколько длится волна зажжения, мс. */
 export const LIGHT_UP_MS = 9000;
@@ -155,6 +155,8 @@ export class WinterView {
     }
     w.decor.forEach((d, i) => w.on("decor") && push("decor", i, d[2], d[3]));
     w.men.forEach((m, i) => w.on("snowmen") && push("man", i, m[1], m[2]));
+    const me = world.me;
+    if (w.placing && me && w.on("snowmen")) push("ghost", 0, me.x + Math.cos(me.ang) * 70, me.y + Math.sin(me.ang) * 70);
     if (w.on("valley")) {
       scene.PROPS.forEach((p, i) => push("prop", i, p.x, p.y, p.x + p.y, 260));
       if (w.on("rides")) {
@@ -203,7 +205,26 @@ export class WinterView {
       }
       case "man": {
         const m = w.men[it.i];
-        if (m) scene.snowman(h.c, X, Y, z, m[3], m[4]);
+        if (!m) break;
+        // начатый, но ещё без первого кома: горка снега
+        if (m[3] < 1) scene.puff(h.c, X, Y - 4 * z, z, 0.15, 14 * z);
+        scene.snowman(h.c, X, Y, z, m[3], m[4]);
+        const age = e.now - (w.grownAt.get(m[0]) ?? -1e9);
+        if (age < 600) scene.puff(h.c, X, Y - (16 + Math.min(m[3], 3) * 14) * z, z, age / 600, 24 * z);
+        break;
+      }
+      case "ghost": {
+        const c = h.c;
+        const ok = spotLooksFree(world, it.x, it.y);
+        c.save();
+        c.globalAlpha = 0.45;
+        scene.snowman(c, X, Y, z, SNOWMAN_PARTS, 1);
+        c.restore();
+        c.strokeStyle = ok ? "#5fd08f" : "#e5484d";
+        c.lineWidth = 3 * z;
+        c.beginPath();
+        c.ellipse(X, Y + 2 * z, 30 * z, 14 * z, 0, 0, Math.PI * 2);
+        c.stroke();
         break;
       }
       case "sled": {
@@ -264,7 +285,13 @@ export class WinterView {
     const cheer = this.cheer(world, p, now);
     if (w.sledOf(p.slot) >= 0) return 13;
     const k = w.climb(p.slot, now);
-    if (k <= 0) return cheer;
+    if (k <= 0) {
+      // получила снежком - смешно подпрыгивает; лепит - приседает и выпрямляется
+      const hit = now - w.hitAt[p.slot];
+      if (hit < 700) return cheer + Math.abs(Math.sin((hit / 700) * Math.PI * 3)) * 14 * (1 - hit / 700);
+      if (w.building(p.slot) || now - w.madeAt[p.slot] < 600) return cheer - Math.abs(Math.sin(now / 150)) * 4;
+      return cheer;
+    }
     const low = Math.floor(k);
     const a = scene.LADDER_LIFT[low] ?? 0;
     const b = scene.LADDER_LIFT[low + 1] ?? a;
@@ -295,40 +322,65 @@ export class WinterView {
       c.stroke();
     } else if (held === 3) scene.gift(c, X + r, Y, 10 * z, variant);
     else if (held === 4) scene.star(c, X, Y - r * 1.9, 13 * z);
+    if (w.holding(p.slot)) scene.snowball(c, X + r * 0.95, Y - r * 0.1, 7 * z);
+    const made = now - w.madeAt[p.slot];
+    if (made < 600) {
+      scene.snowball(c, X + r * 0.8, Y + r * 0.45, (2 + (made / 600) * 6) * z);
+      scene.puff(c, X + r * 0.8, Y + r * 0.45, z, made / 600, 14 * z);
+    }
+    if (w.building(p.slot)) {
+      // катает ком перед собой
+      const dir = screenDir(p.ang);
+      const roll = Math.sin(now / 140) * 7;
+      const bx = X + Math.cos(dir) * (r + roll * z);
+      const by = Y + r * 0.6 + Math.sin(dir) * r * 0.4;
+      scene.snowball(c, bx, by, 9 * z);
+      scene.puff(c, bx, by, z, (now % 450) / 450, 16 * z);
+    }
     const hit = now - w.hitAt[p.slot];
     if (hit < 900) {
-      c.fillStyle = `rgba(255,255,255,${(1 - hit / 900).toFixed(2)})`;
-      for (let i = 0; i < 12; i++) {
-        const a = (i / 12) * Math.PI * 2;
-        const d = r * (0.5 + hit / 500);
-        c.beginPath();
-        c.arc(X + Math.cos(a) * d, Y - r * 0.3 + Math.sin(a) * d * 0.7 + hit / 40, (2 + noise(i) * 3) * z, 0, Math.PI * 2);
-        c.fill();
+      // искры над головой
+      for (let i = 0; i < 3; i++) {
+        const a = now / 150 + (i * Math.PI * 2) / 3;
+        scene.star(c, X + Math.cos(a) * r * 0.8, Y - r * 1.6 + Math.sin(a) * r * 0.25, 4 * z);
       }
     }
   }
 
-  /** Летящие снежки. */
+  /** Летящие снежки и брызги в местах попадания. */
   balls(world: KingdomWorld, now: number) {
     const w = world.winter;
     const c = this.host.c;
     const z = this.host.zoom;
     for (let i = w.balls.length - 1; i >= 0; i--) {
       const b = w.balls[i];
-      const k = (now - b.born) / 420;
-      const from = world.players[b.from];
-      const to = world.players[b.to];
-      if (!from || !to || k >= 1) {
-        if (to && k >= 1) w.hitAt[b.to] = now;
+      const k = (now - b.born) / b.ms;
+      if (k >= 1) {
+        if (b.to >= 0) w.hitAt[b.to] = now;
+        w.splashes.push({ x: b.x1, y: b.y1, born: now });
         w.balls.splice(i, 1);
         continue;
       }
-      const a = this.host.pt(from.x, from.y);
-      const e = this.host.pt(to.x, to.y);
-      c.fillStyle = "#fff";
+      const a = this.host.pt(b.x0, b.y0);
+      const e = this.host.pt(b.x1, b.y1);
+      const x = a.X + (e.X - a.X) * k;
+      const ground = a.Y + (e.Y - a.Y) * k;
+      const y = ground - (22 + Math.sin(k * Math.PI) * 55) * z;
+      c.fillStyle = "rgba(40,70,110,0.25)";
       c.beginPath();
-      c.arc(a.X + (e.X - a.X) * k, a.Y + (e.Y - a.Y) * k - (20 + Math.sin(k * Math.PI) * 45) * z, 5.5 * z, 0, Math.PI * 2);
+      c.ellipse(x, ground, 6 * z, 2.6 * z, 0, 0, Math.PI * 2);
       c.fill();
+      scene.snowball(c, x, y, 6 * z);
+    }
+    for (let i = w.splashes.length - 1; i >= 0; i--) {
+      const s = w.splashes[i];
+      const k = (now - s.born) / 500;
+      if (k >= 1) {
+        w.splashes.splice(i, 1);
+        continue;
+      }
+      const p = this.host.pt(s.x, s.y);
+      scene.puff(c, p.X, p.Y - 20 * z, z, k, 34 * z);
     }
   }
 
@@ -343,10 +395,10 @@ export class WinterView {
     }
     // во время зажжения ели снег идёт всегда
     const show = w.showAt > 0;
-    if ((w.on("snowfall") && q.flakes > 0) || show) {
+    if (q.flakes > 0 && (w.on("snowfall") || show)) {
       const area = Math.min(1.4, (h.W * h.H) / 1_000_000);
       this.snowfall.draw(c, h.W, h.H, Math.round(Math.max(60, q.flakes) * area), now, dt, h.camSx, h.camSy);
-    }
+    } else this.snowfall.clear();
   }
 
   /** Высота рельефа в точке (экранные единицы): по ней поднимаются овечки, сани и камера. */
@@ -358,4 +410,13 @@ export class WinterView {
 /** Направление хода на экране. */
 export function screenDir(ang: number) {
   return Math.atan2((Math.cos(ang) + Math.sin(ang)) * ISO_Y, (Math.cos(ang) - Math.sin(ang)) * ISO_X);
+}
+
+/** Грубая местная проверка для подсветки контура: решает всё равно сервер. */
+function spotLooksFree(world: KingdomWorld, x: number, y: number) {
+  if (x < VALLEY.rect.x1 && world.winter.on("valley")) return true;
+  if (!TERRITORIES.some((t) => world.territoryOpen(t.id) && insideRects(x, y, [t.rect])) || inWater(world.chapter, x, y)) return false;
+  if (world.winter.on("tree") && Math.hypot(x - TREE.x, y - TREE.y) < PLAZA_R) return false;
+  if (SITES.some((s) => Math.hypot(x - s.x, y - s.y) < (SOLID_RADIUS[s.type] ?? 64) + 16)) return false;
+  return !world.map.nodes.some((n) => !n.cleared && Math.hypot(x - n.x, y - n.y) < 40);
 }
