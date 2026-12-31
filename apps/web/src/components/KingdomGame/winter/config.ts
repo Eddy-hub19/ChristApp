@@ -18,7 +18,12 @@ export const SKI = { speed: 1.3, grip: 3, glide: 1.1, slope: 420, max: 2 } as co
 /** Куда возвращается игрок, когда долина закрывается. */
 export const VALLEY_HOME = [90, 820] as const;
 
-export const TREE = { x: 1250, y: 1270, reach: 180, ladder: [1326, 1256] as const, ladderReach: 80 } as const;
+export const TREE = { x: 1090, y: 1000, reach: 180, ladder: [1166, 986] as const, ladderReach: 80 } as const;
+/** Праздничная площадь вокруг ели: центр города между складом, рынком и ратушей, свободный во всех королевствах. */
+export const PLAZA_R = 135;
+export const inPlaza = (x: number, y: number, pad = 0) => Math.hypot(x - TREE.x, y - TREE.y) < PLAZA_R + pad;
+/** Ель рисуется крупнее: она выше всех домов. */
+export const TREE_SCALE = 1.3;
 /** Ресурсы первых четырёх этапов: основание, ель, лестница, игрушки. */
 export const TREE_COSTS: readonly Readonly<Record<string, number>>[] = [{ s: 20, w: 10 }, { w: 40 }, { w: 30, i: 6 }, { w: 15, s: 10, i: 8, f: 6 }];
 export const BRANCH_SLOTS = [6, 5, 4] as const;

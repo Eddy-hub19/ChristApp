@@ -32,10 +32,14 @@ export interface KingdomListItem {
   times?: ChapterTimes;
   /** Сводка сохранения для карты глав: здания и уровни, жители, противники, награды (нет у старых ответов). */
   map?: CampaignSnapshot;
+  /** Этап зимней ёлки (для карты мира). */
+  winterTree?: number;
 }
 export interface KingdomList {
   limit: number;
   rooms: KingdomListItem[];
+  /** Маска действующих зимних возможностей; нет - сезона нет. */
+  season?: number;
 }
 
 export const fetchKingdomList = () => call<KingdomList>("/list");

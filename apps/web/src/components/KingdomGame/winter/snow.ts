@@ -156,6 +156,11 @@ export function snowLayer(L: Layer, rect: Rect, seed: number): Layer {
 export class Snowfall {
   private flakes: { x: number; y: number; r: number; v: number; p: number }[] = [];
 
+  /** Выключен в настройках: снежинки не держим. */
+  clear() {
+    this.flakes.length = 0;
+  }
+
   draw(c: CanvasRenderingContext2D, W: number, H: number, count: number, now: number, dt: number, camX: number, camY: number) {
     const f = this.flakes;
     while (f.length < count) {

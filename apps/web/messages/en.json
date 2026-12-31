@@ -4201,7 +4201,43 @@
     "saveFailed": "Your answer wasn't saved. Check your connection."
   },
   "kingdom": {
+    "ctx": {"garden": "Garden", "plant": "Plant: {name}", "empty": "Put the tool away", "ancient": "Ancient site", "bench": "Bench", "cart": "Cart", "chest": "Chest"},
     "winter": {
+      "menu": {
+        "ladder": "Ladder",
+        "hold": "Take a snowball",
+        "stow": "Put the snowball away",
+        "building": "Building a snowman: {n}/{total}",
+        "here": "Build here",
+        "cancel": "Cancel",
+        "button": "Holiday",
+        "title": "Holiday menu",
+        "tree": "Christmas tree",
+        "decorate": "Decorate the kingdom",
+        "valley": "Snow Valley",
+        "show": "Show on map",
+        "back": "Back",
+        "step": "Step {n} of {total}",
+        "percent": "{n}% done",
+        "ready": "All done - the tree is shining",
+        "done": "Done",
+        "need": {
+          "toys": "ornaments",
+          "garlands": "garlands",
+          "gifts": "gifts",
+          "star": "star"
+        },
+        "steps": {
+          "1": "Wooden base",
+          "2": "Raising the great fir",
+          "3": "Building the ladder",
+          "4": "Decorating the lower branches",
+          "5": "Decorating the upper branches",
+          "6": "Garlands and gifts",
+          "7": "Star on top",
+          "8": "Lighting ceremony"
+        }
+      },
       "give": "Bring resources",
       "take": "Take an ornament",
       "ornament": "Ornament {n}",
@@ -4262,6 +4298,7 @@
         "lantern": "Lantern"
       },
       "err": {
+        "spot": "No room here: step away from buildings, roads and water",
         "bad": "You can't do that right now",
         "far": "Come closer",
         "poor": "Not enough resources",
@@ -7461,7 +7498,7 @@
       "quick": "Quick phrases",
       "unread": "Unread: {n}"
     },
-    "graphics": {
+    "graphics": {"snowfall": "Snowfall", 
       "title": "Graphics",
       "auto": "Auto",
       "high": "High quality",

@@ -1,5 +1,5 @@
 import { KingdomWeather, type SavedWeather, type WeatherKind } from './kingdom.weather';
-import { VALLEY, Winter, inValley, type PersistedWinter, type WinterHost, type WinterResult } from './kingdom.winter';
+import { VALLEY, Winter, inPlaza, inValley, type PersistedWinter, type WinterHost, type WinterResult } from './kingdom.winter';
 import { ACT, CARPET, MUSIC, SWING, SWING_SIT, funBit, type CarpetPhase, type FunId, type Swing } from './kingdom.fun';
 import { chapterStatsOf, cleanDates, cleanRuns, totalPlayOf, type ChapterDates, type ChapterRun, type ChapterStats } from './kingdom.playtime';
 import { SEA, CAMP, POT_CODE, RECIPES, type RecipeDef } from './kingdom.config';
@@ -199,7 +199,7 @@ import {
   type SiteDef,
 } from './kingdom.config';
 import { bedPos, bedStage, herbSpots, mushroomSpots } from './kingdom.island';
-import { RESOURCES, findSpot, fixedSpotOk, lootSpotOk, misplacedNode } from './kingdom.resources';
+import { RESOURCES, findSpot, fixedSpotOk, lootSpotOk, misplacedNode, onRoad, onGarden } from './kingdom.resources';
 import { STORY_TALK } from './kingdom.talk';
 import { BIG_HP, storyOfChapter, storyOfZone, type StoryZone, type WaveRule } from './kingdom.story';
 import { checkpointOf, cleanZone, explored, freshZones, interiorAt, sectionAt, type ZoneState } from './kingdom.interior';
@@ -1257,6 +1257,7 @@ export class KingdomRoom {
       },
       spend: (slot, cost) => !!this.players[slot] && this.spend(this.players[slot], cost),
       spotOk: (x, y) => this.benchSpotOk(x, y),
+      manSpotOk: (x, y) => this.manSpotOk(x, y),
       walkChanged: () => this.refreshWalk(),
     };
   }
@@ -1264,6 +1265,7 @@ export class KingdomRoom {
   /** Действующие возможности сезона (маска из `seasonFlags`). */
   setSeason(flags: number) {
     this.winter.apply(flags);
+    if (this.winter.on('tree')) this.clearPlaza();
   }
 
   winterAct(uid: string, op: unknown, arg?: unknown): WinterResult {
@@ -1577,9 +1579,22 @@ export class KingdomRoom {
     this.moved.add(i);
   }
 
+  /** Деревья и камни с праздничной площади переезжают на другое место: запас ресурсов не меняется. */
+  private clearPlaza() {
+    this.map.nodes.forEach((n, i) => {
+      if (n.cleared || !inPlaza(n.x, n.y, 20)) return;
+      const spot = this.freeSpot(i);
+      if (!spot) return;
+      this.moveNode(i, spot.x, spot.y);
+      this.dirty = true;
+      this.emit('n', i, this.res[i], spot.x, spot.y);
+    });
+  }
+
   /** Занято ли место тем, что появилось во время игры. `keep` - насколько далеко держаться от игроков. */
   private spotTaken(x: number, y: number, keep: number): boolean {
     const near = (q: { x: number; y: number }, r: number) => Math.hypot(x - q.x, y - q.y) < r;
+    if (this.winter.on('tree') && inPlaza(x, y, 30)) return true;
     if (this.players.some((p) => p.online && near(p, keep))) return true;
     if (this.wolves.some((w) => near(w, 70))) return true;
     for (let i = 0; i < this.residents.length; i++) {
@@ -6814,7 +6829,7 @@ export class KingdomRoom {
 
   /** Подходит ли место: костёр не твёрдый, но не должен стоять на дорогах, причалах, мостах, зданиях и сюжетных местах. */
   private campSpotOk(x: number, y: number, campGap: number = CAMP.minGap): boolean {
-    if (interiorAt(x, y) >= 0) return false;
+    if (interiorAt(x, y) >= 0 || (this.winter.on('tree') && inPlaza(x, y, 20))) return false;
     for (const [dx, dy] of [[0, 0], [26, 0], [-26, 0], [0, 26], [0, -26]]) if (!insideRects(x + dx, y + dy, this.walk)) return false;
     for (let i = 0; i < SITES.length; i++) if (Math.hypot(x - SITES[i].x, y - SITES[i].y) < SOLID_RADIUS[SITES[i].type] + CAMP.clear.site) return false;
     for (const t of TERRITORIES) {
@@ -6861,6 +6876,17 @@ export class KingdomRoom {
 
   readonly benches: Bench[] = [];
   private nextBenchId = 1;
+
+  /** Место для снеговика: вне зданий и стройплощадок, мостов, причалов, воды, дорог и грядок, не в дереве и не в чужой вещи. */
+  private manSpotOk(x: number, y: number): boolean {
+    if (!this.campSpotOk(x, y, 60)) return false;
+    const island = TERRITORIES.find((t) => insideRects(x, y, [t.rect]));
+    if (!island || inWater(this.chapter, x, y) || onRoad(x, y) || (island.id === 0 && onGarden(x, y, 40))) return false;
+    const near = (q: { x: number; y: number }, r: number) => Math.hypot(x - q.x, y - q.y) < r;
+    if (this.map.nodes.some((q) => !q.cleared && near(q, q.kind === 'tree' ? 40 : 30))) return false;
+    if (this.chests.some((q) => near(q, 45)) || (this.cart && near(this.cart, 60))) return false;
+    return ![...this.benches, ...this.swings].some((b) => near({ x: b[1], y: b[2] }, 60));
+  }
 
   private benchSpotOk(x: number, y: number, ignore?: Bench): boolean {
     const R = BENCH.radius;

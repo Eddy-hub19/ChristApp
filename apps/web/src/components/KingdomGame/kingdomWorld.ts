@@ -3809,8 +3809,11 @@ export class KingdomWorld {
         if (was !== this.winter.on("valley")) this.walk = this.walkFor(this.gateOpen);
         break;
       }
+      case "Xs":
+        this.winter.madeAt[e[1] as number] = now;
+        break;
       case "Xb":
-        this.winter.balls.push({ from: e[1] as number, to: e[2] as number, born: now });
+        this.winter.throwBall(e[2] as number, e[3] as number, e[4] as number, e[5] as number, e[6] as number, now);
         this.onWinter?.("throw");
         break;
       case "Xc":

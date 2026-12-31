@@ -46,6 +46,9 @@ export interface CampaignMapProps {
   goalProgress?: readonly { have: number; need: number; done: boolean }[] | null;
   /** Настоящее сохранение королевства: здания и уровни, жители, противники, награды. Нет у очень старых ответов сервера. */
   snapshot?: CampaignSnapshot | null;
+  /** Маска зимнего сезона и этап ели: зимой карта заснежена. */
+  winter?: number;
+  winterTree?: number;
   goalLabel: (g: GoalDef) => string;
   /** Время и даты глав с сервера. */
   times?: ChapterTimes;
@@ -113,7 +116,7 @@ const isFreedGoal = (g: GoalDef) => g.kind === "curefree" || (g.kind === "stat" 
 
 export default function KingdomCampaignMap(props: CampaignMapProps) {
   const rewards = useKingdomRewards();
-  const { current, campaign = DEFAULT_VIEW, mode, partnerName, mySkin, partnerSkin, goalProgress, snapshot, goalLabel, seenKey, rooms, roomCode, onSelectRoom, initialSel, initialScene, onRestart, onReplay, getPeople, onContinue, onClose, times = {} } = props;
+  const { current, campaign = DEFAULT_VIEW, mode, partnerName, mySkin, partnerSkin, goalProgress, snapshot, winter, winterTree, goalLabel, seenKey, rooms, roomCode, onSelectRoom, initialSel, initialScene, onRestart, onReplay, getPeople, onContinue, onClose, times = {} } = props;
   const duration = useDuration();
   const t = useTranslations("kingdom");
   const reduced = usePrefersReducedMotion();
@@ -300,9 +303,9 @@ export default function KingdomCampaignMap(props: CampaignMapProps) {
 
   useEffect(() => {
     const q = readGraphics();
-    rendererRef.current?.setState({ seed, cur: shown, arcs, snapshot, live: goalProgress, solo: mode === "solo", reduced, fx: q === "saver" ? 0 : q === "high" ? 2 : 1 });
+    rendererRef.current?.setState({ seed, cur: shown, arcs, snapshot, live: goalProgress, solo: mode === "solo", winter, winterTree, reduced, fx: q === "saver" ? 0 : q === "high" ? 2 : 1 });
     dirty.current = true;
-  }, [seed, shown, arcs, snapshot, goalProgress, mode, reduced]);
+  }, [seed, shown, arcs, snapshot, goalProgress, mode, reduced, winter, winterTree]);
 
   // смена сцены: камера встаёт на новые границы (мир или подземелье)
   const prevScene = useRef<SceneId | null>(scene);

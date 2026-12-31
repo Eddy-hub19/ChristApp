@@ -45,6 +45,8 @@ export interface KingdomListItem {
   times: ChapterStats;
   /** Сводка для карты глав (из сохранения, без загрузки комнаты). Нет у королевств с повреждённым сохранением. */
   map?: MapSummary;
+  /** Этап зимней ёлки королевства (для карты мира). */
+  winterTree?: number;
 }
 
 /** Название: без управляющих символов, схлопнутые пробелы, не длиннее nameMax. */
@@ -721,7 +723,7 @@ export class KingdomManager {
   }
 
   /** Список королевств игрока из БД (в памяти не держим). */
-  async list(userId: string): Promise<{ limit: number; rooms: KingdomListItem[] }> {
+  async list(userId: string): Promise<{ limit: number; rooms: KingdomListItem[]; season?: number }> {
     const rows = await this.d.store.listForUser(userId);
     const rooms = await Promise.all(
       rows.map(async (r): Promise<KingdomListItem> => {
@@ -742,10 +744,12 @@ export class KingdomManager {
           play: live?.playInfo() ?? playInfoOf({ total: r.state ? totalPlayOf(r.state) : 0, done: r.chapter > end, partial: r.state ? playPartialOf(r.state, end) : false }),
           times: live?.chapterStats() ?? chapterStatsOf(r.state ?? {}),
           map: mapSummary(r.state, userId),
+          winterTree: r.state?.winter?.tree?.stage,
         };
       }),
     );
-    return { limit: KINGDOM.maxKingdomsPerUser, rooms };
+    const season = this.d.seasonFlags?.() ?? 0;
+    return { limit: KINGDOM.maxKingdomsPerUser, rooms, ...(season ? { season } : {}) };
   }
 
   /** Комната и игрок этого соединения (для инструментов тестировщика). */

@@ -402,7 +402,7 @@ function paintTower(c: Ctx) {
 }
 
 export function lighthouse(x: number, y: number, lens: boolean, lit: boolean): Piece {
-  return mk(x, y, 340, ({ c, P, z, now }) => {
+  return mk(x, y, 340, ({ c, P, z, now, world }) => {
     const p = P(x, y);
     stamp(c, "tower", TOWER_ART, p.X, p.Y, z, paintTower);
     const lampY = p.Y + LAMP_Y * z;
@@ -452,7 +452,8 @@ export function lighthouse(x: number, y: number, lens: boolean, lit: boolean): P
       c.closePath();
       c.fill();
     }
-    // чайки кружат у света
+    // чайки кружат у света; зимой они улетают
+    if (world.winter.on("look")) return;
     c.strokeStyle = "#f4f6f8";
     c.lineWidth = 2 * z;
     for (let i = 0; i < 3; i++) {

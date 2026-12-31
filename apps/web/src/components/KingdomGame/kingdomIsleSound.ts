@@ -7,6 +7,8 @@ import { playSynth, sample, synthBus, trackAmbientSource, type Voice } from "./k
 import type { KingdomWorld } from "./kingdomWorld";
 
 export interface IsleScene {
+  /** Зимнее оформление сезона. */
+  winter?: boolean;
   /** Пройденная часть перехода по морю, % (null - не идём). */
   sea: number | null;
   storm: { left: number; crash: number } | null;
@@ -30,6 +32,12 @@ export const FALLS_RANGE = 620;
 export const CRAB_RANGE = 460;
 
 export function isleMix(s: IsleScene): IsleMix {
+  const m = summerMix(s);
+  // зимой остров молчит без птиц и сверчков, зато дует ветер
+  return s.winter ? { ...m, birds: 0, crickets: 0, wind: s.section < 0 ? m.wind : Math.max(m.wind, 0.14) } : m;
+}
+
+function summerMix(s: IsleScene): IsleMix {
   const m: IsleMix = { wind: 0, rain: 0, surf: 0, falls: 0, cave: 0, thunder: false, creak: false, birds: 0, crickets: 0, drip: false, owl: false };
   if (s.storm) {
     const crash = s.storm.crash >= 0;
@@ -65,6 +73,7 @@ export function isleScene(w: KingdomWorld): IsleScene {
     storm: w.storm,
     section: here ? w.mySection() : -1,
     night,
+    winter: w.winter.on("look"),
     falls: here && me && falls ? Math.hypot(me.x - falls.x, me.y - falls.y) : 1e9,
   };
 }
