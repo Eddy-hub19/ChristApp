@@ -7,6 +7,8 @@ datasource db {
 }
 
 model User {
+  newYearItems       NewYearItem[]
+  newYear            NewYearParticipant?
   ownedChannels      Channel[]
   feedbacks          Feedback[]
   feedbackFiles      FeedbackAttachment[]
@@ -1769,4 +1771,48 @@ model FeedbackCampaignView {
   campaign   FeedbackCampaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
 
   @@id([campaignId, userId])
+}
+
+/// Расписание новогоднего события; пока строки нет, действуют значения из `new-year.rules.ts`.
+model NewYearConfig {
+  id         String   @id @db.VarChar(16)
+  enabled    Boolean  @default(true)
+  startsAt   DateTime
+  greetingAt DateTime
+  endsAt     DateTime
+}
+
+/// Украшение общей ёлки. Лимит держит уникальность (userId, kind, slot), наложения - (kind, zone, spot).
+model NewYearItem {
+  id         String              @id @default(uuid())
+  userId     String
+  kind       String              @db.VarChar(8)
+  slot       Int                 @default(0)
+  design     String              @db.VarChar(24)
+  zone       Int
+  spot       Int
+  wish       String              @default("") @db.VarChar(300)
+  wishHidden Boolean             @default(false)
+  createdAt  DateTime            @default(now())
+  user       User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  reports    NewYearWishReport[]
+
+  @@unique([userId, kind, slot])
+  @@unique([kind, zone, spot])
+}
+
+model NewYearParticipant {
+  userId         String    @id
+  showName       Boolean   @default(false)
+  seenIntroAt    DateTime?
+  seenGreetingAt DateTime?
+  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model NewYearWishReport {
+  itemId     String
+  reporterId String
+  item       NewYearItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+
+  @@id([itemId, reporterId])
 }

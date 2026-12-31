@@ -1,4 +1,41 @@
 {
+  "newYear": {
+    "participants": "Participants",
+    "toys": "Ornaments",
+    "gifts": "Gifts",
+    "garlands": "Garlands",
+    "wishes": "Wishes",
+    "schedule": "Schedule",
+    "scheduleHint": "Times use your device clock. Default: opens 31 Dec 18:00, greeting at 00:00 Kyiv time.",
+    "startsAt": "Event start",
+    "greetingAt": "Greeting",
+    "endsAt": "Event end",
+    "save": "Save",
+    "enable": "Enable event",
+    "disable": "Disable event",
+    "failed": "Not saved. Check the order of the dates",
+    "phases": {
+      "off": "Off",
+      "upcoming": "Scheduled",
+      "live": "Running",
+      "ended": "Ended"
+    },
+    "preview": "Preview",
+    "previewHint": "The scene opens only for you: nothing is saved and the schedule stays as it is.",
+    "modes": {
+      "before": "Before midnight",
+      "lastTen": "Last 10 seconds",
+      "after": "After midnight"
+    },
+    "moderation": "Wishes and reports",
+    "noWishes": "No wishes yet",
+    "reports": "Reports: {count}",
+    "hidden": "Hidden",
+    "hide": "Hide",
+    "show": "Show",
+    "remove": "Delete gift",
+    "confirmRemove": "Delete the gift and its wish?"
+  },
   "feedback": {
     "campaignTitle": "Feedback request banner",
     "campaignHint": "Pick a time: everyone in the app gets the banner. Those who open it later see it for a week. Once per person.",
@@ -112,7 +149,7 @@
     "reproduce": "Reproduce",
     "reproduced": "Kingdom {code} created in your tester lobby"
   },
- "nav": {"feedback": "Feedback","people": "Users","app": "App","infra": "Infrastructure","reports": "Reports","premium": "Premium","messenger": "Messenger","bible": "Bible","radio": "Radio","decor": "Decorations","economy": "Economy","localization": "Localization","flags": "Feature Flags","bethlehem": "Bethlehem", "flock": "Flock", 
+ "nav": { "newYear": "New Year 2027","feedback": "Feedback","people": "Users","app": "App","infra": "Infrastructure","reports": "Reports","premium": "Premium","messenger": "Messenger","bible": "Bible","radio": "Radio","decor": "Decorations","economy": "Economy","localization": "Localization","flags": "Feature Flags","bethlehem": "Bethlehem", "flock": "Flock", 
   "main": "Overview",
   "comms": "Communications",
   "content": "Content",

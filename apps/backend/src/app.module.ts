@@ -1,5 +1,6 @@
 import { ChannelsModule } from './channels/channels.module';
 import { ActivityModule } from './activity/activity.module';
+import { NewYearModule } from './new-year/new-year.module';
 import { FeedbackModule } from './feedback/feedback.module';
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
@@ -59,6 +60,7 @@ import { LopukhinParserModule } from './parser/lopukhin/lopukhin-parser.module';
     StickersModule,
     MemorizeModule,
     ActivityModule,
+    NewYearModule,
     FeedbackModule,
     ChannelsModule,
   ],

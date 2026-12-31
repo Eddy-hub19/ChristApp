@@ -7,6 +7,7 @@ import AdaptiveMain from "@/components/AdaptiveMain/AdaptiveMain";
 import CinemaProvider from "@/components/Cinema/CinemaProvider";
 import AppWhatsNew from "@/components/AppWhatsNew/AppWhatsNew";
 import FeedbackHost from "@/components/Feedback/FeedbackHost";
+import NewYearHost from "@/components/NewYear/NewYearHost";
 import OtaraAnnouncement from "@/components/OtaraAnnouncement/OtaraAnnouncement";
 import OnboardingGate from "@/components/Onboarding/OnboardingGate";
 import AuthSessionSync from "@/components/AuthSessionSync/AuthSessionSync";
@@ -78,6 +79,7 @@ export default function AppShellLayout({
             <ThemeToggle />
             <OnboardingGate />
             <FeedbackHost />
+            <NewYearHost />
             <AdaptiveMain>
               <AppStatusGate>{children}</AppStatusGate>
             </AdaptiveMain>

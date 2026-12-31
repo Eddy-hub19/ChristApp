@@ -353,6 +353,11 @@ export class ChatGateway
    * Клієнти, що перепідключились у фоні, онлайн не стають — тільки ті, у кого застосунок видно.
    */
   /** Событие в личные комнаты пользователей (каналы: новая публикация). */
+  /** Всем подключённым (сокеты без авторизации отключаются ещё при подключении). */
+  broadcast(event: string, payload: unknown) {
+    this.server?.emit(event, payload);
+  }
+
   notifyUsers(userIds: readonly string[], event: string, payload: unknown) {
     for (const userId of userIds) this.server?.to(`user:${userId}`).emit(event, payload);
   }

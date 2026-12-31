@@ -33,6 +33,7 @@ import { useHiddenChats } from "@/hooks/useHiddenChats";
 import AvatarWithFallback from "@/components/AvatarWithFallback/AvatarWithFallback";
 import FlockResumeBanner from "@/components/FlockMiniGame/FlockResumeBanner";
 import AnnouncementBanner from "@/components/AnnouncementBanner/AnnouncementBanner";
+import NewYearButton from "@/components/NewYear/NewYearButton";
 import { GLOBAL_ROOM_ID, SHARE_WITH_JESUS_CHAT_ID } from "@/lib/chatRooms";
 import { getInitials } from "@/lib/utils";
 import { resolvePublicAvatarUrl } from "@/lib/avatarUrl";
@@ -1044,6 +1045,7 @@ const ChatList = ({
           </div>
         ) : null}
 
+        <NewYearButton />
         <AnnouncementBanner />
 
         <FlockResumeBanner />

@@ -23,6 +23,7 @@ const SECTIONS: Record<AdminTab, React.ComponentType> = {
   users: Section({ loader: () => import("./sections/UsersSection") }),
   roles: Section({ loader: () => import("./sections/RolesSection") }),
   feedback: Section({ loader: () => import("./sections/FeedbackSection") }),
+  newYear: Section({ loader: () => import("./sections/NewYearSection") }),
   audit: Section({ loader: () => import("./sections/AuditSection") }),
   notifications: Section({ loader: () => import("./sections/NotificationsSection") }),
   promo: Section({ loader: () => import("./sections/PromoSection") }),
