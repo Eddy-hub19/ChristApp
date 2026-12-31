@@ -3902,7 +3902,7 @@ export class KingdomRoom {
         else m.face = Math.atan2(tgt.y - m.y, tgt.x - m.x);
         if (td <= reach && T >= m.atkAt) {
           m.atkAt = T + D.hitMs;
-          this.emit('Ch', m.id);
+          this.emit('Cv', m.id);
           this.hurtPlayer(tgt, D.dmg, T, m.x, m.y);
         }
         continue;
@@ -3914,7 +3914,7 @@ export class KingdomRoom {
           m.mode = 0;
           m.atkAt = T + G.golem.hitMs;
           if (td <= reach + 24) {
-            this.emit('Ch', m.id);
+            this.emit('Cv', m.id);
             this.hurtPlayer(tgt, D.dmg, T, m.x, m.y);
           }
         }
@@ -5778,7 +5778,7 @@ export class KingdomRoom {
     if (!this.payCodes(p, BOAT.levels[this.boatLvl].cost)) return 'poor';
     this.boatLvl++;
     this.dirty = true;
-    this.emit('Bl', this.boatLvl);
+    this.emit('Bv', this.boatLvl);
     return 'ok';
   }
 
@@ -6895,7 +6895,7 @@ export class KingdomRoom {
     if (op === 'swingAmp') {
       if (!mine || (a !== 1 && a !== -1)) return 'bad';
       p.amp = Math.max(0, Math.min(SWING.maxAmp, (p.amp ?? 1) + a));
-      this.emit('Fs', this.slotIndex(p), -p.sit - SWING_SIT, p.amp);
+      this.emit('Vc', this.slotIndex(p), -p.sit - SWING_SIT, p.amp);
       return 'ok';
     }
     if (p.fish || p.chest || p.guard || this.time < p.stunUntil || interiorAt(p.x, p.y) >= 0) return 'bad';
@@ -6916,14 +6916,14 @@ export class KingdomRoom {
       p.sit = -(SWING_SIT + s[0]);
       this.posDirty = true;
       this.emit('Ks', slot, p.sit);
-      this.emit('Fs', slot, s[0], p.amp);
+      this.emit('Vc', slot, s[0], p.amp);
       return 'ok';
     }
     if (p.sit) return 'bad';
     if (s && this.players.some((q) => q.online && q.sit === -(SWING_SIT + s[0]))) return 'held';
     if (op === 'swingRemove' && s) {
       this.swings.splice(this.swings.indexOf(s), 1);
-      this.emit('Fx', s[0]);
+      this.emit('Vd', s[0]);
       this.dirty = true;
       return 'ok';
     }
@@ -6981,14 +6981,14 @@ export class KingdomRoom {
     p.pw = 0;
     p.guard = false;
     p.act = { k: kind, tune: song, at };
-    this.emit('Fa', slot, kind, song, Math.round(T - at));
+    this.emit('Vb', slot, kind, song, Math.round(T - at));
     return 'ok';
   }
 
   private stopAct(p: Player) {
     if (!p.act) return;
     p.act = undefined;
-    this.emit('Fa', this.slotIndex(p), 0, 0, 0);
+    this.emit('Vb', this.slotIndex(p), 0, 0, 0);
   }
 
   // ----- ковёр-самолёт: один серверный объект с двумя пассажирами
@@ -7044,7 +7044,7 @@ export class KingdomRoom {
       const spot = this.landingSpot(p.x, p.y);
       if (!spot || Math.hypot(spot[0] - p.x, spot[1] - p.y) > CARPET.near) return 'closed';
       this.carpet = { owner: uid, guest: other.uid, pilot: uid, x: spot[0], y: spot[1], ang: p.ang, vx: 0, vy: 0, phase: 1, at: T, until: T + CARPET.inviteMs, end: 0, to: spot, from: spot, ask: false };
-      this.emit('Fc', ...this.carpetRow(this.carpet));
+      this.emit('Va', ...this.carpetRow(this.carpet));
       return 'ok';
     }
     if (!c || (c.owner !== uid && c.guest !== uid)) return 'none';
@@ -7072,7 +7072,7 @@ export class KingdomRoom {
       case 'decline':
         if (c.phase !== 1) return 'bad';
         this.carpet = null;
-        this.emit('Fc', -1, -1, -1, 0, 0, 0, 0, 0, 0);
+        this.emit('Va', -1, -1, -1, 0, 0, 0, 0, 0, 0);
         return 'ok';
       case 'land':
         if (c.phase === 1) return this.carpetAct(uid, 'decline');
@@ -7094,14 +7094,14 @@ export class KingdomRoom {
       default:
         return 'bad';
     }
-    this.emit('Fc', ...this.carpetRow(c));
+    this.emit('Va', ...this.carpetRow(c));
     return 'ok';
   }
 
   private carpetCooldown(owner: Player, ms: number) {
     owner.carpetReadyAt = this.wallNow() + ms;
     this.signals.push({ kind: 'carpet', uid: owner.uid, readyAt: owner.carpetReadyAt });
-    this.emit('Fr', this.slotIndex(owner), ms);
+    this.emit('Ve', this.slotIndex(owner), ms);
   }
 
   /** Дальше ковёр летит сам к ближайшей безопасной точке, управление отключено. */
@@ -7117,7 +7117,7 @@ export class KingdomRoom {
     if (!c || (c.owner !== p.uid && c.guest !== p.uid)) return;
     if (c.phase === 1) {
       this.carpet = null;
-      this.emit('Fc', -1, -1, -1, 0, 0, 0, 0, 0, 0);
+      this.emit('Va', -1, -1, -1, 0, 0, 0, 0, 0, 0);
       return;
     }
     if (now || !this.players.some((q) => q !== p && q.online)) this.carpetDismount(c);
@@ -7139,7 +7139,7 @@ export class KingdomRoom {
     if (owner) this.carpetCooldown(owner, CARPET.cooldownMs);
     this.posDirty = true;
     this.dirty = true;
-    this.emit('Fc', -1, -1, -1, Math.round(spot[0]), Math.round(spot[1]), 0, 0, 0, 0);
+    this.emit('Va', -1, -1, -1, Math.round(spot[0]), Math.round(spot[1]), 0, 0, 0, 0);
   }
 
   private stepCarpet(c: Carpet, dt: number, T: number) {
@@ -7152,7 +7152,7 @@ export class KingdomRoom {
     if (c.phase === 1) {
       if (T >= c.until || !this.carpetReady(owner) || !this.carpetReady(guest) || Math.hypot(owner.x - guest.x, owner.y - guest.y) > CARPET.near * 2) {
         this.carpet = null;
-        this.emit('Fc', -1, -1, -1, 0, 0, 0, 0, 0, 0);
+        this.emit('Va', -1, -1, -1, 0, 0, 0, 0, 0, 0);
       }
       return;
     }
@@ -7195,7 +7195,7 @@ export class KingdomRoom {
       p.ang = c.ang;
     }
     this.posDirty = true;
-    this.emit('Fc', ...this.carpetRow(c));
+    this.emit('Va', ...this.carpetRow(c));
   }
 
   private stepFun(dt: number, T: number) {
@@ -7642,7 +7642,7 @@ export class KingdomRoom {
         if (!p.templeArmor) {
           p.templeArmor = true;
           this.dirty = this.posDirty = true;
-          this.emit('Tp', this.slotIndex(p), id);
+          this.emit('Tv', this.slotIndex(p), id);
         }
         return 'ok';
       }
@@ -7889,7 +7889,7 @@ export class KingdomRoom {
       else m.face = Math.atan2(tgt.y - m.y, tgt.x - m.x);
       if (td <= reach && T >= m.atkAt) {
         m.atkAt = T + C.biteMs;
-        this.emit('Ch', m.id);
+        this.emit('Cv', m.id);
         this.hurtPlayer(tgt, C.dmg, T, m.x, m.y, false, C.stun);
       }
     }
@@ -8047,7 +8047,7 @@ export class KingdomRoom {
         else m.face = Math.atan2(tgt.y - m.y, tgt.x - m.x);
         if (td <= reach && T >= m.atkAt) {
           m.atkAt = T + CAVE_MOB.rat.biteMs;
-          this.emit('Ch', m.id);
+          this.emit('Cv', m.id);
           this.hurtPlayer(tgt, CAVE_MOB.rat.dmg, T, m.x, m.y);
         }
         continue;
@@ -8068,7 +8068,7 @@ export class KingdomRoom {
         go(m.tx, m.ty, step * 2);
         const hitD = B.biteRange + KINGDOM.player.radius * 0.5;
         if (Math.hypot(tgt.x - m.x, tgt.y - m.y) <= hitD) {
-          this.emit('Ch', m.id);
+          this.emit('Cv', m.id);
           this.hurtPlayer(tgt, B.dmg, T, m.x, m.y);
           m.mode = 2;
           m.until = T + 700;

@@ -3570,7 +3570,7 @@ export class KingdomWorld {
       case "Na":
         if (Number(e[1]) !== this.you) this.onBell?.("ask", Number(e[1]));
         break;
-      case "Bl":
+      case "Bv":
         this.boatLvl = Number(e[1]) || 1;
         this.onSfx?.("cartUpgrade");
         break;
@@ -3772,10 +3772,10 @@ export class KingdomWorld {
         if (e[1] !== this.you) this.onNote?.({ kind: "bell", name: this.players[Number(e[1])]?.name ?? "" });
         break;
       }
-      case "Fa":
+      case "Vb":
         this.setAct(e[1] as number, e[2] as number, e[3] as number, e[4] as number, now);
         break;
-      case "Fs":
+      case "Vc":
         this.setSwing(e[1] as number, e[3] as number, now);
         break;
       case "Fw": {
@@ -3785,13 +3785,13 @@ export class KingdomWorld {
         this.onCampSfx?.("campWood", x, y);
         break;
       }
-      case "Fx":
+      case "Vd":
         this.swings = this.swings.filter(q => q.id !== e[1]);
         break;
-      case "Fc":
+      case "Va":
         this.setCarpet(e.slice(1) as number[], now);
         break;
-      case "Fr":
+      case "Ve":
         if (e[1] === this.you) this.carpetReadyAt = now + (e[2] as number);
         break;
       case "Qb": {
@@ -4062,7 +4062,7 @@ export class KingdomWorld {
         this.secretFx.lootAt = now;
         this.onNote?.({ kind: "secretLoot" });
         break;
-      case "Tp":
+      case "Tv":
         if (e[1] === this.you) this.onNote?.({ kind: "pointSeen", zone: TEMPLE_ZONE, point: Number(e[2]) });
         break;
       case "Tq":
@@ -4138,7 +4138,7 @@ export class KingdomWorld {
         this.caveMobs.delete(e[1] as number);
         break;
       }
-      case "Ch": {
+      case "Cv": {
         const m = this.caveMobs.get(e[1] as number);
         if (m) {
           m.biteAt = now;

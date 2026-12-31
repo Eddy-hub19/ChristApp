@@ -463,7 +463,7 @@ describe('Табличка 3: каменные стражи', () => {
       hurt = Math.max(hurt, 0);
     });
     expect(aa(r, 15).length).toBe(1);
-    expect(seen(r, 'Ch').length).toBeGreaterThan(0);
+    expect(seen(r, 'Cv').length).toBeGreaterThan(0);
     expect(seen(r, 'Cw').length).toBeGreaterThan(0);
     expect(hp0).toBe(10);
     expect(hurt).toBe(0);
