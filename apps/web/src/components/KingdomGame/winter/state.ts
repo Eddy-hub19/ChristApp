@@ -1,4 +1,4 @@
-import { BRANCH_SLOTS, DECOR_COST, GIFTS, ORNAMENTS, SKI, SLED, SLED_BASES, SNOWMAN_PARTS, SNOW_MAX, TREE, TREE_COSTS, TREE_DONE, VALLEY, heightAt, inValley, winterBit, type WinterFeature } from "./config";
+import { BRANCH_SLOTS, DECOR_COST, GARLANDS, GIFTS, ORNAMENTS, SKI, SLED, SLED_BASES, SNOWMAN_PARTS, SNOW_MAX, TREE, TREE_COSTS, TREE_DONE, VALLEY, heightAt, inValley, winterBit, type WinterFeature } from "./config";
 
 export interface TreeState {
   stage: number;
@@ -29,6 +29,23 @@ export interface Snowball {
 
 const EMPTY: View = { f: 0, t: { stage: 0, have: {}, orn: [], gar: 0, gifts: [], litAt: 0 }, d: [], m: [], s: [], p: [] };
 
+/** Шаг карточки ёлки (1..8) для каждого этапа сервера 0..10. */
+const STEP_OF_STAGE = [1, 2, 3, 4, 4, 5, 5, 6, 6, 7, 8];
+export const TREE_STEPS = 8;
+
+/** Что осталось сделать на текущем этапе и общий прогресс стройки. */
+export function treeCard(t: TreeState) {
+  const needs: [string, number, number][] = [];
+  if (t.stage < TREE_COSTS.length) for (const [code, need] of Object.entries(TREE_COSTS[t.stage])) needs.push([code, t.have[code] ?? 0, need]);
+  else if (t.stage <= 6) needs.push(["toys", t.orn.filter((o) => o[0] === t.stage - 4).length, BRANCH_SLOTS[t.stage - 4]]);
+  else if (t.stage === 7) needs.push(["garlands", t.gar, GARLANDS]);
+  else if (t.stage === 8) needs.push(["gifts", t.gifts.length, GIFTS]);
+  else if (t.stage === 9) needs.push(["star", 0, 1]);
+  const need = needs.reduce((n, q) => n + q[2], 0);
+  const part = need ? needs.reduce((n, q) => n + Math.min(q[1], q[2]), 0) / need : 0;
+  return { stage: t.stage, step: STEP_OF_STAGE[t.stage] ?? 1, percent: Math.round((Math.min(TREE_DONE, t.stage + part) / TREE_DONE) * 100), needs };
+}
+
 /** Зимнее состояние клиента: то, что прислал сервер, и местные анимации. */
 export class WinterClient {
   flags = 0;
@@ -48,6 +65,8 @@ export class WinterClient {
   /** Торжественное зажжение: момент начала, 0 - не идёт. */
   showAt = 0;
   private vel = { x: 0, y: 0 };
+  /** Куда ведёт стрелка «Показать на карте»; гаснет на месте или по времени. */
+  nav: { x: number; y: number; born: number } | null = null;
 
   on(f: WinterFeature): boolean {
     return (this.flags & winterBit(f)) !== 0;
@@ -150,6 +169,11 @@ export class WinterClient {
     const man = this.men.find((m) => m[3] < SNOWMAN_PARTS && near(m[1], m[2], 120));
     return {
       stage: t.stage,
+      card: tree ? treeCard(t) : null,
+      decorFeature: this.on("decor"),
+      snowFeature: this.on("snowmen"),
+      ridesFeature: this.on("rides"),
+      valleyFeature: this.on("valley"),
       build: tree && atTree && t.stage < TREE_COSTS.length ? Object.entries(TREE_COSTS[t.stage]).map(([code, need]) => [code, t.have[code] ?? 0, need] as const) : null,
       held,
       variant,

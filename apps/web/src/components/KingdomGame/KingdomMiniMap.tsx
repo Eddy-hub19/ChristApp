@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 import { ISO_X, ISO_Y, SITES, TERRITORIES, type NodeKind, type Rect } from "./kingdomMap";
 import type { KingdomWorld } from "./kingdomWorld";
+import { TREE } from "./winter/config";
 import styles from "./KingdomGame.module.scss";
 
 const W = 248;
@@ -126,7 +127,23 @@ function draw(c: CanvasRenderingContext2D, w: KingdomWorld, now: number) {
       c.fillRect(X - r * 0.2, Y - r * 0.05, r * 0.4, r * 0.65);
     });
   }
+  if (w.winter.on("tree")) add(TREE.x, TREE.y, (X, Y) => {
+    circle(X, Y, 6 * u, "#f4f9ff");
+    shape("#1f6b45", X - 5 * u, Y + 2 * u, X, Y - 10 * u, X + 5 * u, Y + 2 * u);
+    circle(X, Y - 10 * u, 2 * u, "#ffd54a");
+  });
   marks.sort((a, b) => a.y - b.y).forEach((m) => m.paint());
+  const nav = w.winter.nav;
+  if (nav) {
+    const [X, Y] = at(nav.x, nav.y);
+    const pulse = (now % 900) / 900;
+    c.beginPath();
+    c.arc(X, Y, 6 + pulse * 11, 0, TAU);
+    c.lineWidth = 2.5;
+    c.strokeStyle = `rgba(255, 214, 74, ${1 - pulse})`;
+    c.stroke();
+    circle(X, Y, 2.5, "#ffd54a");
+  }
 
   for (const wolf of w.wolves.values()) {
     const [X, Y] = at(wolf.x, wolf.y);

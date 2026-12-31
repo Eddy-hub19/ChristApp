@@ -2,7 +2,8 @@
 import { ISO_X, ISO_Y, TERRITORIES } from "../kingdomMap";
 import type { Layer, Sprite } from "../kingdomSprites";
 import type { KingdomWorld, PlayerView } from "../kingdomWorld";
-import { SLED_BASES, TREE, TREE_DONE, VALLEY, heightAt } from "./config";
+import { SLED_BASES, TREE, TREE_DONE, TREE_SCALE, VALLEY, heightAt } from "./config";
+import { CORNERS, Plaza, post } from "./plaza";
 import * as scene from "./scene";
 import { Snowfall, Tracks, drawFloes, garlandPoints, noise, snowLayer, snowSprite } from "./snow";
 
@@ -26,7 +27,7 @@ export interface WinterQuality {
   flakes: number;
 }
 
-type Item = { kind: "guest" | "ladder" | "tree" | "decor" | "man" | "sled" | "prop"; i: number; x: number; y: number };
+type Item = { kind: "guest" | "post" | "ladder" | "tree" | "decor" | "man" | "sled" | "prop"; i: number; x: number; y: number };
 
 /** Сколько длится волна зажжения, мс. */
 export const LIGHT_UP_MS = 9000;
@@ -48,6 +49,7 @@ export class WinterView {
   private valley: Layer | null = null;
   private layers = new WeakMap<Layer, Layer>();
   private tree = new scene.TreeCache();
+  private plaza = new Plaza();
   private snowfall = new Snowfall();
   readonly tracks = new Tracks();
   private items: Item[] = [];
@@ -98,6 +100,8 @@ export class WinterView {
     const h = this.host;
     const w = world.winter;
     if (w.on("valley")) h.layer((this.valley ??= scene.valleyLayer()));
+    if (w.on("tree")) this.plaza.ground(h.c, h.pt, h.zoom, h.W, h.H, (id) => !!world.sites[id]?.built);
+    else this.plaza.free();
     if (!w.on("look")) return;
     drawFloes(h.c, h.pt, h.zoom, h.W, h.H, TERRITORIES.filter((_, i) => world.territoryOpen(i)).map((t) => t.rect), now);
     for (const p of world.players) {
@@ -119,7 +123,7 @@ export class WinterView {
     }
     const k = Math.min(1, age / (LIGHT_UP_MS + 2000));
     const ease = k * k * (3 - 2 * k);
-    return { sx: (TREE.x - TREE.y) * ISO_X, sy: (TREE.x + TREE.y) * ISO_Y - (110 - 30 * ease), zoom: 1.5 - 0.7 * ease };
+    return { sx: (TREE.x - TREE.y) * ISO_X, sy: (TREE.x + TREE.y) * ISO_Y - (110 - 30 * ease) * TREE_SCALE, zoom: 1.5 - 0.7 * ease };
   }
 
   /** Радостные прыжки у ели во время зажжения. */
@@ -145,7 +149,8 @@ export class WinterView {
       push("guest", i, x, y);
     }
     if (w.on("tree")) {
-      push("tree", 0, TREE.x, TREE.y, TREE.x + TREE.y, 380);
+      CORNERS.forEach(([x, y], i) => push("post", i, x, y));
+      push("tree", 0, TREE.x, TREE.y, TREE.x + TREE.y, 480);
       if (w.tree.stage >= 3) push("ladder", 0, TREE.ladder[0], TREE.ladder[1], TREE.ladder[0] + TREE.ladder[1]);
     }
     w.decor.forEach((d, i) => w.on("decor") && push("decor", i, d[2], d[3]));
@@ -175,17 +180,21 @@ export class WinterView {
       case "guest":
         scene.guest(h.c, X, Y, z, it.i, e.now, w.showAt ? e.now - w.showAt > LIGHT_UP_MS : false);
         break;
+      case "post":
+        post(e, X, Y, it.i);
+        break;
       case "tree": {
         const t = w.tree;
+        const big = z * TREE_SCALE;
         const show = w.showAt ? (e.now - w.showAt) / LIGHT_UP_MS : 1;
         const lit = w.on("festive") && t.stage >= 7 ? Math.max(0, Math.min(1, show)) : 0;
-        this.tree.draw(h.c, X, Y, z, t, lit);
-        if (lit > 0) scene.treeLights(e, X, Y, t, lit);
-        else if (t.stage >= TREE_DONE) e.glow(X, Y - (scene.TREE_H + 6) * z, 30 * z, "255,220,110", 0.4);
+        this.tree.draw(h.c, X, Y, big, t, lit);
+        if (lit > 0) scene.treeLights({ ...e, z: big }, X, Y, t, lit);
+        else if (t.stage >= TREE_DONE) e.glow(X, Y - (scene.TREE_H + 6) * big, 30 * big, "255,220,110", 0.4);
         break;
       }
       case "ladder":
-        scene.ladder(h.c, X, Y, z);
+        scene.ladder(h.c, X, Y, z * TREE_SCALE);
         break;
       case "decor": {
         const d = w.decor[it.i];
@@ -260,7 +269,7 @@ export class WinterView {
     const a = scene.LADDER_LIFT[low] ?? 0;
     const b = scene.LADDER_LIFT[low + 1] ?? a;
     // ступеньки: лёгкое покачивание во время перехода
-    return a + (b - a) * (k - low) + Math.abs(Math.sin((k - low) * Math.PI * 4)) * 4;
+    return (a + (b - a) * (k - low)) * TREE_SCALE + Math.abs(Math.sin((k - low) * Math.PI * 4)) * 4;
   }
 
   /** Лыжи под овечкой. */

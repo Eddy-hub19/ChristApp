@@ -20,7 +20,10 @@ export const SKI = { speed: 1.3, grip: 3, glide: 1.1, slope: 420, max: 2 } as co
 /** Куда возвращается игрок, когда долина закрывается. */
 export const VALLEY_HOME = [90, 820] as const;
 
-export const TREE = { x: 1250, y: 1270, reach: 180, ladder: [1326, 1256] as const, ladderReach: 80 } as const;
+export const TREE = { x: 1090, y: 1000, reach: 180, ladder: [1166, 986] as const, ladderReach: 80 } as const;
+/** Праздничная площадь вокруг ели: центр города между складом, рынком и ратушей, свободный во всех королевствах. */
+export const PLAZA_R = 135;
+export const inPlaza = (x: number, y: number, pad = 0) => Math.hypot(x - TREE.x, y - TREE.y) < PLAZA_R + pad;
 /** Ресурсы первых четырёх этапов: основание, ель, лестница, игрушки. */
 export const TREE_COSTS: readonly Readonly<Record<string, number>>[] = [{ s: 20, w: 10 }, { w: 40 }, { w: 30, i: 6 }, { w: 15, s: 10, i: 8, f: 6 }];
 export const BRANCH_SLOTS = [6, 5, 4] as const;
@@ -163,6 +166,14 @@ export class Winter {
     this.decor = (saved.decor ?? []).map((d) => [...d]);
     this.men = (saved.men ?? []).map((d) => [...d]);
     this.records = { ...saved.rec };
+    // украшения и снеговики, оказавшиеся на площади, отодвигаются за её край
+    for (const [list, i] of [[this.decor, 2], [this.men, 1]] as const)
+      for (const q of list) {
+        if (!inPlaza(q[i], q[i + 1], 5)) continue;
+        const a = Math.atan2(q[i + 1] - TREE.y, q[i] - TREE.x);
+        q[i] = Math.round(TREE.x + Math.cos(a) * (PLAZA_R + 15));
+        q[i + 1] = Math.round(TREE.y + Math.sin(a) * (PLAZA_R + 15));
+      }
     this.next = saved.next ?? 1 + Math.max(0, ...this.decor.map((d) => d[0]), ...this.men.map((d) => d[0]));
   }
 

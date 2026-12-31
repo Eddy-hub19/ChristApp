@@ -114,7 +114,7 @@ export function branchSpot(level: number, slot: number): [number, number] {
   const k = n > 1 ? slot / (n - 1) - 0.5 : 0;
   return [k * halfAt(BRANCH_H[level]) * 1.6, -BRANCH_H[level] - (slot % 2) * 17 + Math.abs(k) * 12];
 }
-const giftSpot = (i: number): [number, number] => [(i - 2) * 30, 14 + (i % 2) * 9 - Math.abs(i - 2) * 3];
+const giftSpot = (i: number): [number, number] => [(i - 2) * 30, 34 - Math.abs(i - 2) * 6];
 
 function needles(g: C) {
   // ярусы снизу вверх: каждый со своей тенью и снегом по зубцам
@@ -149,22 +149,53 @@ function needles(g: C) {
   });
 }
 
+/** До установки ели: её пунктирный силуэт со звездой, а рядом материалы или готовая опора. */
 function site(g: C, stage: number) {
-  // стройка: каменная площадка, ствол и строительные леса
-  ell(g, 0, 4, 86, 38, "#b9b3a6");
-  ell(g, 0, -1, 74, 31, "#d9d4c6");
-  if (stage >= 1) poly(g, [-12, 0, 12, 0, 6, -TREE_H * 0.55, -6, -TREE_H * 0.55], "#8a5f3b");
-  if (stage < 2) {
-    for (const x of [-52, -30, 40]) {
-      ell(g, x, 12, 20, 6, "#8a5f3b");
-      ell(g, x - 19, 12, 5, 6, "#c99a66");
+  g.save();
+  g.setLineDash([7, 6]);
+  g.lineWidth = 2.5;
+  g.lineJoin = "round";
+  g.strokeStyle = "rgba(255,255,255,0.95)";
+  g.fillStyle = "rgba(60,150,100,0.16)";
+  g.beginPath();
+  g.moveTo(0, -TREE_H - 2);
+  for (const [x, y] of [[34, -196], [20, -192], [56, -146], [38, -142], [80, -96], [60, -92], [100, -44], [14, -36]]) g.lineTo(x, y);
+  g.lineTo(14, -12);
+  g.lineTo(-14, -12);
+  for (const [x, y] of [[-14, -36], [-100, -44], [-60, -92], [-80, -96], [-38, -142], [-56, -146], [-20, -192], [-34, -196]]) g.lineTo(x, y);
+  g.closePath();
+  g.fill();
+  g.stroke();
+  g.restore();
+  g.save();
+  g.globalAlpha = 0.75;
+  star(g, 0, -TREE_H - 10, 17);
+  g.restore();
+  if (stage >= 1) {
+    // деревянное основание: крестовина с железным обручем
+    for (const [ax, ay, bx, by] of [[-44, 10, 44, -14], [-44, -14, 44, 10]]) {
+      line(g, [ax, ay, bx, by], "#6d4527", 15);
+      line(g, [ax, ay - 3, bx, by - 3], "#a9764a", 8);
     }
+    poly(g, [-17, -2, 17, -2, 14, -24, -14, -24], "#8a5b34");
+    ell(g, 0, -24, 14, 6, "#4b4f55");
+    ell(g, 0, -24, 8, 3.4, "#2b2018");
+    // ель уже привезли: лежит рядом и ждёт установки
+    line(g, [-92, 34, -30, 34], "#7a5434", 8);
+    poly(g, [-86, 34, -34, 14, -34, 54], "#1d5138");
+    poly(g, [-112, 34, -68, 20, -68, 48], "#2a7049");
+    ell(g, -72, 24, 14, 4, "#eef7ff");
     return;
   }
-  for (let i = 0; i < 5; i++) {
-    const h = 34 + i * 26;
-    const w = 66 - i * 11;
-    line(g, [-w, -h + 16, 0, -h, w, -h + 16], "#3d7a50", 7);
+  // брёвна и камень для основания
+  for (const [x, y] of [[-62, 18], [-40, 25], [-51, 8]]) {
+    line(g, [x - 20, y, x + 16, y], "#8a5f3b", 11);
+    ell(g, x - 20, y, 4.5, 5.5, "#d0a06c");
+    ell(g, x - 2, y - 5, 13, 2.4, "#f2f8ff");
+  }
+  for (const [x, y, r] of [[46, 22, 11], [62, 18, 9], [55, 10, 8]]) {
+    ell(g, x, y, r, r * 0.75, "#8c95a1");
+    ell(g, x - 2, y - 3, r * 0.6, r * 0.35, "#eef4fb");
   }
 }
 
@@ -185,9 +216,11 @@ export class TreeCache {
       const g = cv.getContext("2d")!;
       g.setTransform(res, 0, 0, res, ox * res, oy * res);
       ell(g, 0, 6, 104, 44, "rgba(40,70,110,0.22)");
-      if (t.stage < 3) site(g, t.stage);
+      if (t.stage < 2) site(g, t.stage);
       else {
         needles(g);
+        // детали будущей лестницы
+        if (t.stage === 2) for (let i = 0; i < 4; i++) line(g, [64, 26 - i * 5, 108, 12 - i * 5], i % 2 ? "#a87a4c" : "#8a5f3b", 4);
         for (const [level, slot, variant] of t.orn) {
           const [x, y] = branchSpot(level, slot);
           line(g, [x, y - 9, x, y - 14], "#d8c48a", 1.2);

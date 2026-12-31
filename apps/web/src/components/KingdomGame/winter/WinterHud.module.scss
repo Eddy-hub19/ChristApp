@@ -1,3 +1,5 @@
+@use "../kingdomButton" as *;
+
 .status {
   display: inline-flex;
   align-items: center;
@@ -10,6 +12,91 @@
   font-size: 13px;
   font-weight: 700;
   pointer-events: none;
+}
+
+.toggle {
+  border-color: rgba(190, 255, 214, 0.7);
+}
+
+/* то же тёмное стекло, что у кнопок королевства: без backdrop-filter, холст перерисовывается каждый кадр */
+.menu {
+  position: fixed;
+  top: 50%;
+  right: calc(env(safe-area-inset-right, 0px) + 84px);
+  z-index: 150;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  box-sizing: border-box;
+  width: min(260px, calc(100vw - 100px));
+  max-height: min(80dvh, 460px);
+  padding: 10px;
+  overflow-y: auto;
+  border: 1.5px solid rgba(255, 255, 255, 0.27);
+  border-radius: 16px;
+  background: rgba(34, 46, 52, 0.95);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  color: #fff;
+  font-size: 13.5px;
+  transform: translateY(-50%);
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.close {
+  @include kg-btn(32px, 10px, 14px);
+  width: 32px;
+  flex: none;
+  padding: 0;
+}
+
+.item {
+  @include kg-btn(40px, 12px, 13.5px);
+  flex: none;
+  padding: 4px 12px;
+  text-align: left;
+}
+
+.text {
+  margin: 0;
+  line-height: 1.35;
+}
+
+.bar {
+  display: block;
+  height: 8px;
+  flex: none;
+  overflow: hidden;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.18);
+
+  i {
+    display: block;
+    height: 100%;
+    background: #5fd08f;
+  }
+}
+
+.needs {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 2px 0;
+  }
+
+  li[data-done="true"] {
+    color: #8ee6b0;
+  }
 }
 
 .swatches {

@@ -409,6 +409,9 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
   const [hud, setHud] = useState<Hud>(HUD0);
   const [mix, setMix] = useState<SoundSettings>(() => ({ master: 0.85, ambient: 0.6, effects: 1, spatial: true, muted: false, chat: true, parrot: true }));
   const [soundOpen, setSoundOpen] = useState(false);
+  // места для зимних кнопок: в правой колонке и среди контекстных действий
+  const [winterSide, setWinterSide] = useState<HTMLDivElement | null>(null);
+  const [winterCtx, setWinterCtx] = useState<HTMLDivElement | null>(null);
   const [lobbySettings, setLobbySettings] = useState(false);
   const [bugList, setBugList] = useState(false);
   /** Непрочитанные уведомления об исправленных багах: один запрос при открытии игры, без опроса. */
@@ -3004,6 +3007,7 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
           {training ? null : <button type="button" data-tut="book" className={styles.hudBtn} onClick={openChapters} data-label={t("hud.short.book")} aria-label={t("chapters.open")}>
             <BookOpen size={17} />
           </button>}
+          <div ref={setWinterSide} style={{ display: "contents" }} />
         </div>
       </div>
       {!bare && dialogQueue.length === 0 && !done && !hud.finale && !hud.isle?.storm && !film && !lessonOn ? <TutorialPanel api={tut} lang={lang} into={feed} top={panelSite !== null || bagOpen || shopOpen || chatOpen || stash !== null || !!hud.ship?.helming} /> : null}
@@ -3013,6 +3017,7 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
       {testMode ? <TutorialTester api={tut} lang={lang} /> : null}
       {diagnostics ? <pre ref={diagnosticsRef} className={styles.performance} /> : null}
       {campOpen && hud.campNear && worldRef.current ? <KingdomCampPanel world={worldRef.current} campId={hud.campNear} onAct={campAct} onClose={() => setCampOpen(false)} /> : null}
+      <WinterHud client={clientRef} world={worldRef} onSnow={onSnow} side={winterSide} ctx={winterCtx} />
       {hud.finale ? <KingdomFinale getWorld={getWorld} t={t} /> : null}
       {exOpen && hud.chapter >= 31 ? <KingdomExpedition getWorld={getWorld} onAct={onExpAct} onClose={closeExp} onOpenMap={() => { closeExp(); openChapters(); }} onRestart={(scope) => setRestartUi({ step: "confirm", scope })} /> : null}
       {henOpen && hud.henNear && worldRef.current ? (
@@ -3156,7 +3161,7 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
               </button>
             ) : null}
             <FunActions fun={hud.fun} client={clientRef} world={worldRef} mark={markFun} />
-            <WinterHud client={clientRef} world={worldRef} onSnow={onSnow} />
+            <div ref={setWinterCtx} style={{ display: "contents" }} />
             {hud.bench?.placement ? (
               <>
                 <button type="button" className={styles.act} onPointerDown={e => e.stopPropagation()} onClick={() => {

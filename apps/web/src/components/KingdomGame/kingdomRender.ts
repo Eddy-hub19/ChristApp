@@ -453,6 +453,7 @@ export class KingdomRenderer {
   /** Сигнал колокольчика: пульсирующее золотое кольцо и стрелка у края экрана (поверх готового кадра). */
   signal(world: KingdomWorld, now: number) {
     const c = this.ctx;
+    this.winterGuide(world, now);
     for (let slot = 0; slot < 2; slot++) {
       if (world.bells[slot].until <= now) continue;
       const p = world.players[slot];
@@ -490,6 +491,24 @@ export class KingdomRenderer {
       }
       c.restore();
     }
+  }
+
+  /** Навигация зимнего меню: метка на месте и стрелка у края экрана. */
+  private winterGuide(world: KingdomWorld, now: number) {
+    const nav = world.winter.nav;
+    const me = world.me;
+    if (!nav || !me || world.myZone >= 0) return;
+    if (!world.winter.flags || now - nav.born > 60_000 || Math.hypot(me.x - nav.x, me.y - nav.y) < 190) {
+      world.winter.nav = null;
+      return;
+    }
+    const c = this.ctx;
+    const m = this.scrPt(nav.x, nav.y);
+    c.save();
+    c.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    drawMark(c, m.X, m.Y, this.zoom, now);
+    drawPointer(c, m.X, m.Y, this.W, this.H, { top: 0, bottom: 0, right: 0 }, now);
+    c.restore();
   }
 
   draw(world: KingdomWorld, now: number, opts: RenderOpts) {

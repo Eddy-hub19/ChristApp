@@ -4202,6 +4202,35 @@
   },
   "kingdom": {
     "winter": {
+      "menu": {
+        "button": "Holiday",
+        "title": "Holiday menu",
+        "tree": "Christmas tree",
+        "decorate": "Decorate the kingdom",
+        "valley": "Snow Valley",
+        "show": "Show on map",
+        "back": "Back",
+        "step": "Step {n} of {total}",
+        "percent": "{n}% done",
+        "ready": "All done - the tree is shining",
+        "done": "Done",
+        "need": {
+          "toys": "ornaments",
+          "garlands": "garlands",
+          "gifts": "gifts",
+          "star": "star"
+        },
+        "steps": {
+          "1": "Wooden base",
+          "2": "Raising the great fir",
+          "3": "Building the ladder",
+          "4": "Decorating the lower branches",
+          "5": "Decorating the upper branches",
+          "6": "Garlands and gifts",
+          "7": "Star on top",
+          "8": "Lighting ceremony"
+        }
+      },
       "give": "Bring resources",
       "take": "Take an ornament",
       "ornament": "Ornament {n}",

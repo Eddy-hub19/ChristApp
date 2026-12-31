@@ -1,15 +1,16 @@
 "use client";
 
 import { useEffect, useRef, useState, type RefObject } from "react";
+import { createPortal } from "react-dom";
 import { useTranslations } from "next-intl";
 import { useHintDevice } from "../controls/useControls";
 import styles from "../KingdomGame.module.scss";
 import type { KingdomClient } from "../kingdomClient";
 import type { KingdomWorld } from "../kingdomWorld";
 import { WinterAmbience, snowStep, winterSound } from "./audio";
-import { TREE, winterBit } from "./config";
+import { TREE, VALLEY, winterBit } from "./config";
 import { ornamentColor } from "./scene";
-import type { WinterActions } from "./state";
+import { TREE_STEPS, type WinterActions } from "./state";
 import { LIGHT_UP_MS, SHOW_MS } from "./view";
 import own from "./WinterHud.module.scss";
 
@@ -41,7 +42,22 @@ interface Props {
   client: RefObject<KingdomClient | null>;
   world: RefObject<KingdomWorld | null>;
   onSnow: (on: boolean) => void;
+  /** Место кнопки меню в правой колонке. */
+  side: HTMLElement | null;
+  /** Место контекстных кнопок (нет, пока открыт чат). */
+  ctx: HTMLElement | null;
 }
+
+/** Ёлочка со звездой для кнопки меню. */
+const TreeIcon = () => (
+  <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+    <path d="M12 4 7.5 10h2.2L5.5 15.5h3L4.5 20h15l-4-4.5h3L14.3 10h2.2Z" fill="#35a86b" stroke="#d9ffe9" strokeWidth="1" strokeLinejoin="round" />
+    <path d="M10.5 20h3v2.6h-3z" fill="#a9764a" />
+    <path d="m12 .8 1 2.1 2.3.3-1.7 1.6.4 2.3-2-1.1-2 1.1.4-2.3-1.7-1.6 2.3-.3Z" fill="#ffd54a" />
+    <circle cx="10" cy="13" r="1.1" fill="#ff6b5e" />
+    <circle cx="14.4" cy="16.6" r="1.1" fill="#6bb6ff" />
+  </svg>
+);
 
 interface Hud {
   a: WinterActions | null;
@@ -52,12 +68,14 @@ interface Hud {
 }
 
 /** Кнопки и подписи сезона, звуки и сценка зажжения ели. Состояние читается из мира несколько раз в секунду. */
-export default function WinterHud({ client, world, onSnow }: Props) {
+export default function WinterHud({ client, world, onSnow, side, ctx }: Props) {
   const t = useTranslations("kingdom.winter");
   const device = useHintDevice();
   const [hud, setHud] = useState<Hud>({ a: null, flags: 0, rideMs: 0, lastMs: 0, show: 0 });
   const [picking, setPicking] = useState(0);
-  const [decorating, setDecorating] = useState(false);
+  const [menu, setMenu] = useState<"closed" | "main" | "tree">("closed");
+  /** Выбранное в меню занятие, для которого нужны кнопки действий. */
+  const [mode, setMode] = useState<"" | "decor" | "man">("");
   const [snow, setSnow] = useState(snowfallOn);
   const hooked = useRef<KingdomWorld | null>(null);
 
@@ -113,6 +131,17 @@ export default function WinterHud({ client, world, onSnow }: Props) {
     };
   }, [world]);
 
+  useEffect(() => {
+    if (menu === "closed") return;
+    const escape = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      e.stopPropagation();
+      setMenu("closed");
+    };
+    window.addEventListener("keydown", escape, true);
+    return () => window.removeEventListener("keydown", escape, true);
+  }, [menu]);
+
   const { a } = hud;
   const send = (op: string, arg = 0) => client.current?.winter(op, arg);
   const btn = (label: string, run: () => void, key = label) => (
@@ -127,7 +156,25 @@ export default function WinterHud({ client, world, onSnow }: Props) {
 
   if (hud.show) return <TreeShow key={hud.show} at={hud.show} onDone={stopShow} />;
   if (!a) return null;
-  return (
+
+  const active = mode === "decor" && a.decorOn ? "decor" : mode === "man" && a.snowOn ? "man" : "";
+  const close = () => setMenu("closed");
+  const pick = (run: () => void) => () => {
+    close();
+    run();
+  };
+  const showOnMap = (x: number, y: number) =>
+    pick(() => {
+      if (world.current) world.current.winter.nav = { x, y, born: performance.now() };
+    });
+  const item = (label: string, run: () => void, disabled = false) => (
+    <button type="button" className={own.item} disabled={disabled} onClick={run}>
+      {label}
+    </button>
+  );
+  const card = a.card;
+
+  const actions = (
     <>
       {a.build ? (
         <>
@@ -183,26 +230,92 @@ export default function WinterHud({ client, world, onSnow }: Props) {
         <span className={own.status}>🏆 {t("best", { s: time(a.best) })}</span>
       ) : null}
 
-      {a.ski ? btn(t("skiOff"), () => send("ski")) : a.canSki ? btn(t("skiOn"), () => send("ski")) : null}
-      {a.snowOn ? btn(a.snow ? `${t("snow")} ${a.snow}/${a.snowMax}` : t("snow"), () => send("snow"), "snow") : null}
       {a.ball ? btn(t("throw"), () => send("ball")) : null}
-      {a.snowOn ? btn(t(a.manPart ? "manNext" : "manStart"), () => send("man", anyVariant()), "man") : null}
-
-      {a.decorOn ? btn(t(decorating ? "close" : "decorate"), () => setDecorating((v) => !v), "decor") : null}
-      {a.decorOn && decorating ? (
+      {active === "man" ? (
+        <>
+          {a.snow < a.snowMax ? btn(`${t("snow")} ${a.snow}/${a.snowMax}`, () => send("snow"), "snow") : null}
+          {/* на первые три кома нужен снег, дальше только детали */}
+          {a.snow || a.manPart >= 3 ? btn(t(a.manPart ? "manNext" : "manStart"), () => send("man", anyVariant()), "man") : null}
+          {btn(t("menu.done"), () => setMode(""), "done")}
+        </>
+      ) : null}
+      {active === "decor" ? (
         <>
           {DECOR.map((id, i) => btn(t("place", { name: t(`decor.${id}`), n: a.decorCost[i] }), () => send("deco", i), id))}
           {btn(t("remove"), () => send("undeco"))}
+          {btn(t("menu.done"), () => setMode(""), "done")}
         </>
       ) : null}
-      {/* местная настройка снегопада: в меню украшений, а если украшения выключены - всегда под рукой */}
-      {(decorating || !a.decorOn) && hud.flags & winterBit("snowfall")
-        ? btn(t(snow ? "snowfallOff" : "snowfallOn"), () => {
-            saveSnow(!snow);
-            setSnow(!snow);
-            onSnow(!snow);
-          }, "snowfall")
+    </>
+  );
+
+  return (
+    <>
+      {side
+        ? createPortal(
+            <button type="button" className={`${styles.hudBtn} ${own.toggle}`} title={t("menu.title")} data-label={t("menu.button")} aria-label={t("menu.title")} aria-expanded={menu !== "closed"} onPointerDown={(e) => e.stopPropagation()} onClick={() => setMenu((m) => (m === "closed" ? "main" : "closed"))}>
+              <TreeIcon />
+            </button>,
+            side,
+          )
         : null}
+      {ctx ? createPortal(actions, ctx) : null}
+      {menu !== "closed" ? (
+        <div className={own.menu} role="dialog" aria-label={t("menu.title")} onPointerDown={(e) => e.stopPropagation()}>
+          <div className={own.head}>
+            <b>{menu === "tree" ? t("menu.tree") : t("menu.title")}</b>
+            <button type="button" className={own.close} data-pad-back aria-label={t("close")} onClick={close}>
+              ✕
+            </button>
+          </div>
+          {menu === "tree" && card ? (
+            <>
+              <p className={own.text}>
+                {t("menu.step", { n: card.step, total: TREE_STEPS })}
+                <br />
+                <b>{t(`menu.steps.${card.step}`)}</b>
+              </p>
+              <span className={own.bar} role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={card.percent}>
+                <i style={{ width: `${card.percent}%` }} />
+              </span>
+              <p className={own.text}>{t("menu.percent", { n: card.percent })}</p>
+              {card.needs.length ? (
+                <ul className={own.needs}>
+                  {card.needs.map(([code, have, need]) => (
+                    <li key={code} data-done={have >= need}>
+                      <span>{card.stage < 4 ? t(`res.${code}`) : t(`menu.need.${code}`)}</span>
+                      <b>
+                        {have}/{need}
+                      </b>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className={own.text}>{t("menu.ready")}</p>
+              )}
+              {item(t("menu.show"), showOnMap(TREE.x, TREE.y))}
+              {item(t("menu.back"), () => setMenu("main"))}
+            </>
+          ) : (
+            <>
+              {a.ridesFeature ? item(t(a.ski ? "skiOff" : "skiOn"), pick(() => send("ski")), !a.ski && !a.canSki) : null}
+              {a.snowFeature ? item(`${t("snow")} ${a.snow}/${a.snowMax}`, pick(() => send("snow")), !a.snowOn || a.snow >= a.snowMax) : null}
+              {a.snowFeature ? item(t("manStart"), pick(() => setMode("man")), !a.snowOn) : null}
+              {a.decorFeature ? item(t("menu.decorate"), pick(() => setMode("decor")), !a.decorOn) : null}
+              {card ? item(`🎄 ${t("menu.tree")} · ${card.percent}%`, () => setMenu("tree")) : null}
+              {a.valleyFeature ? item(t("menu.valley"), showOnMap(VALLEY.bridge.x1, (VALLEY.bridge.y0 + VALLEY.bridge.y1) / 2)) : null}
+              {/* местная настройка этого устройства */}
+              {hud.flags & winterBit("snowfall")
+                ? item(t(snow ? "snowfallOff" : "snowfallOn"), pick(() => {
+                    saveSnow(!snow);
+                    setSnow(!snow);
+                    onSnow(!snow);
+                  }))
+                : null}
+            </>
+          )}
+        </div>
+      ) : null}
     </>
   );
 }

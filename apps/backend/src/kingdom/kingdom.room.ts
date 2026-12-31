@@ -1,5 +1,5 @@
 import { KingdomWeather, type SavedWeather, type WeatherKind } from './kingdom.weather';
-import { VALLEY, Winter, inValley, type PersistedWinter, type WinterHost, type WinterResult } from './kingdom.winter';
+import { VALLEY, Winter, inPlaza, inValley, type PersistedWinter, type WinterHost, type WinterResult } from './kingdom.winter';
 import { ACT, CARPET, MUSIC, SWING, SWING_SIT, funBit, type CarpetPhase, type FunId, type Swing } from './kingdom.fun';
 import { chapterStatsOf, cleanDates, cleanRuns, totalPlayOf, type ChapterDates, type ChapterRun, type ChapterStats } from './kingdom.playtime';
 import { SEA, CAMP, POT_CODE, RECIPES, type RecipeDef } from './kingdom.config';
@@ -1264,6 +1264,7 @@ export class KingdomRoom {
   /** Действующие возможности сезона (маска из `seasonFlags`). */
   setSeason(flags: number) {
     this.winter.apply(flags);
+    if (this.winter.on('tree')) this.clearPlaza();
   }
 
   winterAct(uid: string, op: unknown, arg?: unknown): WinterResult {
@@ -1577,9 +1578,22 @@ export class KingdomRoom {
     this.moved.add(i);
   }
 
+  /** Деревья и камни с праздничной площади переезжают на другое место: запас ресурсов не меняется. */
+  private clearPlaza() {
+    this.map.nodes.forEach((n, i) => {
+      if (n.cleared || !inPlaza(n.x, n.y, 20)) return;
+      const spot = this.freeSpot(i);
+      if (!spot) return;
+      this.moveNode(i, spot.x, spot.y);
+      this.dirty = true;
+      this.emit('n', i, this.res[i], spot.x, spot.y);
+    });
+  }
+
   /** Занято ли место тем, что появилось во время игры. `keep` - насколько далеко держаться от игроков. */
   private spotTaken(x: number, y: number, keep: number): boolean {
     const near = (q: { x: number; y: number }, r: number) => Math.hypot(x - q.x, y - q.y) < r;
+    if (this.winter.on('tree') && inPlaza(x, y, 30)) return true;
     if (this.players.some((p) => p.online && near(p, keep))) return true;
     if (this.wolves.some((w) => near(w, 70))) return true;
     for (let i = 0; i < this.residents.length; i++) {
@@ -6814,7 +6828,7 @@ export class KingdomRoom {
 
   /** Подходит ли место: костёр не твёрдый, но не должен стоять на дорогах, причалах, мостах, зданиях и сюжетных местах. */
   private campSpotOk(x: number, y: number, campGap: number = CAMP.minGap): boolean {
-    if (interiorAt(x, y) >= 0) return false;
+    if (interiorAt(x, y) >= 0 || (this.winter.on('tree') && inPlaza(x, y, 20))) return false;
     for (const [dx, dy] of [[0, 0], [26, 0], [-26, 0], [0, 26], [0, -26]]) if (!insideRects(x + dx, y + dy, this.walk)) return false;
     for (let i = 0; i < SITES.length; i++) if (Math.hypot(x - SITES[i].x, y - SITES[i].y) < SOLID_RADIUS[SITES[i].type] + CAMP.clear.site) return false;
     for (const t of TERRITORIES) {
