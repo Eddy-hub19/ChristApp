@@ -202,7 +202,7 @@ export class NewYearService {
         take: 100,
       }),
     ]);
-    return { ...schedule, phase: this.phase(schedule), stats, wishes: wishes.map((w) => ({ id: w.id, wish: w.wish, hidden: w.wishHidden, reports: w._count.reports, user: w.user })) };
+    return { ...schedule, phase: this.phase(schedule), layout: LAYOUT, stats, wishes: wishes.map((w) => ({ id: w.id, wish: w.wish, hidden: w.wishHidden, reports: w._count.reports, user: w.user })) };
   }
 
   async saveSchedule(body: Body) {

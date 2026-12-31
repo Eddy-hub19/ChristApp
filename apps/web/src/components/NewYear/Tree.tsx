@@ -29,6 +29,11 @@ export default function Tree({ items, layout, mine, fresh, lit, onPick, onPoint,
   const [zoom, setZoom] = useState(1);
   const [drag, setDrag] = useState<{ item: TreeItem; at: Point; moved: boolean; from: Point } | null>(null);
 
+  // touch-action не действует на фигуры внутри svg: прокрутку при перетаскивании гасим сами
+  const dragging = useRef(false);
+  // захват указателя даёт лишний click после нажатия на свою игрушку
+  const skipClick = useRef(false);
+
   const scene = (clientX: number, clientY: number): Point => {
     const r = svg.current!.getBoundingClientRect();
     return { x: ((clientX - r.left) / r.width) * 1000, y: ((clientY - r.top) / r.height) * 1200 };
@@ -48,6 +53,7 @@ export default function Tree({ items, layout, mine, fresh, lit, onPick, onPoint,
       base = Number(node.dataset.zoom) || 1;
     };
     const move = (e: TouchEvent) => {
+      if (dragging.current) return e.preventDefault();
       if (e.touches.length !== 2 || !start) return;
       e.preventDefault();
       current = Math.min(MAX_ZOOM, Math.max(1, (base * spread(e)) / start));
@@ -71,19 +77,28 @@ export default function Tree({ items, layout, mine, fresh, lit, onPick, onPoint,
           viewBox="0 0 1000 1200"
           role="application"
           aria-label={t("tree")}
-          onClick={(e) => onPoint(scene(e.clientX, e.clientY))}
+          onPointerDownCapture={() => (skipClick.current = false)}
+          onClick={(e) => {
+            if (skipClick.current) return;
+            onPoint(scene(e.clientX, e.clientY));
+          }}
           onPointerMove={(e) => {
             if (!drag) return;
             const at = scene(e.clientX, e.clientY);
             setDrag({ ...drag, at, moved: drag.moved || Math.hypot(at.x - drag.from.x, at.y - drag.from.y) > 14 });
           }}
           onPointerUp={() => {
+            dragging.current = false;
             if (!drag) return;
+            skipClick.current = true;
             if (drag.moved) onDrag(drag.item, drag.at);
             else onPick(drag.item);
             setDrag(null);
           }}
-          onPointerCancel={() => setDrag(null)}
+          onPointerCancel={() => {
+            dragging.current = false;
+            setDrag(null);
+          }}
           onDragOver={(e) => e.preventDefault()}
           onDrop={(e) => {
             e.preventDefault();
@@ -109,6 +124,7 @@ export default function Tree({ items, layout, mine, fresh, lit, onPick, onPoint,
                 onPointerDown={
                   own
                     ? (e) => {
+                        dragging.current = true;
                         svg.current!.setPointerCapture(e.pointerId);
                         const from = scene(e.clientX, e.clientY);
                         setDrag({ item, from, at: from, moved: false });

@@ -216,7 +216,7 @@ export default function Scene({ state, me, items, api, onPlaced, onClose }: Prop
   }, [note]);
 
   const place = async (kind: Kind, slot: number, nextDesign: string, at?: Point) => {
-    if (busy) return;
+    if (busy) return false;
     setBusy(true);
     try {
       const item = await api.place({ kind, slot, design: nextDesign, ...(at ? { zone, x: at.x, y: at.y } : {}), ...(kind === "gift" ? { wish: wishText } : {}) });
@@ -227,9 +227,11 @@ export default function Scene({ state, me, items, api, onPlaced, onClose }: Prop
       setCard(null);
       setDesign(null);
       if (sound.on) chime();
+      return true;
     } catch (e) {
       const code = e instanceof Error ? e.message : "failed";
       setNote(t.has(`errors.${code}`) ? t(`errors.${code}`) : t("errors.failed"));
+      return false;
     } finally {
       setBusy(false);
     }
@@ -407,8 +409,7 @@ export default function Scene({ state, me, items, api, onPlaced, onClose }: Prop
                   disabled={busy}
                   onClick={() => {
                     const gift = me.items.find((i) => i.kind === "gift")!;
-                    void place("gift", 0, gift.design);
-                    setNote(t("wishSaved"));
+                    void place("gift", 0, gift.design).then((ok) => ok && setNote(t("wishSaved")));
                   }}
                 >
                   {t("saveWish")}
