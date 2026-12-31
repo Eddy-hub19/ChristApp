@@ -4127,7 +4127,11 @@ export class KingdomRoom {
   private stepLoot(T: number) {
     if (!this.loot.length) return;
     this.loot = this.loot.filter((d) => {
-      if (T - d.born >= WOLF_WOOL.dropMs) return false;
+      if (T - d.born >= WOLF_WOOL.dropMs) {
+        // без события предмет оставался бы на земле у клиентов, хотя подобрать его уже нельзя
+        this.emit('Wt', d.id, -1);
+        return false;
+      }
       const p = this.players.find((q) => q.online && !q.deadUntil && !this.airborne(q) && !q.boat && q.carry.length < this.capacity() && Math.hypot(q.x - d.x, q.y - d.y) <= WOLF_WOOL.pickRadius);
       if (!p) return true;
       p.carry.push(d.code);
