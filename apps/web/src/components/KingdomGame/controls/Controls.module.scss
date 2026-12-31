@@ -129,28 +129,6 @@ $gold: #ffd36a;
   }
 }
 
-.tabs {
-  display: flex;
-  gap: 4px;
-
-  button {
-    flex: 1;
-    min-height: 34px;
-    border: 1px solid $line;
-    border-radius: 9px;
-    background: transparent;
-    color: inherit;
-    font: inherit;
-    font-weight: 700;
-    cursor: pointer;
-
-    &[aria-selected="true"] {
-      border-color: $gold;
-      color: $gold;
-    }
-  }
-}
-
 .scheme {
   display: flex;
   flex-direction: column;

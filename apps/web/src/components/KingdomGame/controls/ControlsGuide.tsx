@@ -1,7 +1,6 @@
 "use client";
 
-/** Инструкция по управлению: клавиатура, геймпад, сенсор. Клавиши берутся из действующей раскладки. */
-import { useState } from "react";
+/** Инструкция по управлению для активного устройства. Клавиши берутся из действующей раскладки. */
 import { useTranslations } from "next-intl";
 import { STANDARD_PROFILE, glyphKind, glyphText, type PadAction } from "../gamepad/config";
 import { activePad } from "../gamepad/manager";
@@ -30,7 +29,6 @@ export default function ControlsGuide() {
   const t = useTranslations("kingdom.controls");
   const device = useHintDevice();
   useControlPrefs(); // перерисоваться после переназначения
-  const [tab, setTab] = useState(device);
   const kind = glyphKind(activePad()?.id ?? "xbox");
 
   const keyRows = (section: string, actions: (KeyAction | "move")[]): Row[] =>
@@ -38,12 +36,7 @@ export default function ControlsGuide() {
 
   return (
     <div className={s.guide}>
-      <div className={s.tabs} role="tablist">
-        {(["keys", "pad", "touch"] as const).map((k) => (
-          <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)}>{t(`devices.${k}`)}</button>
-        ))}
-      </div>
-      {tab === "keys" ? (
+      {device === "keys" ? (
         <>
           <div className={s.scheme} aria-hidden>
             {SCHEME.map((row, i) => (
@@ -71,7 +64,7 @@ export default function ControlsGuide() {
             </section>
           ))}
         </>
-      ) : tab === "pad" ? (
+      ) : device === "pad" ? (
         <dl>
           {PAD.map(([action, key]) => (
             <div key={action}>

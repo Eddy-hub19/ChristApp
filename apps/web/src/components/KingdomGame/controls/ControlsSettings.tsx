@@ -1,11 +1,23 @@
 "use client";
 
-/** Настройки клавиатуры: переназначение, конфликты, подсказки, выбор устройства и быстрые слоты. */
+/** Настройки клавиатуры и мыши: переназначение, конфликты, подсказки и быстрые слоты. */
 import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
-import { KEY_ACTIONS, SLOT_ITEMS, conflicts, codeLabel, keyLabels, setCapturing, setControlPrefs, type DevicePref, type KeyAction, type SlotItem } from "./config";
+import { KEY_ACTIONS, SLOT_ITEMS, conflicts, codeLabel, keyLabels, setCapturing, setControlPrefs, type KeyAction, type SlotItem } from "./config";
 import { useControlPrefs } from "./useControls";
 import s from "../KingdomSettings.module.scss";
+
+/** Подсказки у объектов: клавиши или кнопки контроллера. */
+export function HintsSwitch({ pad }: { pad?: boolean }) {
+  const t = useTranslations("kingdom.controls");
+  const { hints } = useControlPrefs();
+  return (
+    <button type="button" className={s.row} role="switch" aria-checked={hints} onClick={() => setControlPrefs({ hints: !hints })}>
+      <span>{t(pad ? "hintsPad" : "hints")}</span>
+      <b>{hints ? t("on") : t("off")}</b>
+    </button>
+  );
+}
 
 export default function ControlsSettings() {
   const t = useTranslations("kingdom.controls");
@@ -34,18 +46,7 @@ export default function ControlsSettings() {
 
   return (
     <>
-      <label className={s.field}>
-        <span>{t("device")}</span>
-        <select value={prefs.device} onChange={(e) => setControlPrefs({ device: e.target.value as DevicePref })}>
-          {(["auto", "keys", "pad", "touch"] as const).map((d) => (
-            <option key={d} value={d}>{t(`devices.${d}`)}</option>
-          ))}
-        </select>
-      </label>
-      <button type="button" className={s.row} role="switch" aria-checked={prefs.hints} onClick={() => setControlPrefs({ hints: !prefs.hints })}>
-        <span>{t("hints")}</span>
-        <b>{prefs.hints ? t("on") : t("off")}</b>
-      </button>
+      <HintsSwitch />
       {prefs.slots.map((item, n) => (
         <label key={n} className={s.field}>
           <span>{t("slotN", { n: n + 1 })}</span>

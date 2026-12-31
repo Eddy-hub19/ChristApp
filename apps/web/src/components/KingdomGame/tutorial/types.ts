@@ -95,6 +95,8 @@ export interface Step {
   touchText?: Text;
   /** Вариант для клавиатуры: {move}, {interact} и т.п. заменяются на действующие клавиши. */
   keysText?: Text;
+  /** Вариант для геймпада: {confirm}, {attack} и т.п. заменяются на значки кнопок. */
+  padText?: Text;
   /** Шаг засчитывается только по факту действия; без `done` это объяснение с кнопкой «Далее». */
   done?: (f: Facts, base: Facts) => boolean;
   target?: Target;
