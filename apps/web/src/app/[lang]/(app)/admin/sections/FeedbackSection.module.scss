@@ -1,0 +1,630 @@
+/* Отзывы в админке: список слева, отзыв справа. Цвета - токены оболочки, поэтому светлая и тёмная тема сами. */
+.root {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+
+  button {
+    font: inherit;
+  }
+}
+
+.top,
+.tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.tabs {
+  display: flex;
+  flex: 1;
+  gap: 4px;
+  min-width: 0;
+  overflow-x: auto;
+
+  button {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: 6px;
+    height: 30px;
+    padding: 0 12px;
+    border: 1px solid transparent;
+    border-radius: 999px;
+    background: transparent;
+    color: var(--a-muted);
+    font-size: 13px;
+    cursor: pointer;
+  }
+  button[aria-pressed="true"] {
+    border-color: var(--a-line);
+    background: var(--a-panel);
+    color: var(--a-text);
+    font-weight: 600;
+  }
+  b {
+    padding: 0 6px;
+    border-radius: 999px;
+    background: var(--a-accent);
+    color: #fff;
+    font-size: 11px;
+  }
+}
+
+.tools > input {
+  flex: 1 1 220px;
+  max-width: 360px;
+}
+
+.count {
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--a-accent-soft);
+  color: var(--a-accent);
+  font-size: 11px;
+}
+
+.stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin: 0 0 0 auto;
+  color: var(--a-muted);
+  font-size: 12px;
+}
+
+.panes {
+  display: grid;
+  grid-template-columns: minmax(260px, 340px) minmax(0, 1fr);
+  gap: 10px;
+  height: max(460px, calc(100dvh - 190px));
+}
+
+.list,
+.detail {
+  min-width: 0;
+  min-height: 0;
+  border: 1px solid var(--a-line);
+  border-radius: 12px;
+  background: var(--a-panel);
+}
+
+.list {
+  overflow-y: auto;
+}
+
+.empty,
+.placeholder {
+  color: var(--a-muted);
+  font-size: 13px;
+  text-align: center;
+}
+
+.empty {
+  padding: 24px 12px;
+}
+
+.placeholder {
+  display: grid;
+  place-items: center;
+  margin: 0;
+}
+
+.row {
+  display: flex;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 12px;
+  border: 0;
+  border-bottom: 1px solid var(--a-line);
+  border-left: 3px solid transparent;
+  background: transparent;
+  color: var(--a-text);
+  text-align: left;
+  cursor: pointer;
+
+  &:hover {
+    background: var(--a-hover);
+  }
+  &[aria-current] {
+    border-left-color: var(--a-accent);
+    background: var(--a-accent-soft);
+  }
+  &[data-unread] strong {
+    font-weight: 750;
+  }
+}
+
+.avatar {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  border-radius: 50%;
+  object-fit: cover;
+  font-size: 13px;
+}
+
+.rowMain {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.rowTop,
+.rowBottom {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+
+.rowTop {
+  strong {
+    overflow: hidden;
+    font-size: 13px;
+    font-weight: 550;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  time {
+    flex-shrink: 0;
+    color: var(--a-muted);
+    font-size: 11px;
+  }
+}
+
+.preview {
+  overflow: hidden;
+  color: var(--a-muted);
+  font-size: 12.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rowMeta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--a-muted);
+  font-size: 11px;
+
+  b {
+    margin-left: auto;
+    padding: 0 7px;
+    border-radius: 999px;
+    background: var(--a-accent);
+    color: #fff;
+  }
+}
+
+/* --- отзыв --- */
+.detail {
+  display: flex;
+  flex-direction: column;
+}
+
+p.detail {
+  display: grid;
+}
+
+.detailHead {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--a-line);
+}
+
+.who {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+
+  small {
+    color: var(--a-muted);
+    font-size: 11.5px;
+  }
+}
+
+.face {
+  font-size: 22px;
+}
+
+.icon {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--a-muted);
+  cursor: pointer;
+
+  &:hover {
+    background: var(--a-hover);
+    color: var(--a-text);
+  }
+}
+
+.detail .back {
+  display: none;
+}
+
+.body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+  padding: 12px;
+  overflow-y: auto;
+}
+
+.group {
+  --tone: var(--a-muted);
+  flex-shrink: 0;
+  padding: 10px 12px;
+  border-left: 3px solid var(--tone);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--tone) 7%, transparent);
+
+  h3 {
+    margin: 0 0 6px;
+    color: var(--tone);
+    font-size: 12px;
+    font-weight: 650;
+  }
+}
+
+.cat_like {
+  --tone: var(--a-ok);
+}
+.cat_bug {
+  --tone: var(--a-bad);
+}
+.cat_dislike {
+  --tone: #e2761b;
+}
+.cat_idea {
+  --tone: #b98a12;
+}
+.cat_other {
+  --tone: var(--a-muted);
+}
+
+.item + .item {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--a-line);
+}
+
+.text {
+  margin: 0 0 8px;
+  font-size: 15px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.answer {
+  margin: 0 0 8px 12px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--a-accent-soft);
+  font-size: 13.5px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+
+  small {
+    display: block;
+    color: var(--a-muted);
+    font-size: 11px;
+  }
+}
+
+.note {
+  margin: 0 0 8px;
+  color: var(--a-muted);
+  font-size: 12px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.noteEdit {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.itemBar,
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+.actions {
+  margin-left: auto;
+}
+
+.action {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--a-muted);
+  font-size: 12px !important;
+  cursor: pointer;
+
+  &:hover:not(:disabled) {
+    background: var(--a-hover);
+    color: var(--a-text);
+  }
+  &:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+}
+
+.status {
+  --tone: var(--a-muted);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 22px;
+  padding: 0 9px;
+  border: 1px solid color-mix(in srgb, var(--tone) 40%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--tone) 10%, transparent);
+  color: var(--tone);
+  font-size: 11.5px !important;
+  font-weight: 600;
+}
+
+button.status {
+  cursor: pointer;
+}
+
+.st_new,
+.st_accepted {
+  --tone: var(--a-accent);
+}
+.st_in_progress {
+  --tone: var(--a-warn);
+}
+.st_done {
+  --tone: var(--a-ok);
+}
+.st_rejected {
+  --tone: var(--a-bad);
+}
+.st_reviewed {
+  --tone: var(--a-muted);
+}
+
+.priority {
+  color: var(--a-muted);
+  font-size: 11.5px;
+}
+.pr_high {
+  color: var(--a-bad);
+}
+.pr_medium {
+  color: var(--a-warn);
+}
+.pr_low {
+  color: var(--a-muted);
+}
+
+.thumbs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+
+  button {
+    padding: 0;
+    border: 0;
+    background: none;
+    cursor: zoom-in;
+  }
+  img {
+    display: block;
+    border-radius: 8px;
+    object-fit: cover;
+  }
+}
+
+.composer {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border-top: 1px solid var(--a-line);
+
+  > div {
+    display: flex;
+    align-items: flex-end;
+    gap: 8px;
+  }
+  textarea {
+    flex: 1;
+    min-height: 44px;
+  }
+}
+
+.target {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--a-muted);
+  font-size: 12px;
+
+  select {
+    flex: 1;
+    min-width: 0;
+    border: 0;
+    background: transparent;
+    color: var(--a-text);
+    font: inherit;
+  }
+}
+
+/* --- меню и окно --- */
+.menu {
+  position: relative;
+  display: inline-flex;
+}
+
+.menuBack {
+  position: fixed;
+  z-index: 30;
+  inset: 0;
+}
+
+.menuPanel {
+  position: absolute;
+  z-index: 31;
+  top: calc(100% + 4px);
+  right: 0;
+  display: flex;
+  flex-direction: column;
+  min-width: 180px;
+  max-height: 320px;
+  padding: 4px;
+  overflow-y: auto;
+  border: 1px solid var(--a-line);
+  border-radius: 10px;
+  background: var(--a-panel);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.25);
+
+  > button {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 7px 10px;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--a-text);
+    font-size: 13px;
+    text-align: left;
+    cursor: pointer;
+
+    &:hover:not(:disabled) {
+      background: var(--a-hover);
+    }
+    &:disabled {
+      opacity: 0.45;
+    }
+  }
+  > small {
+    padding: 6px 10px 2px;
+    color: var(--a-muted);
+    font-size: 11px;
+  }
+}
+
+/* кнопка статуса и кнопка фильтров стоят слева: их список раскрывается вправо */
+.itemBar > .menu .menuPanel {
+  right: auto;
+  left: 0;
+}
+
+.tools .filterPanel {
+  right: auto;
+  left: 0;
+  gap: 8px;
+  width: 260px;
+  max-height: min(70dvh, 480px);
+  padding: 10px;
+}
+
+.modalBack {
+  position: fixed;
+  z-index: 80;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgba(0, 0, 0, 0.45);
+}
+
+.modal {
+  width: min(520px, 100%);
+  max-height: 85dvh;
+  padding: 14px 16px;
+  overflow-y: auto;
+  border: 1px solid var(--a-line);
+  border-radius: 14px;
+  background: var(--a-panel);
+  color: var(--a-text);
+
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+}
+
+.campaign {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 0;
+  border-top: 1px solid var(--a-line);
+  font-size: 13px;
+}
+
+/* --- телефон: список, а отзыв - отдельным экраном --- */
+@media (max-width: 860px) {
+  .panes {
+    display: block;
+    height: auto;
+  }
+
+  .detail,
+  p.detail {
+    display: none;
+  }
+
+  .root[data-open] .detail {
+    position: fixed;
+    z-index: 60;
+    inset: 0;
+    display: flex;
+    padding: env(safe-area-inset-top, 0px) 0 env(safe-area-inset-bottom, 0px);
+    border: 0;
+    border-radius: 0;
+    // полупрозрачная панель темы не должна просвечивать список
+    background: linear-gradient(var(--a-panel), var(--a-panel)), var(--a-bg);
+  }
+
+  .detail .back {
+    display: grid;
+  }
+
+  .stats {
+    display: none;
+  }
+
+  .composer textarea {
+    font-size: 16px;
+  }
+}
