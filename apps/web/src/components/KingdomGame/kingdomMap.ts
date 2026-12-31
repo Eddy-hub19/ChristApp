@@ -3122,9 +3122,11 @@ export type ZoneState = [number, number];
 const ZONE_MARGIN = 4;
 export const freshZones = (): ZoneState[] => INTERIORS.map(() => [1, 0] as ZoneState);
 export const fullMasks = (def: InteriorDef): ZoneState => [(1 << def.sections.length) - 1, (1 << def.points.length) - 1];
+/** Всё, по чему ходят в участке: залы и проходы за потайными плитами (`gates`). */
+const floorOf = (s: InteriorDef["sections"][number]): readonly Rect[] => (s.gates ? [...s.walk, ...s.gates.map((g) => g.rect)] : s.walk);
 /** Зона, в которой лежит точка (-1 - снаружи). */
 export function interiorAt(x: number, y: number): number {
-  for (const d of INTERIORS) for (const s of d.sections) for (const r of s.walk) if (x >= r.x0 - ZONE_MARGIN && x <= r.x1 + ZONE_MARGIN && y >= r.y0 - ZONE_MARGIN && y <= r.y1 + ZONE_MARGIN) return d.id;
+  for (const d of INTERIORS) for (const s of d.sections) for (const r of floorOf(s)) if (x >= r.x0 - ZONE_MARGIN && x <= r.x1 + ZONE_MARGIN && y >= r.y0 - ZONE_MARGIN && y <= r.y1 + ZONE_MARGIN) return d.id;
   return -1;
 }
 export function interiorWalk(chapter: number, zones: readonly (readonly number[])[]): Rect[] {
@@ -3149,7 +3151,7 @@ export function checkpointOf(def: InteriorDef, open: number): { x: number; y: nu
   return cp;
 }
 export function sectionAt(def: InteriorDef, x: number, y: number): number {
-  for (const s of def.sections) for (const r of s.walk) if (x >= r.x0 && x <= r.x1 && y >= r.y0 && y <= r.y1) return s.id;
+  for (const s of def.sections) for (const r of floorOf(s)) if (x >= r.x0 && x <= r.x1 && y >= r.y0 && y <= r.y1) return s.id;
   return -1;
 }
 export function explored(def: InteriorDef, st: readonly number[]): boolean {

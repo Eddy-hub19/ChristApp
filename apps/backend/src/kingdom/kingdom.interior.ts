@@ -20,10 +20,13 @@ export function fullMasks(def: InteriorDef): ZoneState {
   return [(1 << def.sections.length) - 1, (1 << def.points.length) - 1];
 }
 
+/** Всё, по чему ходят в участке: залы и проходы за потайными плитами (`gates`). */
+const floorOf = (s: InteriorDef['sections'][number]): readonly Rect[] => (s.gates ? [...s.walk, ...s.gates.map((g) => g.rect)] : s.walk);
+
 /** Область зоны, в которой лежит точка (по всем участкам, открытым и закрытым); -1 - точка не в интерьере. */
 export function interiorAt(x: number, y: number): number {
   for (const d of INTERIORS) {
-    for (const s of d.sections) for (const r of s.walk) if (x >= r.x0 - MARGIN && x <= r.x1 + MARGIN && y >= r.y0 - MARGIN && y <= r.y1 + MARGIN) return d.id;
+    for (const s of d.sections) for (const r of floorOf(s)) if (x >= r.x0 - MARGIN && x <= r.x1 + MARGIN && y >= r.y0 - MARGIN && y <= r.y1 + MARGIN) return d.id;
   }
   return -1;
 }
@@ -55,7 +58,7 @@ export function checkpointOf(def: InteriorDef, open: number): { x: number; y: nu
 
 /** Номер участка по точке (первый участок, чья область содержит её); -1 - нигде. */
 export function sectionAt(def: InteriorDef, x: number, y: number): number {
-  for (const s of def.sections) for (const r of s.walk) if (inRect(x, y, r)) return s.id;
+  for (const s of def.sections) for (const r of floorOf(s)) if (inRect(x, y, r)) return s.id;
   return -1;
 }
 
