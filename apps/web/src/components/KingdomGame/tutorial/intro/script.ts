@@ -30,12 +30,12 @@ export const BEATS: readonly Beat[] = [
     touchText: L("Веди пальцем по экрану, как джойстиком, - и овечка пойдёт.", "Веди пальцем по екрану, як джойстиком, - і овечка піде.", "Drag your finger on the screen like a joystick and your sheep walks."),
     padText: L("Ходи левым стиком.", "Ходи лівим стіком.", "Walk with the left stick."),
   },
-  { id: "gather", ms: 9000, elder: true, text: L("Видите это дерево? Подойдите поближе, и сможете добыть немного древесины. С камнями всё так же. А всё, что соберёте, окажется в вашем рюкзаке.", "Підійди до дерева чи каменю - здобич піде, і все впаде в рюкзак.", "Walk up to a tree or a rock: you gather it and it goes into your backpack.") },
-  { id: "bag", ms: 8500, elder: true, text: L("А вот и ваш рюкзачок! Здесь хранится всё, что вы собрали. Только не набивайте его доверху, малыши. Лишние припасы лучше отнести на склад.", "У рюкзаку видно все, що ти несеш. Місця не безкінечно - здавай на склад.", "The backpack shows what you carry. Space is limited, so drop things at the storage.") },
+  { id: "gather", ms: 9000, elder: true, text: L("Видите это дерево? Подойдите поближе, и сможете добыть немного древесины. С камнями всё так же. А всё, что соберёте, окажется в вашем рюкзаке.", "Підійди до дерева чи каменя: здобич піде сама й потрапить у рюкзак.", "Walk up to a tree or a rock: you gather it and it goes into your backpack.") },
+  { id: "bag", ms: 8500, elder: true, text: L("А вот и ваш рюкзачок! Здесь хранится всё, что вы собрали. Только не набивайте его доверху, малыши. Лишние припасы лучше отнести на склад.", "У рюкзаку видно все, що ти несеш. Місця в ньому небагато, тож здавай зайве на склад.", "The backpack shows what you carry. Space is limited, so drop things at the storage.") },
   { id: "build", ms: 8000, elder: true, text: L("Ну что, пора обзавестись собственным домиком! Принесите сюда немного ресурсов, и увидите, как вырастут стены, а за ними и крыша. Вот так, малыши, с одного маленького дома и начинается целое королевство!", "Принеси ресурси на майданчик - і виросте дім. Так росте королівство.", "Bring resources to a plot and a house grows. That is how a kingdom grows.") },
   {
     id: "sword", ms: 6500, elder: true,
-    text: L("Но будьте начеку, малыши. В здешних лесах водятся волки! Вот вам меч. Научитесь им пользоваться, чтобы защитить себя и своих друзей. А для начала потренируйтесь на этом чучеле.", "Від вовків урятує меч: дістань його та змахни.", "A sword keeps wolves away: draw it and swing."),
+    text: L("Но будьте начеку, малыши. В здешних лесах водятся волки! Вот вам меч. Научитесь им пользоваться, чтобы защитить себя и своих друзей. А для начала потренируйтесь на этом чучеле.", "Від вовків урятує меч: дістань його та змахни ним.", "A sword keeps wolves away: draw it and swing."),
     keysText: L("Меч: {weapon} - достать, {attack} - ударить.", "Меч: {weapon} - дістати, {attack} - вдарити.", "Sword: {weapon} to draw, {attack} to strike."),
     touchText: L("Кнопка с мечами справа: первое нажатие достаёт меч, дальше - удар.", "Кнопка з мечами праворуч: перше натискання дістає меч, далі - удар.", "The swords button on the right: the first tap draws the sword, then it strikes."),
   },
@@ -48,7 +48,7 @@ export const BUTTONS: readonly { icon: "bag" | "shop" | "chat" | "learn" | "book
   { icon: "shop", name: L("Магазин", "Крамниця", "Shop"), about: L("наряды и помощники", "убрання та помічники", "outfits and helpers") },
   { icon: "chat", name: L("Чат", "Чат", "Chat"), about: L("разговор с напарником", "розмова з напарником", "talk to your partner") },
   { icon: "learn", name: L("Обучение", "Навчання", "Tutorials"), about: L("повторить любой урок", "повторити будь-який урок", "replay any lesson") },
-  { icon: "book", name: L("Главы", "Глави", "Chapters"), about: L("карта твоего пути", "карта твого шляху", "the map of your journey") },
+  { icon: "book", name: L("Главы", "Глави", "Chapters"), about: L("карта твоего пути", "мапа твого шляху", "the map of your journey") },
 ];
 
 export const INTRO_UI = {
