@@ -6,7 +6,7 @@
 import { winterBit, type WinterFeature } from './kingdom.season';
 
 export const VALLEY = {
-  rect: { x0: -1560, y0: 100, x1: -200, y1: 1460 },
+  rect: { x0: -4200, y0: -100, x1: -200, y1: 1700 },
   bridge: { x0: -260, y0: 784, x1: 80, y1: 856 },
 } as const;
 export const MOUNTAIN = { x: -1420, y: 300, r: 900, h: 260 } as const;
@@ -16,7 +16,18 @@ export const TRACK_POINTS: readonly (readonly [number, number])[] = [
 ];
 export const SLED = { half: 55, slope: 240, drag: 0.5, brake: 340, max: 460, steer: 190, drift: 0.16, haulMs: 3500, reach: 90 } as const;
 export const SLED_BASES: readonly (readonly [number, number])[] = [[-520, 1180], [-460, 1250]];
-export const SKI = { speed: 1.3, grip: 3, glide: 1.1, slope: 420, max: 2 } as const;
+export const SKI = { speed: 1.3, grip: 3, glide: 1.1, brake: 4.5, slope: 420, max: 2 } as const;
+/** Холмы западного леса: [x, y, радиус, высота]. Все западнее -1560: старый рельеф не меняется. */
+export const HILLS: readonly (readonly [number, number, number, number])[] = [
+  [-2500, 330, 640, 180], [-3620, 300, 660, 300], [-3150, 1330, 520, 120], [-2250, 1420, 380, 70], [-3900, 950, 340, 110],
+];
+/** Лыжные трассы: зелёная, синяя, красная. Старты рядом, финиш общий. */
+export const SKI_ROUTES: readonly (readonly (readonly [number, number])[])[] = [
+  [[-1700, 760], [-1980, 690], [-2260, 790], [-2330, 1040], [-2120, 1180], [-1880, 1110], [-1640, 1210]],
+  [[-1700, 880], [-2050, 860], [-2320, 620], [-2720, 470], [-3080, 620], [-3160, 900], [-2820, 1050], [-2960, 1330], [-2720, 1540], [-2300, 1450], [-2000, 1350], [-1640, 1210]],
+  [[-1700, 1000], [-1980, 930], [-2080, 560], [-2150, 180], [-2600, 40], [-3000, 250], [-3380, 90], [-3850, 60], [-4090, 420], [-3760, 560], [-3420, 640], [-3760, 780], [-4100, 960], [-3930, 1260], [-4070, 1560], [-3600, 1620], [-3350, 1420], [-3000, 1600], [-2500, 1620], [-2080, 1580], [-1860, 1380], [-1640, 1210]],
+];
+export const SKI_GATE = { start: 48, check: 190, finish: 90, step: 450, countMs: 3000, maxMs: 300_000, raceReach: 130 } as const;
 /** Куда возвращается игрок, когда долина закрывается. */
 export const VALLEY_HOME = [90, 820] as const;
 
@@ -49,6 +60,8 @@ export interface PersistedWinter {
   decor?: number[][];
   men?: number[][];
   rec?: Record<string, number>;
+  /** Рекорды лыжных трасс: `трасса:uid` -> мс. */
+  ski?: Record<string, number>;
   next?: number;
 }
 
@@ -98,6 +111,10 @@ interface Status {
   build: number;
   bx: number;
   by: number;
+  /** Заезд по трассе: номер, следующие ворота, время старта (в гонке - чуть в будущем). */
+  run: { route: number; next: number; at: number } | null;
+  /** В каких стартовых воротах стоит (-1 - ни в каких). */
+  gate: number;
 }
 
 interface Sled {
@@ -114,9 +131,8 @@ export type WinterResult = 'ok' | 'bad' | 'far' | 'poor' | 'closed' | 'busy' | '
 
 // ---------------------------------------------------------------- трасса и высота
 
-/** Сглаженная ломаная спуска (Catmull-Rom), считается один раз. */
-const TRACK: { x: number; y: number; s: number }[] = (() => {
-  const P = TRACK_POINTS;
+/** Сглаженная ломаная (Catmull-Rom) с длиной от начала. */
+function spline(P: readonly (readonly [number, number])[]) {
   const out: { x: number; y: number; s: number }[] = [];
   let s = 0;
   for (let i = 0; i + 1 < P.length; i++) {
@@ -132,8 +148,26 @@ const TRACK: { x: number; y: number; s: number }[] = (() => {
     }
   }
   return out;
-})();
+}
+
+/** Спуск на санях, считается один раз. */
+const TRACK = spline(TRACK_POINTS);
 export const TRACK_LENGTH = TRACK[TRACK.length - 1].s;
+
+/** Ворота трассы по порядку: старт, промежуточные через равные отрезки, финиш. */
+export const SKI_GATES: readonly (readonly (readonly [number, number])[])[] = SKI_ROUTES.map((route) => {
+  const line = spline(route);
+  const end = line[line.length - 1];
+  const out: [number, number][] = [[line[0].x, line[0].y]];
+  let mark = SKI_GATE.step as number;
+  for (const p of line) {
+    if (p.s < mark || end.s - p.s < SKI_GATE.step / 2) continue;
+    out.push([Math.round(p.x), Math.round(p.y)]);
+    mark += SKI_GATE.step;
+  }
+  out.push([end.x, end.y]);
+  return out;
+});
 
 /** Точка трассы на расстоянии `s` и единичное направление вниз. */
 export function trackAt(s: number): { x: number; y: number; dx: number; dy: number } {
@@ -152,7 +186,12 @@ export const inValley = (x: number, y: number) => x < -180 && x >= VALLEY.rect.x
 export function heightAt(x: number, y: number): number {
   if (!inValley(x, y)) return 0;
   const k = 1 - Math.hypot(x - MOUNTAIN.x, y - MOUNTAIN.y) / MOUNTAIN.r;
-  return k > 0 ? MOUNTAIN.h * Math.pow(k, 1.3) : 0;
+  let h = k > 0 ? MOUNTAIN.h * Math.pow(k, 1.3) : 0;
+  for (const [hx, hy, r, top] of HILLS) {
+    const u = 1 - ((x - hx) ** 2 + (y - hy) ** 2) / (r * r);
+    if (u > 0) h += top * u * u;
+  }
+  return h;
 }
 
 const near = (p: { x: number; y: number }, x: number, y: number, r: number) => Math.hypot(p.x - x, p.y - y) <= r;
@@ -164,6 +203,7 @@ export class Winter {
   decor: number[][] = [];
   men: number[][] = [];
   records: Record<string, number> = {};
+  skiRecords: Record<string, number> = {};
   private next = 1;
   /** Накопленное время работы над снеговиком, по его id. */
   private work = new Map<number, number>();
@@ -179,6 +219,7 @@ export class Winter {
     this.decor = (saved.decor ?? []).map((d) => [...d]);
     this.men = (saved.men ?? []).map((d) => [...d]).filter((m) => m[3] > 0);
     this.records = { ...saved.rec };
+    this.skiRecords = { ...saved.ski };
     // украшения и снеговики, оказавшиеся на площади, отодвигаются за её край
     for (const [list, i] of [[this.decor, 2], [this.men, 1]] as const)
       for (const q of list) {
@@ -193,12 +234,13 @@ export class Winter {
   serialize(): PersistedWinter | undefined {
     const t = this.tree;
     const used = t.stage > 0 || Object.keys(t.have).length > 0;
-    if (!used && !this.decor.length && !this.men.length && !Object.keys(this.records).length) return undefined;
+    if (!used && !this.decor.length && !this.men.length && !Object.keys(this.records).length && !Object.keys(this.skiRecords).length) return undefined;
     return {
       tree: used ? { stage: t.stage, have: { ...t.have }, orn: t.orn.map((o) => [...o]), gar: t.gar, gifts: [...t.gifts], litAt: t.litAt } : undefined,
       decor: this.decor.length ? this.decor.map((d) => [...d]) : undefined,
       men: this.men.length ? this.men.map((d) => [...d]) : undefined,
       rec: Object.keys(this.records).length ? { ...this.records } : undefined,
+      ski: Object.keys(this.skiRecords).length ? { ...this.skiRecords } : undefined,
       next: this.next,
     };
   }
@@ -209,7 +251,7 @@ export class Winter {
 
   private st(uid: string): Status {
     let s = this.status.get(uid);
-    if (!s) this.status.set(uid, (s = { level: 0, held: 0, variant: 0, ski: false, vx: 0, vy: 0, snow: 0, snowAt: -1e9, ballAt: -1e9, hold: false, build: 0, bx: 0, by: 0 }));
+    if (!s) this.status.set(uid, (s = { level: 0, held: 0, variant: 0, ski: false, vx: 0, vy: 0, snow: 0, snowAt: -1e9, ballAt: -1e9, hold: false, build: 0, bx: 0, by: 0, run: null, gate: -1 }));
     return s;
   }
 
@@ -217,7 +259,12 @@ export class Winter {
     const players = Array.from({ length: this.host.count() }, (_, i) => {
       const p = this.host.player(i)!;
       const s = this.st(p.uid);
-      return [s.level, s.held, s.variant, s.ski ? 1 : 0, s.snow, this.records[p.uid] ?? 0, s.hold ? 1 : 0, s.build];
+      const run = s.run;
+      return [
+        s.level, s.held, s.variant, s.ski ? 1 : 0, s.snow, this.records[p.uid] ?? 0, s.hold ? 1 : 0, s.build,
+        run ? run.route + 1 : 0, run ? Math.round(this.host.time() - run.at) : 0, run?.next ?? 0,
+        ...SKI_ROUTES.map((_, r) => this.skiRecords[`${r}:${p.uid}`] ?? 0),
+      ];
     });
     return { f: this.flags, t: this.tree, d: this.decor, m: this.men, s: this.sleds.map((q) => [q.rider, q.phase, q.phase === 3 ? Math.round(this.host.time() - q.at) : 0]), p: players };
   }
@@ -240,6 +287,7 @@ export class Winter {
         s.held = 0;
       }
       if (!this.on('rides')) s.ski = false;
+      if (!this.on('rides') || !this.on('valley')) s.run = null;
       if (!this.on('snowmen')) {
         s.snow = 0;
         s.hold = false;
@@ -294,6 +342,7 @@ export class Winter {
       s.level = 0;
       s.held = 0;
       s.ski = false;
+      s.run = null;
       s.vx = s.vy = 0;
       this.changed(false);
     }
@@ -304,8 +353,15 @@ export class Winter {
     const p = this.host.player(slot)!;
     const s = this.st(p.uid);
     const sec = dt / 1000;
+    // перед стартом гонки лыжи стоят
+    if (s.run && this.host.time() < s.run.at) {
+      s.vx = s.vy = 0;
+      return [p.x, p.y];
+    }
     const top = speed * SKI.speed;
-    const k = Math.min(1, sec * (p.pw > 0 ? SKI.grip : SKI.glide));
+    // ввод против хода - торможение «плугом»
+    const braking = p.pw > 0 && Math.cos(p.ang) * s.vx + Math.sin(p.ang) * s.vy < -0.3 * Math.hypot(s.vx, s.vy);
+    const k = Math.min(1, sec * (braking ? SKI.brake : p.pw > 0 ? SKI.grip : SKI.glide));
     s.vx += (Math.cos(p.ang) * top * p.pw - s.vx) * k;
     s.vy += (Math.sin(p.ang) * top * p.pw - s.vy) * k;
     if (inValley(p.x, p.y)) {
@@ -356,8 +412,73 @@ export class Winter {
     if (grown || stopped) this.changed(grown);
   }
 
+  /** Лыжные заезды: старт в воротах, ворота по порядку (между ними езжай как хочешь), финиш и рекорд. */
+  private runs() {
+    if (!this.on('valley') || !this.on('rides')) return;
+    for (let i = 0; i < this.host.count(); i++) {
+      const p = this.host.player(i)!;
+      const s = this.st(p.uid);
+      if (!s.ski || !p.online) continue;
+      const gate = SKI_GATES.findIndex((g) => near(p, g[0][0], g[0][1], SKI_GATE.start));
+      const entered = gate >= 0 && gate !== s.gate;
+      s.gate = gate;
+      const now = this.host.time();
+      if (entered && !(s.run && now < s.run.at)) {
+        s.run = { route: gate, next: 1, at: now };
+        this.changed(false);
+        continue;
+      }
+      const run = s.run;
+      if (!run || now < run.at) continue;
+      if (now - run.at > SKI_GATE.maxMs) {
+        s.run = null;
+        this.changed(false);
+        continue;
+      }
+      const gates = SKI_GATES[run.route];
+      const last = run.next === gates.length - 1;
+      const [x, y] = gates[run.next];
+      if (!near(p, x, y, last ? SKI_GATE.finish : SKI_GATE.check)) continue;
+      if (!last) {
+        run.next++;
+        this.changed(false);
+        continue;
+      }
+      const ms = Math.round(now - run.at);
+      const key = `${run.route}:${p.uid}`;
+      if (!this.skiRecords[key] || ms < this.skiRecords[key]) this.skiRecords[key] = ms;
+      this.host.emit('Xf', i, run.route, ms, this.skiRecords[key]);
+      s.run = null;
+      this.changed();
+    }
+  }
+
+  /** Гонка с напарником: оба на лыжах у одного старта, общий отсчёт. */
+  private race(slot: number, route: number): WinterResult {
+    const gate = SKI_GATES[route]?.[0];
+    if (!gate || !this.on('valley') || !this.on('rides')) return 'bad';
+    const crew: Status[] = [];
+    for (let i = 0; i < this.host.count(); i++) {
+      const p = this.host.player(i)!;
+      const s = this.st(p.uid);
+      const ready = p.online && s.ski && near(p, gate[0], gate[1], SKI_GATE.raceReach);
+      if (ready) crew.push(s);
+      else if (i === slot) return 'far';
+    }
+    if (crew.length < 2) return 'far';
+    const at = this.host.time() + SKI_GATE.countMs;
+    for (const s of crew) {
+      s.run = { route, next: 1, at };
+      s.gate = route;
+      s.vx = s.vy = 0;
+    }
+    this.changed(false);
+    return 'ok';
+  }
+
   step(dt: number) {
     this.build(dt);
+    this.runs();
     for (let i = 0; i < this.sleds.length; i++) {
       const q = this.sleds[i];
       if (q.rider < 0) continue;
@@ -423,6 +544,7 @@ export class Winter {
       case 'climb': return this.climb(slot, p, n);
       case 'hand': return this.hand(slot, p);
       case 'ski': return this.ski(slot, p);
+      case 'race': return this.race(slot, n);
       case 'sled': case 'haul': case 'go': case 'off': return this.sled(slot, p, op, n);
       case 'snow': return this.snow(slot, p);
       case 'ball': return this.ball(slot, p, arg);
@@ -559,6 +681,8 @@ export class Winter {
     if (!s.ski && (!this.on('rides') || !p.free || s.level || this.sledOf(slot) >= 0)) return 'bad';
     s.ski = !s.ski;
     s.vx = s.vy = 0;
+    s.run = null;
+    s.gate = -1;
     this.changed(false);
     return 'ok';
   }
@@ -573,6 +697,7 @@ export class Winter {
       const [x, y] = SLED_BASES[id];
       if (!near(p, x, y, SLED.reach)) return 'far';
       s.ski = false;
+      s.run = null;
       s.held = 0;
       s.hold = false;
       q.rider = slot;

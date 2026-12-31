@@ -2049,6 +2049,8 @@ export class KingdomRenderer {
     const bs = BODY_SCALE[p.body] ?? 1;
     c.scale(bs, (resting ? 0.78 : 0.86) * bs);
     if (dance) c.rotate(dance.tilt);
+    const lean = this.winter.lean(world, p);
+    if (lean) c.rotate(lean);
     drawKingdomSheep(c, p.skin, r * (resting ? 0.94 : 1), ang, resting ? 0 : p.phase, !seated && p.moving ? 1 : resting ? 0.1 : 0.25, this.dpr, now / 1000);
     if (p.hasArmor && !dead) drawWoolArmor(c, r * (resting ? 0.94 : 1), ang, resting ? 0 : p.phase, !seated && p.moving ? 1 : resting ? 0.1 : 0.25);
     if (!dead) drawWear(c, p.wear ?? 0, r * (resting ? 0.94 : 1), ang, resting ? 0 : p.phase, !seated && p.moving ? 1 : resting ? 0.1 : 0.25, now / 1000, p.moving || riding || !!dance || world.weather[0] !== 0);

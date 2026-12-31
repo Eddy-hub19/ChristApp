@@ -1,4 +1,4 @@
-import { BRANCH_SLOTS, DECOR_COST, GARLANDS, GIFTS, ORNAMENTS, SKI, SLED, SLED_BASES, SNOWMAN_PARTS, SNOW_MAX, TREE, TREE_COSTS, TREE_DONE, VALLEY, heightAt, inValley, winterBit, type WinterFeature } from "./config";
+import { BRANCH_SLOTS, DECOR_COST, GARLANDS, GIFTS, ORNAMENTS, SKI, SKI_GATE, SKI_GATES, SKI_ROUTES, SLED, SLED_BASES, SNOWMAN_PARTS, SNOW_MAX, TREE, TREE_COSTS, TREE_DONE, VALLEY, heightAt, inValley, winterBit, type WinterFeature } from "./config";
 
 export interface TreeState {
   stage: number;
@@ -17,7 +17,7 @@ interface View {
   m: number[][];
   /** Сани: [ездок, фаза, сколько мс длится спуск]. */
   s: number[][];
-  /** По слотам: [ступень, что в руках, вид, лыжи, снежки, рекорд мс]. */
+  /** По слотам: [ступень, что в руках, вид, лыжи, снежки, рекорд саней, держит снежок, снеговик, трасса+1, прошло мс, ворота, рекорды трасс x3]. */
   p: number[][];
 }
 
@@ -78,6 +78,11 @@ export class WinterClient {
   /** Торжественное зажжение: момент начала, 0 - не идёт. */
   showAt = 0;
   private vel = { x: 0, y: 0 };
+  /** Старт заезда по часам клиента, по слотам. */
+  private raceAt: number[] = [0, 0];
+  lastSki: { slot: number; route: number; ms: number; best: number; at: number } | null = null;
+  /** Когда свою овечку на лыжах последний раз резко тормозили (для брызг и звука). */
+  brakeAt = -1e9;
   /** Куда ведёт стрелка «Показать на карте»; гаснет на месте или по времени. */
   nav: { x: number; y: number; born: number } | null = null;
 
@@ -97,6 +102,7 @@ export class WinterClient {
     v.p.forEach((row, i) => {
       const was = before[i]?.[0] ?? 0;
       if (was !== row[0]) this.climbed[i] = { at: now, from: was };
+      if (row[8]) this.raceAt[i] = now - row[9];
     });
     v.s.forEach((q, i) => {
       if (q[1] === 3) this.runAt[i] = now - q[2];
@@ -123,6 +129,14 @@ export class WinterClient {
 
   ski(slot: number): boolean {
     return this.players[slot]?.[3] === 1;
+  }
+
+  /** Заезд по трассе: номер, прошедшее время (минус - отсчёт перед стартом) и следующие ворота. */
+  run(slot: number, now: number): { route: number; ms: number; gate: readonly [number, number] } | null {
+    const row = this.players[slot];
+    if (!row?.[8]) return null;
+    const route = row[8] - 1;
+    return { route, ms: now - this.raceAt[slot], gate: SKI_GATES[route][row[10]] };
   }
 
   /** Снежок в копытцах: главная кнопка действия бросает его. */
@@ -152,8 +166,11 @@ export class WinterClient {
   /** Накат на лыжах - та же формула, что на сервере. */
   skiStep(x: number, y: number, ang: number, pw: number, speed: number, dt: number): [number, number] {
     const top = speed * SKI.speed;
-    const k = Math.min(1, dt * (pw > 0 ? SKI.grip : SKI.glide));
     const v = this.vel;
+    // ввод против хода - торможение «плугом»
+    const braking = pw > 0 && Math.cos(ang) * v.x + Math.sin(ang) * v.y < -0.3 * Math.hypot(v.x, v.y);
+    if (braking && Math.hypot(v.x, v.y) > 90) this.brakeAt = performance.now();
+    const k = Math.min(1, dt * (braking ? SKI.brake : pw > 0 ? SKI.grip : SKI.glide));
     v.x += (Math.cos(ang) * top * pw - v.x) * k;
     v.y += (Math.sin(ang) * top * pw - v.y) * k;
     if (inValley(x, y)) {
@@ -218,6 +235,12 @@ export class WinterClient {
       hand: tree && !!held && !level && atLadder && !!partner && this.level(partner.slot) > 0 && !this.held(partner.slot)[0],
       replay: t.stage >= TREE_DONE && near(TREE.x, TREE.y, TREE.reach),
       ski: this.ski(slot),
+      run: this.players[slot]?.[8] ?? 0,
+      skiBest: SKI_ROUTES.map((_, r) => this.players[slot]?.[11 + r] ?? 0),
+      /** Напарник на лыжах у того же старта: можно ехать наперегонки. */
+      raceRoute: partner && this.ski(slot) && this.ski(partner.slot) && this.on("rides") && this.on("valley")
+        ? SKI_GATES.findIndex((g) => near(g[0][0], g[0][1], SKI_GATE.raceReach) && Math.hypot(partner.x - g[0][0], partner.y - g[0][1]) <= SKI_GATE.raceReach)
+        : -1,
       canSki: this.on("rides") && !level && sled < 0,
       sledNear: this.on("rides") && this.on("valley") && sled < 0 && !level ? SLED_BASES.findIndex(([x, y], i) => near(x, y, SLED.reach) && (this.sleds[i]?.[0] ?? -1) < 0) : -1,
       sledPhase: sled >= 0 ? this.sleds[sled][1] : -1,

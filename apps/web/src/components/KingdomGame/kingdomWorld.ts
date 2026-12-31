@@ -3823,6 +3823,10 @@ export class KingdomWorld {
       case "Xd":
         this.onWinter?.("stage");
         break;
+      case "Xf":
+        this.winter.lastSki = { slot: e[1] as number, route: e[2] as number, ms: e[3] as number, best: e[4] as number, at: now };
+        this.onWinter?.("finish");
+        break;
       case "Xe":
         this.winter.lastRun = { slot: e[1] as number, ms: e[2] as number, best: e[3] as number, at: now };
         this.onWinter?.("finish");
@@ -4667,7 +4671,8 @@ export class KingdomWorld {
         p.x += dx * k;
         p.y += dy * k;
       } else if (p.slot === this.you && this.winter.ski(p.slot) && !p.flying) {
-        const still = !p.online || p.stunned || p.hp <= 0;
+        // перед стартом гонки лыжи стоят
+        const still = !p.online || p.stunned || p.hp <= 0 || (this.winter.run(p.slot, now)?.ms ?? 0) < 0;
         if (still) this.winter.stopSki();
         const pw = still ? 0 : this.inputPw;
         const [nx, ny] = this.winter.skiStep(p.x, p.y, this.inputAng, pw, this.speed, dt);

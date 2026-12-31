@@ -1,6 +1,7 @@
 /** Река, берега, лодка, поплавок и следы лис: всё рисуется на клиенте, на сервере ничего из этого нет. */
 import { BAY, SEA, BOAT, DOCK_SITE, FOX_PIER, LANDING, ISO_X, ISO_Y, NAV, PIER, RIVER, TERRITORIES, darknessOf, inWater, insideRects, landingGeom, nearestWater, openLandings, riverRects, warmthOf, type Pier, type Rect } from "./kingdomMap";
 import type { KingdomWorld, PlayerView } from "./kingdomWorld";
+import { VALLEY } from "./winter/config";
 
 export type Proj = (x: number, y: number) => { X: number; Y: number };
 
@@ -540,10 +541,13 @@ function seaRipples(c: CanvasRenderingContext2D, ox: number, oy: number, sx: num
 }
 
 /** Стена тумана на краю мира: видно, где море кончается. */
-function seaFog(c: CanvasRenderingContext2D, P: Proj, zoom: number, W: number, H: number, t: number, night: number) {
+function seaFog(c: CanvasRenderingContext2D, P: Proj, zoom: number, W: number, H: number, t: number, night: number, valley: boolean) {
   const tone = night > 0.5 ? "120,140,165" : "225,238,242";
   const R = 190 * zoom;
+  // Снежная долина уходит западнее моря: стена тумана отодвигается за её лес
+  const west = valley ? VALLEY.rect.x0 - 160 : SEA.x0;
   const puff = (x: number, y: number, i: number) => {
+    if (valley && x > VALLEY.rect.x0 - 100 && x < VALLEY.rect.x1 && y > VALLEY.rect.y0 - 100 && y < VALLEY.rect.y1 + 100) return;
     // восточный край проходит вплотную к дальним островам: туман не ложится на сушу
     if (TERRITORIES.some((tr) => x > tr.rect.x0 - 150 && x < tr.rect.x1 + 150 && y > tr.rect.y0 - 150 && y < tr.rect.y1 + 150)) return;
     const q = P(x + Math.sin(t * 0.21 + i) * 26, y + Math.cos(t * 0.17 + i * 2) * 26);
@@ -555,12 +559,12 @@ function seaFog(c: CanvasRenderingContext2D, P: Proj, zoom: number, W: number, H
     c.fillRect(q.X - R, q.Y - R, R * 2, R * 2);
   };
   let i = 0;
-  for (let x = SEA.x0; x <= SEA.x1; x += 170) {
+  for (let x = west; x <= SEA.x1; x += 170) {
     puff(x, SEA.y0 - 60, i++);
     puff(x, SEA.y1 + 60, i++);
   }
   for (let y = SEA.y0 + 170; y < SEA.y1; y += 170) {
-    puff(SEA.x0 - 60, y, i++);
+    puff(west - 60, y, i++);
     puff(SEA.x1 + 60, y, i++);
   }
 }
@@ -666,7 +670,7 @@ export function drawRiver(c: CanvasRenderingContext2D, P: Proj, zoom: number, W:
   }
   if (world.chapter >= BAY.chapter) seaRipples(c, zero.X, zero.Y, sx, sy, zoom, W, H, t, rects, world.chapter, rippleStride);
   c.stroke();
-  if (world.chapter >= BAY.chapter) seaFog(c, P, zoom, W, H, t, night);
+  if (world.chapter >= BAY.chapter) seaFog(c, P, zoom, W, H, t, night, world.winter.on("valley"));
   // пена вдоль островов: у дальних краёв на линии берега, у передних - у подножия обрыва
   c.strokeStyle = `rgba(230,250,244,${(0.5 - night * 0.25) * alpha})`;
   c.lineWidth = 2.2 * zoom;

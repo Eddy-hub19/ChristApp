@@ -49,6 +49,12 @@ export function snowStep() {
   burst(bus.c, bus.out, t + 0.035, 3200, 1.4, 0.035, 0.008, 0.08);
 }
 
+/** Резкое торможение лыж: короткое шипение снега. */
+export function snowBrake() {
+  const bus = audioBus("effects");
+  if (bus) burst(bus.c, bus.out, bus.c.currentTime, 2900, 0.6, 0.14, 0.03, 0.42);
+}
+
 export function winterSound(kind: "throw" | "stage" | "lit" | "finish") {
   const bus = audioBus("effects");
   if (!bus) return;
@@ -72,7 +78,7 @@ const CAROL: [number | null, number][] = [
 /** Фон сезона: ветер, скольжение полозьев и колядка у ели. Вызывать несколько раз в секунду. */
 export class WinterAmbience {
   private wind: { src: AudioBufferSourceNode; gain: GainNode; filter: BiquadFilterNode } | null = null;
-  private slide: { src: AudioBufferSourceNode; gain: GainNode } | null = null;
+  private slide: { src: AudioBufferSourceNode; gain: GainNode; filter: BiquadFilterNode } | null = null;
   private note = 0;
   private nextAt = 0;
 
@@ -101,7 +107,9 @@ export class WinterAmbience {
       this.wind.filter.frequency.setTargetAtTime(380 + 160 * Math.sin(t / 4.7), t, 0.8);
     } else this.wind?.gain.gain.setTargetAtTime(0, t, 0.3);
     if (s.slide > 0) this.slide ??= loop(2600, "bandpass");
-    this.slide?.gain.gain.setTargetAtTime(0.07 * s.slide, t, 0.12);
+    this.slide?.gain.gain.setTargetAtTime(0.08 * s.slide, t, 0.12);
+    // чем быстрее, тем звонче скольжение
+    this.slide?.filter.frequency.setTargetAtTime(1500 + 1800 * s.slide, t, 0.15);
     if (s.music <= 0) {
       this.note = 0;
       this.nextAt = 0;
