@@ -986,6 +986,7 @@
       "blockedTitle": "Blocked"
     },
     "flockMap": {
+      "valley": {"title": "Frost Valley map", "enabled": "Map enabled", "on": "In rotation", "off": "Unavailable", "from": "From", "to": "To", "yearRound": "All year", "save": "Save", "note": "Empty period means all year. Once disabled, new players don't join this map; running matches finish. The Kingdom winter season doesn't affect it.", "invalid": "Start must be before the end."},
       "title": "Flock map",
       "current": "Now: {map}",
       "changes": "Changes for new players at {time}",

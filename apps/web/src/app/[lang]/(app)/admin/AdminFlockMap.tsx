@@ -3,13 +3,14 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import { setAdminFlockNextMap, type AdminFlockMaps, type AdminProcesses } from "@/lib/queries/adminQueries";
+import AdminFrostValley from "./AdminFrostValley";
 import { cx } from "./hub/ui";
 import s from "./hub/hub.module.scss";
 
 /** Номер = id карты на сервере. Выбирать можно только зимние карты (как в лобби игры). */
-const MAP_KEYS = ["meadow", "grove", "frost", "volcano", "lake", "night", "sky", "coliseum", "candy", "treasure", "terraces", "terraces", "swamp", "snowvillage", "bethlehem", "snowfight"] as const;
+const MAP_KEYS = ["meadow", "grove", "frost", "volcano", "lake", "night", "sky", "coliseum", "candy", "treasure", "terraces", "terraces", "swamp", "snowvillage", "bethlehem", "snowfight", "frostvalley"] as const;
 const NIGHT_ID = 5;
-const WINTER_MAP_IDS = new Set([2, 13, 14]);
+const WINTER_MAP_IDS = new Set([2, 13, 14, 16]);
 const PICKABLE_MAPS = MAP_KEYS.map((k, id) => ({ k, id })).filter((m) => WINTER_MAP_IDS.has(m.id));
 
 type Arena = Pick<AdminProcesses["games"]["flock"]["arenas"][number], "id" | "mode" | "mapId" | "mapChangesAt">;
@@ -55,6 +56,7 @@ export default function AdminFlockMap({ arenas, maps }: { arenas: Arena[]; maps?
           {t("recreateEmpty")}
         </button>
       </div>
+      <AdminFrostValley />
     </div>
   );
 }
