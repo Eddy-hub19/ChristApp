@@ -3809,14 +3809,14 @@ export class KingdomWorld {
         if (was !== this.winter.on("valley")) this.walk = this.walkFor(this.gateOpen);
         break;
       }
-      case "Xh":
+      case "Xm":
         this.winter.festive.move(e[1] as number, e[2] as number, e[3] as number, now);
         break;
-      case "Xg":
+      case "Xn":
         this.winter.festive.gifts.push({ from: e[1] as number, to: e[2] as number, color: e[3] as number, item: e[4] as number, born: now });
         this.onWinter?.("stage");
         break;
-      case "Xk":
+      case "Xo":
         this.onWinter?.("finish");
         break;
       case "Xs":

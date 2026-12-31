@@ -127,7 +127,7 @@ export class Festive {
     if (!this.host.on('sleigh') || !h) return;
     const roles = this.sleigh.step(dt);
     if (this.sleigh.moving) {
-      this.host.emit('Xh', Math.round(h.x), Math.round(h.y), Math.round((h.ang * 180) / Math.PI));
+      this.host.emit('Xm', Math.round(h.x), Math.round(h.y), Math.round((h.ang * 180) / Math.PI));
       this.host.dirty();
     }
     if (roles) this.host.changed();
@@ -179,7 +179,7 @@ export class Festive {
     if (id === ITEM.sleigh) this.sleigh.build();
     else if (treat) this.treats.set(p.uid, { item: id, until: this.host.time() + TREAT_MS });
     else this.add(p.uid, id, 1);
-    this.host.emit('Xk', slot, id);
+    this.host.emit('Xo', slot, id);
     this.host.changed();
     return 'ok';
   }
@@ -199,7 +199,7 @@ export class Festive {
     const surprise = SURPRISES[this.gifts++ % SURPRISES.length];
     this.add(p.uid, item, -1);
     this.add(this.host.player(to)!.uid, surprise, 1);
-    this.host.emit('Xg', slot, to, color, surprise);
+    this.host.emit('Xn', slot, to, color, surprise);
     this.host.changed();
     return 'ok';
   }
