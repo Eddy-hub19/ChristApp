@@ -2,8 +2,9 @@
 import { ISO_X, ISO_Y, SITES, SOLID_RADIUS, TERRITORIES, inWater, insideRects } from "../kingdomMap";
 import type { Layer, Sprite } from "../kingdomSprites";
 import type { KingdomWorld, PlayerView } from "../kingdomWorld";
-import { PLAZA_R, RESORT, ROUTE_COLORS, SLED_BASES, SNOWMAN_PARTS, TREE, TREE_DONE, TREE_SCALE, VALLEY, heightAt } from "./config";
+import { PLAZA_R, ROUTE_COLORS, SLED_BASES, SNOWMAN_PARTS, TREE, TREE_DONE, TREE_SCALE, VALLEY, heightAt } from "./config";
 import * as resort from "./resort";
+import { FestiveView } from "./festiveView";
 import { CORNERS, Plaza, post } from "./plaza";
 import * as scene from "./scene";
 import { Snowfall, Tracks, drawFloes, garlandPoints, noise, snowLayer, snowSprite } from "./snow";
@@ -28,7 +29,7 @@ export interface WinterQuality {
   flakes: number;
 }
 
-type Item = { kind: "guest" | "post" | "ladder" | "tree" | "decor" | "man" | "sled" | "prop" | "ghost"; i: number; x: number; y: number };
+type Item = { kind: "guest" | "post" | "ladder" | "tree" | "decor" | "man" | "sled" | "prop" | "ghost" | "stall" | "sleigh"; i: number; x: number; y: number };
 
 /** Сколько длится волна зажжения, мс. */
 export const LIGHT_UP_MS = 9000;
@@ -51,7 +52,7 @@ export class WinterView {
   /** Как движется каждая овечка: для наклона на поворотах и брызг при резком торможении. */
   private motion: ({ x: number; y: number; ang: number; at: number; speed: number; lean: number; burst: number } | undefined)[] = [];
   private bursts: { x: number; y: number; born: number }[] = [];
-  private aurora: HTMLCanvasElement | null = null;
+  private festive = new FestiveView();
   private layers = new WeakMap<Layer, Layer>();
   private tree = new scene.TreeCache();
   private plaza = new Plaza();
@@ -113,9 +114,12 @@ export class WinterView {
     for (const p of world.players) {
       if (!p || !p.online || p.flying) continue;
       const sled = w.sledOf(p.slot);
-      this.tracks.step(p.slot, p.x, p.y, sled >= 0 ? 2 : w.ski(p.slot) ? 1 : 0, now);
+      if (!w.festive.rides(p.slot)) this.tracks.step(p.slot, p.x, p.y, sled >= 0 ? 2 : w.ski(p.slot) ? 1 : 0, now);
       this.move(world, p, now);
     }
+    // полозья пассажирских саней (третий «ездок» после двух овечек)
+    const sleigh = w.on("sleigh") ? w.festive.sleigh : null;
+    if (sleigh) this.tracks.step(2, sleigh.x, sleigh.y, 2, now);
     this.tracks.draw(h.c, h.pt, h.zoom, h.W, h.H, now);
     this.nextGate(world, now);
   }
@@ -198,6 +202,7 @@ export class WinterView {
       if (p.X < -margin || p.Y < -margin || p.X > h.W + margin || p.Y > h.H + margin * 2.6) return;
       add(depth, this.items.push({ kind, i, x, y }) - 1);
     };
+    this.festive.collect(world, (kind, i, x, y, depth) => push(kind, i, x, y, depth));
     // жители сходятся посмотреть на огни
     if (w.showAt) for (let i = 0; i < GUESTS; i++) {
       const [x, y] = guestSpot(i, h.now() - w.showAt);
@@ -264,6 +269,7 @@ export class WinterView {
         // начатый, но ещё без первого кома: горка снега
         if (m[3] < 1) scene.puff(h.c, X, Y - 4 * z, z, 0.15, 14 * z);
         scene.snowman(h.c, X, Y, z, m[3], m[4]);
+        this.festive.extras(e, X, Y, m[5] ?? 0);
         const age = e.now - (w.grownAt.get(m[0]) ?? -1e9);
         if (age < 600) scene.puff(h.c, X, Y - (16 + Math.min(m[3], 3) * 14) * z, z, age / 600, 24 * z);
         break;
@@ -290,6 +296,10 @@ export class WinterView {
         scene.sled(h.c, X, Y, z, dir, it.i);
         break;
       }
+      case "stall":
+      case "sleigh":
+        this.festive.draw(e, world, it.kind, it.i, X, Y, h.pt, world.marketOpen(performance.now()));
+        break;
       case "prop": {
         this.prop(scene.PROPS[it.i], X, Y, it.i);
         break;
@@ -383,6 +393,7 @@ export class WinterView {
     const w = world.winter;
     const cheer = this.cheer(world, p, now);
     if (w.sledOf(p.slot) >= 0) return 13;
+    if (w.festive.rides(p.slot)) return 20;
     const k = w.climb(p.slot, now);
     if (k <= 0) {
       // получила снежком - смешно подпрыгивает; лепит - приседает и выпрямляется
@@ -404,7 +415,7 @@ export class WinterView {
     const { c, z, now } = this.env;
     const dir = screenDir(p.ang);
     if (p.moving) scene.spray(c, X, Y + 9 * z, z, dir, 0.6, now);
-    scene.skis(c, X, Y, z, dir, p.moving, p.phase);
+    scene.skis(c, X, Y, z, dir, p.moving, p.phase, world.winter.festive.paintedSkis(p.slot));
   }
 
   /** То, что овечка несёт, и попадание снежком. */
@@ -412,6 +423,7 @@ export class WinterView {
     const w = world.winter;
     const { c, z, now } = this.env;
     const [held, variant] = w.held(p.slot);
+    this.festive.over(this.env, world, p, X, Y, r);
     if (held === 1) scene.ornament(c, X + r * 0.95, Y - r * 0.35, 8 * z, variant);
     else if (held === 2) {
       c.strokeStyle = "#e8c66a";
@@ -481,6 +493,7 @@ export class WinterView {
       const p = this.host.pt(s.x, s.y);
       scene.puff(c, p.X, p.Y - 20 * z, z, k, 34 * z);
     }
+    this.festive.gifts(this.env, world, this.host.pt);
     for (let i = this.bursts.length - 1; i >= 0; i--) {
       const s = this.bursts[i];
       const k = (now - s.born) / 420;
@@ -502,46 +515,13 @@ export class WinterView {
       c.fillStyle = `rgba(150,190,255,${(0.06 + world.nightK * 0.05).toFixed(3)})`;
       c.fillRect(0, 0, h.W, h.H);
     }
-    this.northernLights(world, now);
+    this.festive.sky(c, world, now, h.pt, h.zoom, h.W, h.H);
     // во время зажжения ели снег идёт всегда
     const show = w.showAt > 0;
     if (q.flakes > 0 && (w.on("snowfall") || show)) {
       const area = Math.min(1.4, (h.W * h.H) / 1_000_000);
       this.snowfall.draw(c, h.W, h.H, Math.round(Math.max(60, q.flakes) * area), now, dt, h.camSx, h.camSy);
     } else this.snowfall.clear();
-  }
-
-  /** Северное сияние: ночью в дальнем лесу, у хижины ярче всего. */
-  private northernLights(world: KingdomWorld, now: number) {
-    const me = world.me;
-    if (!me || !world.winter.on("valley") || world.nightK < 0.25 || me.x > -1800) return;
-    const h = this.host;
-    const c = h.c;
-    const power = world.nightK * Math.min(1, (-1800 - me.x) / (-1800 - RESORT.x));
-    if (!this.aurora) {
-      // одна полоса-градиент на все ленты
-      const cv = (this.aurora = document.createElement("canvas"));
-      cv.width = 1;
-      cv.height = 64;
-      const g = cv.getContext("2d")!;
-      const fade = g.createLinearGradient(0, 0, 0, 64);
-      fade.addColorStop(0, "rgba(150,110,255,0)");
-      fade.addColorStop(0.35, "rgba(120,140,255,0.55)");
-      fade.addColorStop(0.75, "rgba(70,255,180,0.8)");
-      fade.addColorStop(1, "rgba(70,255,180,0)");
-      g.fillStyle = fade;
-      g.fillRect(0, 0, 1, 64);
-    }
-    const t = now / 2600;
-    c.save();
-    c.globalCompositeOperation = "lighter";
-    for (let band = 0; band < 3; band++)
-      for (let x = 0; x < h.W; x += 14) {
-        const wave = Math.sin(x / 190 + t * (1 + band * 0.3) + band * 2) + Math.sin(x / 67 - t * 1.7) * 0.35;
-        c.globalAlpha = Math.max(0, power * (0.16 + 0.1 * Math.sin(x / 43 + t * 3 + band)));
-        c.drawImage(this.aurora, x, band * 26 + wave * 22 - 10, 14, h.H * 0.22);
-      }
-    c.restore();
   }
 
   /** Высота рельефа в точке (экранные единицы): по ней поднимаются овечки, сани и камера. */

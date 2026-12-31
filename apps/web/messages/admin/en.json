@@ -159,7 +159,7 @@
     "active": "Season is running",
     "inactive": "Season is not running",
     "nothing": "No winter mechanics right now",
-    "feature": {
+    "feature": { "fair": "Christmas fair", "aurora": "Northern lights", "sleigh": "Passenger sleigh",
       "look": "Winter map look",
       "snowfall": "Snowfall",
       "festive": "Festive decorations",

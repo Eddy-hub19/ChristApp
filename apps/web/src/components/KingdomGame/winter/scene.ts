@@ -297,6 +297,17 @@ export function decorItem(e: Env, type: number, X: number, Y: number, id: number
   const { c, z, now } = e;
   ell(c, X, Y + 2 * z, 18 * z, 7 * z, "rgba(40,70,110,0.2)");
   if (type === 4) return lantern(e, X, Y, id);
+  if (type === 5) {
+    line(c, [X, Y, X, Y - 26 * z], "#7a5434", 3 * z);
+    ornament(c, X, Y - 32 * z, 9 * z, id % 24);
+    return;
+  }
+  if (type === 6) {
+    line(c, [X, Y, X, Y - 30 * z], "#7a5434", 3 * z);
+    star(c, X, Y - 38 * z, 11 * z);
+    if (e.night > 0.1) e.glow(X, Y - 38 * z, 26 * z, "255,220,110", 0.5 * e.night);
+    return;
+  }
   if (type === 3) {
     gift(c, X - 9 * z, Y, 9 * z, id);
     gift(c, X + 10 * z, Y + 3 * z, 7 * z, id + 1);
@@ -415,13 +426,14 @@ export function sled(c: C, X: number, Y: number, z: number, dir: number, index: 
 }
 
 /** Лыжи под копытцами и палки. */
-export function skis(c: C, X: number, Y: number, z: number, dir: number, moving: boolean, phase: number) {
+export function skis(c: C, X: number, Y: number, z: number, dir: number, moving: boolean, phase: number, painted = false) {
   const ux = Math.cos(dir), uy = Math.sin(dir) * 0.6;
   for (const s of [-1, 1]) {
     const ox = -uy * s * 10 * z, oy = ux * s * 7 * z;
     const push = moving ? Math.sin(phase + (s > 0 ? Math.PI : 0)) * 5 * z : 0;
     const x = X + ox + ux * push, y = Y + oy + uy * push + 9 * z;
-    line(c, [x - ux * 26 * z, y - uy * 26 * z, x + ux * 24 * z, y + uy * 24 * z, x + ux * 30 * z, y + uy * 30 * z - 5 * z], s > 0 ? "#d4483f" : "#b83a33", 3.6 * z);
+    line(c, [x - ux * 26 * z, y - uy * 26 * z, x + ux * 24 * z, y + uy * 24 * z, x + ux * 30 * z, y + uy * 30 * z - 5 * z], painted ? "#e2b23c" : s > 0 ? "#d4483f" : "#b83a33", 3.6 * z);
+    if (painted) line(c, [x - ux * 14 * z, y - uy * 14 * z, x + ux * 12 * z, y + uy * 12 * z], "#2f7a55", 1.6 * z);
     // палки: замах вперёд с подъёмом, толчок назад
     const swing = moving ? Math.sin(phase * 0.55 + (s > 0 ? 0 : 0.5)) : -0.3;
     const tx = X + s * 25 * z + ux * swing * 17 * z;

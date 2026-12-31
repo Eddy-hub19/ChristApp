@@ -55,6 +55,14 @@ export function snowBrake() {
   if (bus) burst(bus.c, bus.out, bus.c.currentTime, 2900, 0.6, 0.14, 0.03, 0.42);
 }
 
+/** Тихие бубенцы пассажирских саней. */
+export function sleighBells() {
+  const bus = audioBus("effects");
+  if (!bus) return;
+  const t = bus.c.currentTime;
+  for (const [f, d] of [[2350, 0], [2800, 0.07], [2100, 0.13]]) bell(bus.c, bus.out, t + d, f, 0.025, 0.25);
+}
+
 export function winterSound(kind: "throw" | "stage" | "lit" | "finish") {
   const bus = audioBus("effects");
   if (!bus) return;

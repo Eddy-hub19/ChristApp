@@ -1,3 +1,4 @@
+import { Festive, type FestiveView } from "./festive";
 import { BRANCH_SLOTS, DECOR_COST, GARLANDS, GIFTS, ORNAMENTS, SKI, SKI_GATE, SKI_GATES, SKI_ROUTES, SLED, SLED_BASES, SNOWMAN_PARTS, SNOW_MAX, TREE, TREE_COSTS, TREE_DONE, VALLEY, heightAt, inValley, winterBit, type WinterFeature } from "./config";
 
 export interface TreeState {
@@ -54,6 +55,8 @@ export function treeCard(t: TreeState) {
 /** Зимнее состояние клиента: то, что прислал сервер, и местные анимации. */
 export class WinterClient {
   flags = 0;
+  /** Ярмарка, сани и сияние. */
+  readonly festive = new Festive();
   tree: TreeState = EMPTY.t;
   decor: number[][] = [];
   men: number[][] = [];
@@ -93,6 +96,7 @@ export class WinterClient {
   apply(json: string | object | undefined, now: number) {
     const v = (typeof json === "string" ? JSON.parse(json) : (json ?? EMPTY)) as View;
     const before = this.players;
+    this.festive.apply(v as FestiveView, now);
     this.flags = v.f;
     this.tree = v.t;
     this.decor = v.d;
@@ -160,7 +164,7 @@ export class WinterClient {
 
   /** Позицию ведёт сервер: лестница и сани. Клиент её не предсказывает. */
   holds(slot: number): boolean {
-    return this.level(slot) > 0 || this.sledOf(slot) >= 0;
+    return this.level(slot) > 0 || this.sledOf(slot) >= 0 || this.festive.rides(slot);
   }
 
   /** Накат на лыжах - та же формула, что на сервере. */
@@ -241,7 +245,10 @@ export class WinterClient {
       raceRoute: partner && this.ski(slot) && this.ski(partner.slot) && this.on("rides") && this.on("valley")
         ? SKI_GATES.findIndex((g) => near(g[0][0], g[0][1], SKI_GATE.raceReach) && Math.hypot(partner.x - g[0][0], partner.y - g[0][1]) <= SKI_GATE.raceReach)
         : -1,
-      canSki: this.on("rides") && !level && sled < 0,
+      canSki: this.on("rides") && !level && sled < 0 && !this.festive.rides(slot) && !this.festive.pulls(slot),
+      bag: this.festive.bag[slot] ?? {},
+      fairFeature: this.on("fair"),
+      sleighAt: this.on("sleigh") && this.festive.sleigh ? ([Math.round(this.festive.sleigh.tx), Math.round(this.festive.sleigh.ty)] as const) : null,
       sledNear: this.on("rides") && this.on("valley") && sled < 0 && !level ? SLED_BASES.findIndex(([x, y], i) => near(x, y, SLED.reach) && (this.sleds[i]?.[0] ?? -1) < 0) : -1,
       sledPhase: sled >= 0 ? this.sleds[sled][1] : -1,
       sledTime: sled >= 0 && this.sleds[sled][1] === 3 ? this.runAt[sled] : 0,

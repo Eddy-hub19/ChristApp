@@ -8,7 +8,7 @@ import { useAdminAccess } from "@/lib/queries/adminAccess";
 import { Badge, Card, QueryState, cx } from "../hub/ui";
 import s from "../hub/hub.module.scss";
 
-const FEATURES = ["look", "snowfall", "festive", "tree", "valley", "rides", "snowmen", "decor"] as const;
+const FEATURES = ["look", "snowfall", "festive", "tree", "valley", "rides", "snowmen", "decor", "fair", "aurora", "sleigh"] as const;
 type Feature = (typeof FEATURES)[number];
 type Settings = { enabled: boolean; startsAt: string | null; endsAt: string | null; features: Record<Feature, boolean> };
 type View = { settings: Settings; active: boolean; flags: number };

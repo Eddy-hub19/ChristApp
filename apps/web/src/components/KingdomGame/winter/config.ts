@@ -1,5 +1,5 @@
 /** Зеркало backend/src/kingdom/kingdom.winter.ts и kingdom.season.ts: координаты и размеры должны совпадать. */
-export const WINTER_FEATURES = ['look', 'snowfall', 'festive', 'tree', 'valley', 'rides', 'snowmen', 'decor'] as const;
+export const WINTER_FEATURES = ['look', 'snowfall', 'festive', 'tree', 'valley', 'rides', 'snowmen', 'decor', 'fair', 'aurora', 'sleigh'] as const;
 export type WinterFeature = (typeof WINTER_FEATURES)[number];
 export const winterBit = (f: WinterFeature) => 1 << WINTER_FEATURES.indexOf(f);
 

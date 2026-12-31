@@ -3,6 +3,8 @@
  * Координаты и размеры повторяет клиент (winter/config.ts). Прогресс (`PersistedWinter`) переживает выключение сезона.
  * По сети идут только изменения состояния; снежинки, следы и огоньки клиент рисует сам.
  */
+import { DECOR_ITEM, inFair } from './kingdom.fair';
+import { Festive, type FestiveRoomHost, type FestiveSaved } from './kingdom.festive';
 import { winterBit, type WinterFeature } from './kingdom.season';
 
 export const VALLEY = {
@@ -55,7 +57,7 @@ export const THROW = { range: 340, width: 46, aim: 0.35, cooldownMs: 900 } as co
 
 export type HeldKind = 0 | 1 | 2 | 3 | 4; // пусто, игрушка, гирлянда, подарок, звезда
 
-export interface PersistedWinter {
+export interface PersistedWinter extends FestiveSaved {
   tree?: { stage: number; have: Record<string, number>; orn: number[][]; gar: number; gifts: number[]; litAt: number };
   decor?: number[][];
   men?: number[][];
@@ -77,7 +79,7 @@ export interface WinterPlayer {
   free: boolean;
 }
 
-export interface WinterHost {
+export interface WinterHost extends FestiveRoomHost {
   time: () => number;
   wallNow: () => number;
   player: (slot: number) => WinterPlayer | undefined;
@@ -210,7 +212,35 @@ export class Winter {
   private status = new Map<string, Status>();
   private sleds: Sled[] = SLED_BASES.map(() => ({ rider: -1, phase: 0, s: 0, u: 0, v: 0, at: 0 }));
 
-  constructor(private readonly host: WinterHost) {}
+  /** Ярмарка, сани и сияние. */
+  readonly festive: Festive;
+
+  constructor(private readonly host: WinterHost) {
+    this.festive = new Festive({
+      open: () => host.open(),
+      clock: () => host.clock(),
+      seed: () => host.seed(),
+      sleighClear: (x, y) => host.sleighClear(x, y),
+      carry: (slot, cargo, put, room) => host.carry(slot, cargo, put, room),
+      time: () => host.time(),
+      count: () => host.count(),
+      player: (slot) => host.player(slot),
+      move: (slot, x, y) => host.move(slot, x, y),
+      spend: (slot, cost) => host.spend(slot, cost),
+      emit: (...e) => host.emit(...e),
+      dirty: () => host.dirty(),
+      on: (f) => this.on(f),
+      changed: (save) => this.changed(save),
+      snowmen: () => this.men,
+      busy: (slot) => this.sledOf(slot) >= 0 || this.st(host.player(slot)!.uid).level > 0,
+      calm: (slot) => {
+        const s = this.st(host.player(slot)!.uid);
+        s.ski = s.hold = false;
+        s.build = 0;
+        s.run = null;
+      },
+    });
+  }
 
   load(saved: PersistedWinter | undefined) {
     if (!saved) return;
@@ -220,6 +250,10 @@ export class Winter {
     this.men = (saved.men ?? []).map((d) => [...d]).filter((m) => m[3] > 0);
     this.records = { ...saved.rec };
     this.skiRecords = { ...saved.ski };
+    this.festive.load(saved);
+    // то, что стояло там, где теперь ярмарка, отодвигаем от прилавков
+    for (const [list, i] of [[this.decor, 2], [this.men, 1]] as const)
+      for (const q of list) if (inFair(q[i], q[i + 1])) [q[i], q[i + 1]] = [q[i] + 60, q[i + 1] + 60];
     // украшения и снеговики, оказавшиеся на площади, отодвигаются за её край
     for (const [list, i] of [[this.decor, 2], [this.men, 1]] as const)
       for (const q of list) {
@@ -234,7 +268,8 @@ export class Winter {
   serialize(): PersistedWinter | undefined {
     const t = this.tree;
     const used = t.stage > 0 || Object.keys(t.have).length > 0;
-    if (!used && !this.decor.length && !this.men.length && !Object.keys(this.records).length && !Object.keys(this.skiRecords).length) return undefined;
+    const festive = this.festive.serialize();
+    if (!used && !this.decor.length && !this.men.length && !Object.keys(this.records).length && !Object.keys(this.skiRecords).length && !Object.keys(festive).length) return undefined;
     return {
       tree: used ? { stage: t.stage, have: { ...t.have }, orn: t.orn.map((o) => [...o]), gar: t.gar, gifts: [...t.gifts], litAt: t.litAt } : undefined,
       decor: this.decor.length ? this.decor.map((d) => [...d]) : undefined,
@@ -242,6 +277,7 @@ export class Winter {
       rec: Object.keys(this.records).length ? { ...this.records } : undefined,
       ski: Object.keys(this.skiRecords).length ? { ...this.skiRecords } : undefined,
       next: this.next,
+      ...festive,
     };
   }
 
@@ -266,7 +302,7 @@ export class Winter {
         ...SKI_ROUTES.map((_, r) => this.skiRecords[`${r}:${p.uid}`] ?? 0),
       ];
     });
-    return { f: this.flags, t: this.tree, d: this.decor, m: this.men, s: this.sleds.map((q) => [q.rider, q.phase, q.phase === 3 ? Math.round(this.host.time() - q.at) : 0]), p: players };
+    return { f: this.flags, t: this.tree, d: this.decor, m: this.men, s: this.sleds.map((q) => [q.rider, q.phase, q.phase === 3 ? Math.round(this.host.time() - q.at) : 0]), p: players, ...this.festive.view() };
   }
 
   private changed(save = true) {
@@ -295,6 +331,7 @@ export class Winter {
       }
     }
     for (let i = 0; i < this.sleds.length; i++) if (!this.on('rides') || !this.on('valley')) this.release(i);
+    this.festive.apply();
     this.host.walkChanged();
     if (wasValley && !this.on('valley')) for (let i = 0; i < this.host.count(); i++) {
       const p = this.host.player(i)!;
@@ -310,7 +347,7 @@ export class Winter {
   /** Овечка на лестнице или в санях: обычное движение и нападения на неё не действуют. */
   holds(slot: number): boolean {
     const p = this.host.player(slot);
-    return !!p && (this.st(p.uid).level > 0 || this.sledOf(slot) >= 0);
+    return !!p && (this.st(p.uid).level > 0 || this.sledOf(slot) >= 0 || this.festive.sleigh.rider === slot);
   }
 
   skiing(slot: number): boolean {
@@ -336,6 +373,7 @@ export class Winter {
     const s = this.st(p.uid);
     const i = this.sledOf(slot);
     if (i >= 0) this.release(i);
+    this.festive.onOffline(slot);
     if (s.level || s.held || s.ski || s.hold || s.build || i >= 0) {
       s.hold = false;
       s.build = 0;
@@ -479,6 +517,7 @@ export class Winter {
   step(dt: number) {
     this.build(dt);
     this.runs();
+    this.festive.step(dt);
     for (let i = 0; i < this.sleds.length; i++) {
       const q = this.sleds[i];
       if (q.rider < 0) continue;
@@ -552,6 +591,7 @@ export class Winter {
       case 'man': return this.snowman(slot, p, n);
       case 'deco': return this.decorate(slot, p, n);
       case 'undeco': return this.undecorate(p);
+      case 'buy': case 'gift': case 'dress': case 'sleigh': return this.festive.act(slot, op, arg);
       default: return 'bad';
     }
   }
@@ -645,7 +685,7 @@ export class Winter {
     if (dir !== 1 && dir !== -1) return 'bad';
     if (!this.on('tree') || this.tree.stage < 3) return 'closed';
     if (!s.level) {
-      if (dir < 0 || !p.free || s.ski || this.sledOf(slot) >= 0) return 'bad';
+      if (dir < 0 || !p.free || s.ski || this.sledOf(slot) >= 0 || this.festive.sleigh.involved(slot)) return 'bad';
       if (!near(p, TREE.ladder[0], TREE.ladder[1], TREE.ladderReach)) return 'far';
     }
     const top = this.tree.stage >= 9 ? 3 : 2;
@@ -678,7 +718,7 @@ export class Winter {
 
   private ski(slot: number, p: WinterPlayer): WinterResult {
     const s = this.st(p.uid);
-    if (!s.ski && (!this.on('rides') || !p.free || s.level || this.sledOf(slot) >= 0)) return 'bad';
+    if (!s.ski && (!this.on('rides') || !p.free || s.level || this.sledOf(slot) >= 0 || this.festive.sleigh.involved(slot))) return 'bad';
     s.ski = !s.ski;
     s.vx = s.vy = 0;
     s.run = null;
@@ -692,7 +732,7 @@ export class Winter {
     if (op === 'sled') {
       const s = this.st(p.uid);
       const q = this.sleds[id];
-      if (!q || !this.on('rides') || !this.on('valley') || mine >= 0 || !p.free || s.level) return 'bad';
+      if (!q || !this.on('rides') || !this.on('valley') || mine >= 0 || !p.free || s.level || this.festive.sleigh.involved(slot)) return 'bad';
       if (q.rider >= 0) return 'busy';
       const [x, y] = SLED_BASES[id];
       if (!near(p, x, y, SLED.reach)) return 'far';
@@ -816,11 +856,15 @@ export class Winter {
   }
 
   private decorate(slot: number, p: WinterPlayer, type: number): WinterResult {
-    if (!this.on('decor') || !p.free || this.holds(slot) || type < 0 || type >= DECOR_COST.length) return 'bad';
+    const item = DECOR_ITEM[type];
+    // купленное на ярмарке ставится без дерева; игрушка и звезда бывают только оттуда
+    const owned = item !== undefined && this.on('fair') && this.festive.has(p.uid, item) > 0;
+    if (!this.on('decor') || !p.free || this.holds(slot) || type < 0 || (type >= DECOR_COST.length && !owned)) return 'bad';
     if (this.decor.length >= DECOR_MAX) return 'cap';
     const [x, y] = this.ahead(p, 80);
     if (!this.placeOk(x, y, 56)) return 'closed';
-    if (!this.host.spend(slot, [['w', DECOR_COST[type]]])) return 'poor';
+    if (owned) this.festive.add(p.uid, item, -1);
+    else if (!this.host.spend(slot, [['w', DECOR_COST[type]]])) return 'poor';
     this.decor.push([this.next++, type, x, y]);
     this.changed();
     return 'ok';
@@ -833,7 +877,9 @@ export class Winter {
     if (this.on('snowmen')) this.men.forEach((q, i) => list.push({ from: this.men, i, d: Math.hypot(q[1] - p.x, q[2] - p.y) }));
     const best = list.sort((a, b) => a.d - b.d)[0];
     if (!best || best.d > 110) return 'far';
-    best.from.splice(best.i, 1);
+    const [gone] = best.from.splice(best.i, 1);
+    // вещи, которые бывают только с ярмарки, возвращаются в котомку
+    if (best.from === this.decor && gone[1] >= DECOR_COST.length) this.festive.add(p.uid, DECOR_ITEM[gone[1]], 1);
     this.changed();
     return 'ok';
   }

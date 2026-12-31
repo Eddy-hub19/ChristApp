@@ -61,6 +61,7 @@ import { padLabel, useConsole, useInputMode, useKingdomPad, type PadApi, type Ra
 import RadialMenu from "./gamepad/RadialMenu";
 import PauseMenu, { type PauseExtra } from "./gamepad/PauseMenu";
 import WinterHud, { saveSnow, snowfallOn } from "./winter/WinterHud";
+import { auroraOn, saveAurora } from "./winter/aurora";
 import { CtxGroup, CtxMenu, CtxMenus } from "./KingdomCtxMenu";
 import { FunActions, FunMenu, funHud, hasFunItems, type FunHud } from "./KingdomFunUi";
 import { KingdomMusic } from "./kingdomMusic";
@@ -610,10 +611,16 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
   const farmAtRef = useRef(-1e9);
   // снегопад - местная настройка графики этого устройства
   const [snowfall, setSnowfall] = useState(true);
+  const [aurora, setAurora] = useState(true);
+  const onAurora = useCallback((on: boolean) => {
+    saveAurora(on);
+    setAurora(on);
+  }, []);
   const snowRef = useRef(true);
   useEffect(() => {
     snowRef.current = snowfallOn();
     setSnowfall(snowRef.current);
+    setAurora(auroraOn());
   }, []);
   const onSnow = useCallback((on: boolean) => {
     snowRef.current = on;
@@ -2499,6 +2506,8 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
       onGraphics={changeGraphics}
       snowfall={snowfall}
       onSnowfall={onSnow}
+      aurora={aurora}
+      onAurora={onAurora}
       hudLabels={hudLabels}
       onHudLabels={(on) => { setHudLabels(on); storeHudLabels(on); }}
       hudHidden={hudHidden}
