@@ -42,6 +42,7 @@ import { ZONE_ART } from "./kingdomZoneArt";
 import { MineDark, drawCaveMob, drawMineFloor, tintGlow, zoneLights, zonePieces } from "./kingdomMine";
 import { SKINS } from "../FlockMiniGame/flockSkins";
 import { BAY, BIGPIER_SITE, SHIP, SHIPWRIGHT_JOB, ANCIENT, HEN, MOUNTAIN, TEMPLE_ENTRANCE, TEMPLE_ZONE, TEMPLE_BOSS_BIT, TEMPLE_CROWN_POINT, TEMPLE_WARD_FIRST, BOSS_ARENA, BOAT_DOCK, CAMP, CLUES, RECIPES, FORT, FORT_BIT, FOX_HP, DOCK_SITE, FOX_PIER, PIER, BOW, FOX_ISLE, FOX_TOWN, RES_BOAT, RES_FOX, RES_HOME, RES_WAIT, captivePos, waitPos, ALPHA_VIEW, BOSS, INTERIORS, ISLE, MINE_ENTRANCE, CAMPAIGN_DONE, CHAPTERS, ISO_X, ISO_Y, LAIRS, PLAYER_RADIUS, interiorAt, RES_TAKEN, RES_WOUNDED, RESIDENT_POS, POP, SITES, TERRITORIES, LANDINGS, RIVER, openLandings, WORLD, maxLevelOf, nodeMax, outdoorK, warmthOf, reachOf, STORE_BUILT, TRAVELER, type BuildingType, type ResCode, STOCK_CAP, TRIAL, deckToWorld, PRODUCT_ICON } from "./kingdomMap";
+import { drawWoolArmor } from "./kingdomArmor";
 import { MS } from "./campaign/block2";
 import { isleGoal } from "./kingdomIsleGoal";
 import { drawStormMarks } from "./kingdomStorm";
@@ -818,6 +819,7 @@ export class KingdomRenderer {
       // каменные стражи руин (моб сервера, виды 2 и 3)
       for (const m of world.caveMobs.values()) if (m.kind >= 2) this.add(m.x + m.y + 2, 17, m.id, m as unknown as PlayerView);
     }
+    this.addLoot(world);
     this.overlays.length = 0;
     this.lights.length = 0;
     this.plate = null;
@@ -903,6 +905,7 @@ export class KingdomRenderer {
     }
     for (const m of world.caveMobs.values()) if (interiorAt(m.x, m.y) === def.id) this.add(m.x + m.y + 2, 17, m.id, m as unknown as PlayerView);
     if (world.beast && world.beast.type >= 2) this.add(world.beast.x + world.beast.y + 3, 14, 0, null);
+    this.addLoot(world);
     this.overlays.length = 0;
     this.lights.length = 0;
     this.plate = null;
@@ -1053,6 +1056,15 @@ export class KingdomRenderer {
   private cnow = 0;
   private campSeen = new Map<number, { lit: boolean; t: number }>();
   private campDraw: CampDraw = { id: 0, lit: false, fuelK: 0, pot: false, cooking: 0, recipe: -1, progress: 0, ready: "", doneAge: -1, outAge: 0, night: 0, now: 0 };
+
+  /** Выпавшие предметы сортируются по глубине вместе с миром: иначе лежащий за зданием рисуется на его крыше. */
+  private addLoot(world: KingdomWorld) {
+    for (const [id, d] of world.loot) {
+      const { X, Y } = this.scr(d.x, d.y);
+      if (X < -40 || X > this.W + 40 || Y < -40 || Y > this.H + 60) continue;
+      this.add(d.x + d.y, 71, id, null);
+    }
+  }
 
   private add(d: number, k: number, i: number, o: PlayerView | WolfView | null, vx = 0, vy = 0, va = 0) {
     this.inspectedObjects++;
@@ -1277,6 +1289,14 @@ export class KingdomRenderer {
         if (ghost) this.ctx.globalAlpha = 0.5;
         drawSwing(this.ctx, X, Y, this.zoom, s.rotation, seats);
         this.ctx.globalAlpha = 1;
+        break;
+      }
+      case 71: {
+        const d = this.cw?.loot.get(it.i);
+        if (!d) break;
+        const { X, Y } = this.scr(d.x, d.y);
+        const ic = this.assets?.icons[d.code];
+        drawLoot(this.ctx, it.i, d.code === "W" || !ic ? null : ic.cv, X, Y, this.zoom, this.cnow);
         break;
       }
       case 61: {
@@ -1947,6 +1967,7 @@ export class KingdomRenderer {
     c.scale(bs, (resting ? 0.78 : 0.86) * bs);
     if (dance) c.rotate(dance.tilt);
     drawKingdomSheep(c, p.skin, r * (resting ? 0.94 : 1), ang, resting ? 0 : p.phase, !seated && p.moving ? 1 : resting ? 0.1 : 0.25, this.dpr, now / 1000);
+    if (p.hasArmor && !dead) drawWoolArmor(c, r * (resting ? 0.94 : 1), ang, resting ? 0 : p.phase, !seated && p.moving ? 1 : resting ? 0.1 : 0.25);
     if (!dead) drawWear(c, p.wear ?? 0, r * (resting ? 0.94 : 1), ang, resting ? 0 : p.phase, !seated && p.moving ? 1 : resting ? 0.1 : 0.25, now / 1000, p.moving || riding || !!dance || world.weather[0] !== 0);
     c.restore();
     if (!dead && p.act && p.act.k !== ACT.dance) drawInstrument(c, p.act.k, X, Y, r, Math.cos(ang) < 0 ? -1 : 1, now - p.act.start);
@@ -1954,21 +1975,6 @@ export class KingdomRenderer {
       // огонь греет бок овечки, обращённый к костру
       const f = this.scrPt(sitCamp.x, sitCamp.y);
       drawFireTint(c, X, Y, r, f.X - X, f.Y - Y, 0.8 + 0.2 * Math.sin(now / 90 + sitCamp.id));
-    }
-    if (p.hasArmor && !dead) {
-      // стёганый доспех из волчьей шерсти: меховой край по спине и бокам
-      c.fillStyle = "#8b857c";
-      for (let i = 0; i <= 6; i++) {
-        const a = 0.15 + (i / 6) * (Math.PI - 0.3);
-        c.beginPath();
-        c.arc(X + Math.cos(a) * r * 0.7, Y + 2 * z + Math.sin(a) * r * 0.34, r * 0.13, 0, Math.PI * 2);
-        c.fill();
-      }
-      c.strokeStyle = "#5e574e";
-      c.lineWidth = 2 * z;
-      c.beginPath();
-      c.ellipse(X, Y + 2 * z, r * 0.7, r * 0.34, 0, 0.15, Math.PI - 0.15);
-      c.stroke();
     }
     if (p.templeArmor && !dead && world.myZone === 1) {
       c.strokeStyle = "#b5adbc";
@@ -2180,12 +2186,6 @@ export class KingdomRenderer {
   }
 
   private birdsPass(world: KingdomWorld, now: number) {
-    for (const [id, d] of world.loot) {
-      const { X, Y } = this.scr(d.x, d.y);
-      if (X < -40 || X > this.W + 40 || Y < -40 || Y > this.H + 60) continue;
-      const ic = this.assets?.icons[d.code];
-      drawLoot(this.ctx, id, d.code === "W" || !ic ? null : ic.cv, X, Y, this.zoom, now);
-    }
     for (const f of world.feathers.values()) {
       const { X, Y } = this.scr(f.x, f.y);
       if (X < -40 || X > this.W + 40 || Y < -40 || Y > this.H + 60) continue;

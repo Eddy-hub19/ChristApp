@@ -1,4 +1,4 @@
-import { darknessOf, ISO_X, JOBS, LAIRS, nearestWater, NAV, outdoorK, RES_OK, RESIDENT_POS, SITES, STOCK_CAP } from "./kingdomMap";
+import { BOAT, darknessOf, ISO_X, JOBS, LAIRS, nearestWater, NAV, outdoorK, RES_OK, RESIDENT_POS, SITES, STOCK_CAP } from "./kingdomMap";
 import { audioReady, sample, soundSettings, type Voice } from "./kingdomSound";
 import { fortAmbience } from "./kingdomBeastSound";
 import type { KingdomWorld } from "./kingdomWorld";
@@ -41,7 +41,8 @@ const clips = {
   birds: ["ambient/birds1", "ambient/birds2", "ambient/birds3"], leaves: ["ambient/leaves1", "ambient/leaves2"],
   sheep: ["ambient/sheep1", "ambient/sheep2"], owl: ["ambient/owl"], wolf: ["ambient/wolf"],
   fish: ["effects/fish"], saw: ["effects/saw1", "effects/saw2"], hammer: ["effects/hammer"],
-  step: ["effects/step"], boat: ["effects/boat"], cart: ["effects/cart"],
+  step: ["effects/step"], cart: ["effects/cart"],
+  boatRest: ["effects/boat-rest"], boatMove: ["effects/boat-move"], boatCreak: ["effects/boat-creak1", "effects/boat-creak2", "effects/boat-creak3"],
 };
 type Kind = keyof typeof clips;
 type Placement = { volume: number; pan: number };
@@ -66,11 +67,31 @@ export function cartSound(speed: number) {
   };
 }
 
+/** Скорость лодки, при которой волна и вёсла звучат в полную силу (пикс/с, лодка первого уровня). */
+export const BOAT_FULL_SPEED = BOAT.speed;
+
+/**
+ * Звук деревянной лодки по скорости: в покое - тихий плеск о корпус и редкий скрип, на ходу плеск уступает волне
+ * и вёслам, а скрип становится чаще. Переходы плавные: громкости меняются непрерывно.
+ */
+export function boatSound(speed: number) {
+  const k = clamp(speed / BOAT_FULL_SPEED, 0, 1);
+  return {
+    rest: 0.3 - 0.18 * k,
+    move: 0.5 * k,
+    creak: 0.14 + 0.12 * k,
+    creakGap: [9000 - 5000 * k, 17000 - 9000 * k] as [number, number],
+  };
+}
+
+/** Петли звучат без случайной подстройки скорости, а при уходе и остановке затухают плавно. */
+const BOAT_LOOP: Shape = { rate: [1, 1], lowpass: 0, trim: [1, 1], fade: 0.6 };
+
 export class KingdomAmbience {
   private slots = new Map<Kind, Slot>();
   private nextUpdate = 0;
   private disposed = false;
-  private previousBoat?: Point;
+  private boatPrev?: { id: number; x: number; y: number; t: number; speed: number };
   private cartPrev?: { x: number; y: number; t: number; speed: number };
 
   dispose() {
@@ -86,7 +107,7 @@ export class KingdomAmbience {
     for (const slot of this.slots.values()) slot.placement = undefined;
     const place = (kind: Kind, point: Point | undefined, volume: number, range: number, min = 0, max = min, shape?: Shape) => {
       if (!point) return;
-      const effects = kind === "step" || kind === "boat" || kind === "cart";
+      const effects = kind === "step" || kind === "cart" || kind === "boatRest" || kind === "boatMove" || kind === "boatCreak";
       const channel = effects ? "effects" : "ambient";
       const mix = spatialMix(me, point, range);
       volume *= mix.gain;
@@ -166,15 +187,28 @@ export class KingdomAmbience {
     }
     if (partner?.moving && !partner.cart && !partner.boat) place("step", partner, 0.43, 270, 350, 540);
     this.updateCart(w, now, place);
-    if (w.boat.built) {
-      if (this.previousBoat && distance(w.boat, this.previousBoat) > 1 && w.players.some(p => p?.online && p.boat === 1)) {
-        place("boat", w.boat, 0.5, 370, 800, 1450);
-      }
-      this.previousBoat = { x: w.boat.x, y: w.boat.y };
-    }
+    this.updateBoat(w, now, place);
     for (const slot of this.slots.values()) {
       if (!slot.placement) slot.voice?.stop(slot.shape?.fade);
     }
+  }
+
+  /** Лодка: по одной дорожке на слой, поэтому повторная посадка и переподключение не накладывают звук дважды. */
+  private updateBoat(w: KingdomWorld, now: number, place: (kind: Kind, point: Point | undefined, volume: number, range: number, min?: number, max?: number, shape?: Shape) => void) {
+    const boat = w.boat;
+    if (!boat.built) { this.boatPrev = undefined; return; }
+    // другая лодка (пересел, ближайшей стала соседняя) - скорость считается заново, а не по прыжку между ними
+    const prev = this.boatPrev?.id === boat.id ? this.boatPrev : undefined;
+    let speed = prev?.speed ?? 0;
+    if (prev && now > prev.t) {
+      const inst = distance(boat, prev) / ((now - prev.t) / 1000);
+      speed += (Math.min(inst, BOAT_FULL_SPEED * 2) - speed) * 0.25;
+    }
+    this.boatPrev = { id: boat.id, x: boat.x, y: boat.y, t: now, speed };
+    const s = boatSound(speed);
+    place("boatRest", boat, s.rest, 320, 0, 0, BOAT_LOOP);
+    if (speed >= 6) place("boatMove", boat, s.move, 370, 0, 0, BOAT_LOOP);
+    place("boatCreak", boat, s.creak, 260, s.creakGap[0], s.creakGap[1]);
   }
 
   /** Колёса тележки: один голос на тележку (повтор только после окончания клипа), темп и тембр по реальной скорости, при остановке звук затухает ~0.35 с. */

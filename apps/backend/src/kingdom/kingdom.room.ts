@@ -198,7 +198,7 @@ import {
   type SiteDef,
 } from './kingdom.config';
 import { bedPos, bedStage, herbSpots, mushroomSpots } from './kingdom.island';
-import { RESOURCES, findSpot, fixedSpotOk } from './kingdom.resources';
+import { RESOURCES, findSpot, fixedSpotOk, lootSpotOk, misplacedNode } from './kingdom.resources';
 import { STORY_TALK } from './kingdom.talk';
 import { BIG_HP, storyOfChapter, storyOfZone, type StoryZone, type WaveRule } from './kingdom.story';
 import { checkpointOf, cleanZone, explored, freshZones, interiorAt, sectionAt, type ZoneState } from './kingdom.interior';
@@ -1525,8 +1525,16 @@ export class KingdomRoom {
     return find(RESOURCES.playerSoft) ?? find(RESOURCES.playerHard);
   }
 
-  /** После загрузки: узел, на чьём новом месте теперь постройка или вещь игрока, переезжает. Узлы на исходных местах не трогаем. */
+  /**
+   * После загрузки: узел, на чьём новом месте теперь постройка или вещь игрока, переезжает. Узлы на исходных местах трогаем,
+   * только если они закрывают грядки или выглядят лежащими на крыше.
+   */
   private settleNodes(saved: ReadonlySet<number>) {
+    this.map.nodes.forEach((n, i) => {
+      if (this.moved.has(i) || n.cleared || !RESOURCES.relocate.has(n.kind) || !misplacedNode(n.x, n.y, n.t, (id) => !!this.sites[id]?.built)) return;
+      const spot = this.freeSpot(i);
+      if (spot) this.moveNode(i, spot.x, spot.y);
+    });
     for (const i of this.moved) {
       const n = this.map.nodes[i];
       // место добавочного узла из старого сохранения ещё не проверялось на вещи игроков
@@ -1644,7 +1652,7 @@ export class KingdomRoom {
         food: Math.max(0, Math.min(100, Number.isFinite(food) ? food : NEEDS.start)),
         water: Math.max(0, Math.min(100, Number.isFinite(water) ? water : NEEDS.start)),
         job: JOBS[job] && !k ? job | 0 : 0,
-        cell: cell >= 0 && cell <= 3 ? cell | 0 : 0,
+        cell: cell >= 0 && cell <= 4 ? cell | 0 : 0,
         shornUntil: shornLeft > 0 ? Math.round(shornLeft) : 0,
         boatId: Math.max(0, boatId | 0),
       };
@@ -1662,7 +1670,7 @@ export class KingdomRoom {
     room.foxAt = p.story15 === 2 ? TRAP.foxEveryMs : TRAP.introMs;
     room.rod = !!p.rod;
     room.boarded = !!p.boarded;
-    room.clues = Number.isInteger(p.clues) ? Math.max(0, p.clues!) & 0x3fffff : 0;
+    room.clues = Number.isInteger(p.clues) ? Math.max(0, p.clues!) & ((1 << CLUES.length) - 1) : 0;
     // лодки стоят там, где их оставили; вне воды - возвращаются к причалу. Старые сохранения: одна лодка в `boat`. id не дублируются
     room.boatLvl = Math.max(1, Math.min(BOAT.levels.length, Number.isInteger(p.boatLv) ? (p.boatLv as number) : 1));
     const savedBoats: number[][] = Array.isArray(p.boats) ? p.boats.map((b) => [...b]) : Array.isArray(p.boat) && p.boat.length === 3 ? [[1, ...p.boat]] : [];
@@ -2421,6 +2429,8 @@ export class KingdomRoom {
     this.stepLoot(T);
     this.stepEagle(dt, T);
     this.stepFishing(T);
+    // пленницы могли появиться после инициализации острова (налёт идёт, загрузка сохранения, смена главы)
+    if (this.chapter >= 19) this.assignCells();
     this.stepFoxes(dt, T);
     this.stepInterior(dt, T);
     this.stepBeast(dt, T);
@@ -4084,7 +4094,22 @@ export class KingdomRoom {
     if (w.kind !== 'cursed') this.dropWool(w);
   }
 
-  private dropLoot(code: string, x: number, y: number) {
+  /** Ближайшее к (x, y) проходимое место, где предмет виден и не лежит на грядке или постройке. */
+  private lootSpot(x: number, y: number): [number, number] {
+    const ok = (a: number, b: number) => insideRects(a, b, this.walk) && (interiorAt(a, b) >= 0 || lootSpotOk(a, b));
+    if (ok(x, y)) return [x, y];
+    for (let r = 20; r <= 200; r += 20) {
+      for (let k = 0; k < 12; k++) {
+        const a = (k / 12) * Math.PI * 2;
+        const at: [number, number] = [x + Math.cos(a) * r, y + Math.sin(a) * r];
+        if (ok(...at)) return at;
+      }
+    }
+    return [x, y];
+  }
+
+  private dropLoot(code: string, atX: number, atY: number) {
+    const [x, y] = this.lootSpot(atX, atY);
     if (this.loot.length >= WOLF_WOOL.max) this.emit('Wt', this.loot.shift()!.id, -1);
     const d = { id: this.nextLootId++, x: Math.round(x), y: Math.round(y), born: this.time, code };
     this.loot.push(d);
@@ -4102,7 +4127,11 @@ export class KingdomRoom {
   private stepLoot(T: number) {
     if (!this.loot.length) return;
     this.loot = this.loot.filter((d) => {
-      if (T - d.born >= WOLF_WOOL.dropMs) return false;
+      if (T - d.born >= WOLF_WOOL.dropMs) {
+        // без события предмет оставался бы на земле у клиентов, хотя подобрать его уже нельзя
+        this.emit('Wt', d.id, -1);
+        return false;
+      }
       const p = this.players.find((q) => q.online && !q.deadUntil && !this.airborne(q) && !q.boat && q.carry.length < this.capacity() && Math.hypot(q.x - d.x, q.y - d.y) <= WOLF_WOOL.pickRadius);
       if (!p) return true;
       p.carry.push(d.code);
@@ -6424,18 +6453,28 @@ export class KingdomRoom {
     return n;
   }
 
-  /** Назначает места содержания всем увезённым, у кого их нет (по кругу, в порядке id; крепость - каждый пятый). */
+  /**
+   * Назначает места содержания увезённым, у кого их нет (по кругу, в порядке id; крепость - каждый пятый).
+   * Клиент не рисует пленницу без места и не даёт открыть клетку, поэтому назначенное сразу отправляется событием `Rc` [id, место, ...].
+   */
   private assignCells() {
     if (this.chapter >= 24) {
       this.splitFort();
       return;
     }
+    const waiting = this.residents.filter((x) => x.st === RES_FOX && x.cell === 0).sort((a, b) => a.id - b.id);
+    if (!waiting.length) return;
     let n = this.residents.filter((r) => r.st === RES_FOX && r.cell > 0).length;
-    for (const r of [...this.residents].filter((x) => x.st === RES_FOX && x.cell === 0).sort((a, b) => a.id - b.id)) {
+    for (const r of waiting) {
       r.cell = FOX_ISLE.cells[n % FOX_ISLE.cells.length];
       n++;
-      this.dirty = true;
     }
+    this.sendCells(waiting);
+  }
+
+  private sendCells(list: Resident[]) {
+    this.dirty = true;
+    this.emit('Rc', ...list.flatMap((r) => [r.id, r.cell]));
   }
 
   /** Земли лисиц: остров лисиц, лес и крепость (территории 7-9). Новые территории (горный остров) к ним не относятся. */
@@ -8741,14 +8780,31 @@ export class KingdomRoom {
     return 'far';
   }
 
-  /** Глава 24: пленные крепости делятся на две части: внешние клетки (3) освобождаются после ворот, внутренние (4) - после короля. */
+  /**
+   * Глава 24: пленные крепости делятся на две части: внешние клетки (3) освобождаются после ворот, внутренние (4) - после короля.
+   * Уведённые после открытия внешних клеток попадают во внутренние, а после победы над королём сразу свободны: иначе открыть им было бы нечего.
+   */
   private splitFort() {
     const list = this.residents.filter((r) => r.st === RES_FOX && r.cell !== 3 && r.cell !== 4).sort((a, b) => a.id - b.id);
-    const outer = Math.ceil(list.length / 2);
-    list.forEach((r, i) => {
-      r.cell = i < outer ? 3 : 4;
+    if (this.beasts & 2) {
+      const stuck = this.residents.filter((r) => r.st === RES_FOX);
+      if (!stuck.length) return;
+      for (const r of stuck) {
+        r.st = RES_WAIT;
+        r.cell = 0;
+        r.until = 0;
+      }
+      this.stats.freed += stuck.length;
+      this.statsDirty = true;
       this.dirty = true;
-    });
+      this.digestNow = true;
+      this.emit('Fr', 4, ...stuck.map((r) => r.id));
+      return;
+    }
+    if (!list.length) return;
+    const outer = this.fort & FORT_BIT.cages ? 0 : Math.ceil(list.length / 2);
+    list.forEach((r, i) => (r.cell = i < outer ? 3 : 4));
+    this.sendCells(list);
   }
 
   /** Освободить клетки зоны: охрана побеждена, игрок у центра зоны. Все пленные зоны переходят в состояние «ждёт перевозки». */

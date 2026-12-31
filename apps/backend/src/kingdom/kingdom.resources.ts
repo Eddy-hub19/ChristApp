@@ -1,5 +1,5 @@
 import {
-  CLUES, FOREST, FOX_BERTHS, FOX_PIER, BOAT_BERTHS, GARDEN_BED_POS, KINGDOM, LAIRS, LANDINGS, LEGACY_BED_POS, MINE_ENTRANCE, PIER, SECRET,
+  CLUES, FOREST, FOX_BERTHS, FOX_PIER, BOAT_BERTHS, GARDEN_BED_POS, GARDEN_SITE, KINGDOM, LAIRS, LANDINGS, LEGACY_BED_POS, MINE_ENTRANCE, PIER, SECRET,
   SITES, SOLID_RADIUS, SPAWN, TEMPLE_ENTRANCE, TERRITORIES, TOWNHALL_CLEAR, TOWNHALL_SITE, WOLF_SPAWNS, nearSecretPath,
 } from './kingdom.config';
 import { FOREST_TRAIL, inWater, landingGeom, type MapNode, type NodeKind } from './kingdom.map';
@@ -58,6 +58,31 @@ const LANES: readonly Point[] = [
 ];
 const LANE_HALF = 48;
 
+/** Радиус вокруг грядки: кроны и камни не должны закрывать посадки. */
+const BED_CLEAR = 80;
+
+const onGarden = (x: number, y: number, r: number): boolean => GARDEN_BED_POS.some((b) => near(x, y, b, r)) || LEGACY_BED_POS.some((b) => near(x, y, b, 60));
+
+/** Точка за зданием (выше него на экране): в изометрии предмет там выглядит лежащим на крыше. */
+export function behindBuilding(x: number, y: number, counts: (id: number) => boolean = () => true): boolean {
+  return SITES.some((s, id) => {
+    if (!counts(id)) return false;
+    const dx = x - s.x;
+    const dy = y - s.y;
+    const r = SOLID_RADIUS[s.type];
+    return dx + dy < 0 && dx + dy > -r * 3.6 && Math.abs(dx - dy) < r * 1.4;
+  });
+}
+
+/** Узел на исходном месте закрывает построенный огород или выглядит лежащим на крыше построенного здания: такой переносим. */
+export const misplacedNode = (x: number, y: number, t: number, built: (id: number) => boolean): boolean =>
+  (t === 0 && built(GARDEN_SITE) && onGarden(x, y, BED_CLEAR)) || behindBuilding(x, y, built);
+
+/** Куда может упасть выпавший предмет: не на грядку и не в здание (или за ним). */
+export function lootSpotOk(x: number, y: number): boolean {
+  return !onGarden(x, y, 36) && !behindBuilding(x, y) && !SITES.some((s) => near(x, y, s, SOLID_RADIUS[s.type]));
+}
+
 /**
  * Подходит ли точка с точки зрения неподвижного мира территории `t`: берег, вода, мосты, причалы, проходы, здания (и будущие),
  * сюжетные места. Вещи игроков и живых персонажей проверяет комната. Не зависит от главы: выбранное место остаётся годным и дальше.
@@ -84,12 +109,13 @@ export function fixedSpotOk(x: number, y: number, t: number): boolean {
   if (t === 0) {
     if (near(x, y, SPAWN, 130) || WOLF_SPAWNS.some((w) => near(x, y, w, 110))) return false;
     if (LANES.some((l) => segmentDist(x, y, SPAWN.x, SPAWN.y, l.x, l.y) < LANE_HALF)) return false;
-    if (GARDEN_BED_POS.some((b) => near(x, y, b, 60)) || LEGACY_BED_POS.some((b) => near(x, y, b, 60))) return false;
+    if (onGarden(x, y, BED_CLEAR)) return false;
   }
   for (let i = 0; i < SITES.length; i++) {
     const s = SITES[i];
     if (near(x, y, s, i === TOWNHALL_SITE ? TOWNHALL_CLEAR : SOLID_RADIUS[s.type] + 46)) return false;
   }
+  if (behindBuilding(x, y)) return false;
   if (LAIRS.some((L) => near(x, y, L, 170))) return false;
   if (CLUES.some((c) => near(x, y, c, 60))) return false;
   if (near(x, y, MINE_ENTRANCE, MINE_ENTRANCE.r + 50) || near(x, y, TEMPLE_ENTRANCE, TEMPLE_ENTRANCE.r + 50)) return false;
