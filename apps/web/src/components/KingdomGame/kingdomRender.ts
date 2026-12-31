@@ -818,6 +818,7 @@ export class KingdomRenderer {
       // каменные стражи руин (моб сервера, виды 2 и 3)
       for (const m of world.caveMobs.values()) if (m.kind >= 2) this.add(m.x + m.y + 2, 17, m.id, m as unknown as PlayerView);
     }
+    this.addLoot(world);
     this.overlays.length = 0;
     this.lights.length = 0;
     this.plate = null;
@@ -903,6 +904,7 @@ export class KingdomRenderer {
     }
     for (const m of world.caveMobs.values()) if (interiorAt(m.x, m.y) === def.id) this.add(m.x + m.y + 2, 17, m.id, m as unknown as PlayerView);
     if (world.beast && world.beast.type >= 2) this.add(world.beast.x + world.beast.y + 3, 14, 0, null);
+    this.addLoot(world);
     this.overlays.length = 0;
     this.lights.length = 0;
     this.plate = null;
@@ -1053,6 +1055,15 @@ export class KingdomRenderer {
   private cnow = 0;
   private campSeen = new Map<number, { lit: boolean; t: number }>();
   private campDraw: CampDraw = { id: 0, lit: false, fuelK: 0, pot: false, cooking: 0, recipe: -1, progress: 0, ready: "", doneAge: -1, outAge: 0, night: 0, now: 0 };
+
+  /** Выпавшие предметы сортируются по глубине вместе с миром: иначе лежащий за зданием рисуется на его крыше. */
+  private addLoot(world: KingdomWorld) {
+    for (const [id, d] of world.loot) {
+      const { X, Y } = this.scr(d.x, d.y);
+      if (X < -40 || X > this.W + 40 || Y < -40 || Y > this.H + 60) continue;
+      this.add(d.x + d.y, 71, id, null);
+    }
+  }
 
   private add(d: number, k: number, i: number, o: PlayerView | WolfView | null, vx = 0, vy = 0, va = 0) {
     this.inspectedObjects++;
@@ -1277,6 +1288,14 @@ export class KingdomRenderer {
         if (ghost) this.ctx.globalAlpha = 0.5;
         drawSwing(this.ctx, X, Y, this.zoom, s.rotation, seats);
         this.ctx.globalAlpha = 1;
+        break;
+      }
+      case 71: {
+        const d = this.cw?.loot.get(it.i);
+        if (!d) break;
+        const { X, Y } = this.scr(d.x, d.y);
+        const ic = this.assets?.icons[d.code];
+        drawLoot(this.ctx, it.i, d.code === "W" || !ic ? null : ic.cv, X, Y, this.zoom, this.cnow);
         break;
       }
       case 61: {
@@ -2180,12 +2199,6 @@ export class KingdomRenderer {
   }
 
   private birdsPass(world: KingdomWorld, now: number) {
-    for (const [id, d] of world.loot) {
-      const { X, Y } = this.scr(d.x, d.y);
-      if (X < -40 || X > this.W + 40 || Y < -40 || Y > this.H + 60) continue;
-      const ic = this.assets?.icons[d.code];
-      drawLoot(this.ctx, id, d.code === "W" || !ic ? null : ic.cv, X, Y, this.zoom, now);
-    }
     for (const f of world.feathers.values()) {
       const { X, Y } = this.scr(f.x, f.y);
       if (X < -40 || X > this.W + 40 || Y < -40 || Y > this.H + 60) continue;

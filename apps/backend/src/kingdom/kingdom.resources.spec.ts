@@ -1,6 +1,6 @@
-import { KINGDOM, SITES, SOLID_RADIUS } from './kingdom.config';
+import { GARDEN_BED_POS, KINGDOM, SITES, SOLID_RADIUS } from './kingdom.config';
 import { generateMap, nodeActive, type NodeKind } from './kingdom.map';
-import { RESOURCES, fixedSpotOk } from './kingdom.resources';
+import { RESOURCES, behindBuilding, fixedSpotOk, lootSpotOk } from './kingdom.resources';
 import { KingdomRoom, nodeMax } from './kingdom.room';
 
 const DT = 1000 / KINGDOM.tickHz;
@@ -188,5 +188,21 @@ describe('Королевство: динамическое возрождени�
     const perTick = Number(process.hrtime.bigint() - t0) / 1e6 / ticks;
     expect(perTick).toBeLessThan(5);
     expect(back.res.every((n) => n > 0)).toBe(true);
+  });
+});
+
+describe('ресурсы не появляются на грядках и крышах', () => {
+  const forge = SITES.find((s) => s.type === 'forge')!;
+
+  it('новое место не выбирается на огороде и за зданием', () => {
+    for (const b of GARDEN_BED_POS) expect(fixedSpotOk(b.x + 20, b.y, 0)).toBe(false);
+    expect(behindBuilding(forge.x - 50, forge.y - 60)).toBe(true);
+    expect(fixedSpotOk(forge.x - 70, forge.y - 90, forge.territory)).toBe(false);
+  });
+
+  it('выпавший предмет не остаётся на грядке, в здании или за ним', () => {
+    expect(lootSpotOk(GARDEN_BED_POS[3].x, GARDEN_BED_POS[3].y)).toBe(false);
+    expect(lootSpotOk(forge.x, forge.y)).toBe(false);
+    expect(lootSpotOk(forge.x + 140, forge.y + 90)).toBe(true);
   });
 });

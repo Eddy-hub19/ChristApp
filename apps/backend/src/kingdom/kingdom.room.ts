@@ -198,7 +198,7 @@ import {
   type SiteDef,
 } from './kingdom.config';
 import { bedPos, bedStage, herbSpots, mushroomSpots } from './kingdom.island';
-import { RESOURCES, findSpot, fixedSpotOk } from './kingdom.resources';
+import { RESOURCES, findSpot, fixedSpotOk, lootSpotOk, misplacedNode } from './kingdom.resources';
 import { STORY_TALK } from './kingdom.talk';
 import { BIG_HP, storyOfChapter, storyOfZone, type StoryZone, type WaveRule } from './kingdom.story';
 import { checkpointOf, cleanZone, explored, freshZones, interiorAt, sectionAt, type ZoneState } from './kingdom.interior';
@@ -1525,8 +1525,16 @@ export class KingdomRoom {
     return find(RESOURCES.playerSoft) ?? find(RESOURCES.playerHard);
   }
 
-  /** После загрузки: узел, на чьём новом месте теперь постройка или вещь игрока, переезжает. Узлы на исходных местах не трогаем. */
+  /**
+   * После загрузки: узел, на чьём новом месте теперь постройка или вещь игрока, переезжает. Узлы на исходных местах трогаем,
+   * только если они закрывают грядки или выглядят лежащими на крыше.
+   */
   private settleNodes(saved: ReadonlySet<number>) {
+    this.map.nodes.forEach((n, i) => {
+      if (this.moved.has(i) || n.cleared || !RESOURCES.relocate.has(n.kind) || !misplacedNode(n.x, n.y, n.t, (id) => !!this.sites[id]?.built)) return;
+      const spot = this.freeSpot(i);
+      if (spot) this.moveNode(i, spot.x, spot.y);
+    });
     for (const i of this.moved) {
       const n = this.map.nodes[i];
       // место добавочного узла из старого сохранения ещё не проверялось на вещи игроков
@@ -4086,7 +4094,22 @@ export class KingdomRoom {
     if (w.kind !== 'cursed') this.dropWool(w);
   }
 
-  private dropLoot(code: string, x: number, y: number) {
+  /** Ближайшее к (x, y) проходимое место, где предмет виден и не лежит на грядке или постройке. */
+  private lootSpot(x: number, y: number): [number, number] {
+    const ok = (a: number, b: number) => insideRects(a, b, this.walk) && (interiorAt(a, b) >= 0 || lootSpotOk(a, b));
+    if (ok(x, y)) return [x, y];
+    for (let r = 20; r <= 200; r += 20) {
+      for (let k = 0; k < 12; k++) {
+        const a = (k / 12) * Math.PI * 2;
+        const at: [number, number] = [x + Math.cos(a) * r, y + Math.sin(a) * r];
+        if (ok(...at)) return at;
+      }
+    }
+    return [x, y];
+  }
+
+  private dropLoot(code: string, atX: number, atY: number) {
+    const [x, y] = this.lootSpot(atX, atY);
     if (this.loot.length >= WOLF_WOOL.max) this.emit('Wt', this.loot.shift()!.id, -1);
     const d = { id: this.nextLootId++, x: Math.round(x), y: Math.round(y), born: this.time, code };
     this.loot.push(d);
