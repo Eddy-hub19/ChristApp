@@ -37,6 +37,7 @@ export const BEATS: readonly Beat[] = [
     id: "sword", ms: 6500, elder: true,
     text: L("Но будьте начеку, малыши. В здешних лесах водятся волки! Вот вам меч. Научитесь им пользоваться, чтобы защитить себя и своих друзей. А для начала потренируйтесь на этом чучеле.", "Від вовків урятує меч: дістань його та змахни ним.", "A sword keeps wolves away: draw it and swing."),
     keysText: L("Меч: {weapon} - достать, {attack} - ударить.", "Меч: {weapon} - дістати, {attack} - вдарити.", "Sword: {weapon} to draw, {attack} to strike."),
+    padText: L("Меч: {sword} - достать, {attack} - ударить.", "Меч: {sword} - дістати, {attack} - вдарити.", "Sword: {sword} to draw, {attack} to strike."),
     touchText: L("Кнопка с мечами справа: первое нажатие достаёт меч, дальше - удар.", "Кнопка з мечами праворуч: перше натискання дістає меч, далі - удар.", "The swords button on the right: the first tap draws the sword, then it strikes."),
   },
   { id: "buttons", ms: 10000, elder: true, text: L("А теперь взгляните на эти кнопочки. У каждой своё предназначение. Не переживайте, если сразу всё не запомните. Немного практики, и сами станете настоящими мастерами!", "А ось твої кнопки. Запам'ятай їх - вони знадобляться в дорозі.", "And these are your buttons. Remember them, you will need them on the way.") },

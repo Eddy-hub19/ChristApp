@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Backpack, BookOpen, GraduationCap, MessageCircle, ShoppingBag } from "lucide-react";
 import { fillKeys } from "../../controls/config";
 import { useControlPrefs, useHintDevice } from "../../controls/useControls";
+import { stepText } from "../stepText";
 import { padLabel } from "../../gamepad/useKingdomPad";
 import { kingdomTitleFont } from "../../kingdomFonts";
 import { hushAmbient, playSfx, soundOn } from "../../kingdomSound";
@@ -33,7 +34,7 @@ const recording = (id: BeatId, lang: Lang) => NARRATION[id]?.[lang]?.split("/").
 const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /** Вступление перед «Главой 0»: анимированная сцена поверх игры, подписи и показ управления. */
-export default function IntroCinematic({ lang, skin, touch, finish, onDone }: { lang: Lang; skin: number; touch: boolean; finish: "lesson" | "play" | "close"; onDone: () => void }) {
+export default function IntroCinematic({ lang, skin, finish, onDone }: { lang: Lang; skin: number; finish: "lesson" | "play" | "close"; onDone: () => void }) {
   const [index, setIndex] = useState(0);
   const [lit, setLit] = useState(0);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -213,10 +214,7 @@ export default function IntroCinematic({ lang, skin, touch, finish, onDone }: { 
   }, [leaving, onDone]);
 
   // с записью субтитр дословно повторяет голос; подсказки по кнопкам остаются картинками рядом
-  const text = recording(beat.id, lang)
-    ? beat.text
-    : device === "pad" && beat.padText ? beat.padText : device === "touch" || (touch && device !== "keys" && device !== "pad") ? (beat.touchText ?? beat.text) : device === "keys" && beat.keysText ? beat.keysText : beat.text;
-  const full = fillKeys(text[lang]);
+  const full = recording(beat.id, lang) ? fillKeys(beat.text[lang]) : stepText(beat, device, lang);
   const parts = recording(beat.id, lang) && part >= 0 ? splitCaption(full) : [full];
   const line = parts[Math.min(Math.max(0, part), parts.length - 1)];
   const stop = (e: { stopPropagation(): void }) => e.stopPropagation();

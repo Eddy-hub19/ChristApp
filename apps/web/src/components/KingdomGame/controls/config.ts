@@ -15,16 +15,13 @@ export const DEFAULT_BINDINGS: Record<KeyAction, string[]> = {
 export const SLOT_ITEMS = ["food", "sword", "bow", "fish", "wings", "bell", "torch", "shield", "tool1", "tool2", "tool3", "tool4"] as const;
 export type SlotItem = (typeof SLOT_ITEMS)[number] | "";
 
-export type DevicePref = "auto" | "keys" | "pad" | "touch";
 export interface ControlPrefs {
   bindings: Partial<Record<KeyAction, string[]>>;
   hints: boolean;
-  /** Какие подсказки показывать: по последнему использованному устройству или выбранные вручную. На сам ввод не влияет. */
-  device: DevicePref;
   slots: SlotItem[];
 }
 
-const DEFAULTS: ControlPrefs = { bindings: {}, hints: true, device: "auto", slots: ["food", "sword", "bow", "fish"] };
+const DEFAULTS: ControlPrefs = { bindings: {}, hints: true, slots: ["food", "sword", "bow", "fish"] };
 const KEY = "kingdom.controls";
 let prefs: ControlPrefs | null = null;
 const listeners = new Set<() => void>();

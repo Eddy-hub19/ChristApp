@@ -4187,14 +4187,8 @@
     "controls": {
       "open": "Open",
       "holdMore": "hold {key} for more actions",
-      "device": "Show hints for",
-      "devices": {
-        "auto": "Automatic",
-        "keys": "Keyboard",
-        "pad": "Gamepad",
-        "touch": "Touch"
-      },
       "hints": "Key hints",
+      "hintsPad": "Button hints",
       "on": "On",
       "off": "Off",
       "keys": "Keys",
@@ -4509,12 +4503,14 @@
       "purpose": "Build a kingdom and keep your sheep safe from wolves. Complete goals to unlock new lands.",
       "phone": "Phone",
       "pc": "Computer",
+      "pad": "Gamepad",
       "ok": "Got it, let’s play!",
       "move": {
         "title": "Move around",
         "text": "Walk through your kingdom and go up to what you need.",
         "phone": "drag your finger",
-        "pc": "WASD or arrows"
+        "pc": "WASD or arrows",
+        "pad": "left stick"
       },
       "build": {
         "title": "Build your first house",
@@ -4734,6 +4730,8 @@
       "eagleGrab": "The eagle is carrying off a lamb! Shoot before it escapes",
       "boatBuilt": "The boat is built at the dock",
       "boardedPilot": "You are at the helm: steer with the joystick",
+      "boardedPilotKeys": "You are at the helm: steer with {keys}",
+      "boardedPilotPad": "You are at the helm: steer with the left stick",
       "boardedPassenger": "You are a passenger: fish and look around",
       "leftBoat": "You are ashore",
       "fishBite": "A bite!",

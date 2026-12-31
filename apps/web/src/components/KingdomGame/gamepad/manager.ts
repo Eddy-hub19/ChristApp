@@ -55,6 +55,10 @@ function setMode(next: InputMode) {
   emit();
 }
 
+const coarse = () => !!window.matchMedia?.("(pointer: coarse)").matches;
+/** Без клавиш и геймпада: на телефоне это касания, на компьютере - клавиатура и мышь. */
+const fallback = (): InputMode => (coarse() ? "touch" : "keys");
+
 const pads = (): Gamepad[] => (typeof navigator !== "undefined" && navigator.getGamepads ? [...navigator.getGamepads()].filter((p): p is Gamepad => !!p && p.connected) : []);
 export const activePad = (): Gamepad | null => pads().find((p) => p.index === activeIndex) ?? pads()[0] ?? null;
 
@@ -175,7 +179,7 @@ function refresh() {
   if (was && !next.connected) {
     release(performance.now());
     hats.clear();
-    setMode("keys");
+    setMode(fallback());
   }
   if (!was && next.connected) fresh = true;
   emit();
@@ -187,10 +191,17 @@ export function startPad(onFrame: (f: PadFrame) => void): () => void {
   frameHandler = onFrame;
   const connect = () => refresh();
   const touch = (e: PointerEvent) => {
-    if (e.isTrusted) setMode(e.pointerType === "touch" ? "touch" : "keys");
+    if (!e.isTrusted) return;
+    // настройки геймпада можно крутить мышью: иначе раздел пропал бы под курсором раньше, чем дойдёт щелчок
+    if (mode === "pad" && e.pointerType === "mouse" && (e.target as Element | null)?.closest?.("[data-kg-keep-mode]")) return;
+    setMode(e.pointerType === "mouse" ? "keys" : "touch");
   };
   const key = (e: KeyboardEvent) => {
-    if (e.isTrusted) setMode("keys");
+    if (!e.isTrusted) return;
+    // экранная клавиатура телефона (чат, имя королевства) - это всё ещё сенсорное управление
+    const el = e.target as HTMLElement | null;
+    if (coarse() && (el?.isContentEditable || el?.tagName === "INPUT" || el?.tagName === "TEXTAREA")) return;
+    setMode("keys");
   };
   const lost = () => release(performance.now());
   window.addEventListener("gamepadconnected", connect);
@@ -199,7 +210,7 @@ export function startPad(onFrame: (f: PadFrame) => void): () => void {
   window.addEventListener("keydown", key, true);
   window.addEventListener("blur", lost);
   document.addEventListener("visibilitychange", lost);
-  if (window.matchMedia?.("(pointer: coarse)").matches) setMode("touch");
+  if (coarse()) setMode("touch");
   refresh();
   const timer = window.setInterval(() => {
     refresh();

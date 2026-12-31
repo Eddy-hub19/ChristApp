@@ -9,9 +9,5 @@ export function useControlPrefs(): ControlPrefs {
   return useSyncExternalStore(subscribeControls, controlPrefs, controlPrefs);
 }
 
-/** Для какого устройства показывать подсказки: выбранного вручную или последнего использованного. */
-export function useHintDevice(): InputMode {
-  const mode = useInputMode();
-  const { device } = useControlPrefs();
-  return device === "auto" ? mode : device;
-}
+/** Для какого устройства показывать подсказки и настройки: то, которым управляют сейчас. */
+export const useHintDevice = (): InputMode => useInputMode();

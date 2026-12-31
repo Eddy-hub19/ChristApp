@@ -3,27 +3,27 @@
 import { useState } from "react";
 import { createPortal } from "react-dom";
 import { useTranslations } from "next-intl";
-import { fillKeys } from "../controls/config";
 import { useControlPrefs, useHintDevice } from "../controls/useControls";
 import { INTRO_ID, MENTOR_NAME } from "./catalog";
+import { stepText } from "./stepText";
 import type { Lang } from "./types";
 import { UI } from "./ui";
 import type { TutorialApi } from "./useTutorial";
 import s from "./tutorial.module.scss";
 
 /** Диалог наставника и контур вокруг нужной кнопки. */
-export default function TutorialPanel({ api, lang, touch, top, pad = false, into = null }: { api: TutorialApi; lang: Lang; touch: boolean; top: boolean; pad?: boolean; into?: HTMLElement | null }) {
+export default function TutorialPanel({ api, lang, top, into = null }: { api: TutorialApi; lang: Lang; top: boolean; into?: HTMLElement | null }) {
   const t = useTranslations("kingdom.pad");
   const [menu, setMenu] = useState(false);
   const [folded, setFolded] = useState("");
-  // на клавиатуре - текст с действующими клавишами
-  const keys = useHintDevice() === "keys";
+  const device = useHintDevice();
+  const pad = device === "pad";
   useControlPrefs();
   const v = api.view;
   if (!v) return null;
   const { tutorial, step, index, total } = v;
   const key = `${tutorial.id}:${index}`;
-  const text = keys && step.keysText ? fillKeys(step.keysText[lang]) : (touch && !pad && step.touchText ? step.touchText : step.text)[lang];
+  const text = stepText(step, device, lang);
   const finale = !v.replay && tutorial.id === INTRO_ID && v.last;
   const stop = (e: { stopPropagation(): void }) => e.stopPropagation();
   const inPlace = (node: React.ReactNode) => (into ? createPortal(node, into) : node);

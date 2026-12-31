@@ -4,7 +4,9 @@ import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import { FlaskConical } from "lucide-react";
 import KingdomVolume, { Slider } from "./KingdomVolume";
-import ControlsSettings from "./controls/ControlsSettings";
+import ControlsGuide from "./controls/ControlsGuide";
+import ControlsSettings, { HintsSwitch } from "./controls/ControlsSettings";
+import { useHintDevice } from "./controls/useControls";
 import PadSettings from "./gamepad/PadSettings";
 import { fetchKingdomShop } from "./kingdomApi";
 import type { GraphicsMode } from "./kingdomGraphics";
@@ -56,6 +58,7 @@ export default function KingdomLobbySettings(p: Props) {
   const t = useTranslations("kingdom");
   const [tab, setTab] = useState<Tab>(p.initialTab ?? "sound");
   const [parrot, setParrot] = useState(false);
+  const device = useHintDevice();
   const active: Tab = tab === "test" && !p.canTest ? "sound" : tab;
   // голос попугая показываем только его владельцу
   useEffect(() => {
@@ -110,10 +113,17 @@ export default function KingdomLobbySettings(p: Props) {
         </>
       ) : null}
       {active === "control" ? (
-        <>
+        device === "keys" ? (
           <ControlsSettings />
-          <PadSettings />
-        </>
+        ) : device === "pad" ? (
+          <div data-kg-keep-mode style={{ display: "contents" }}>
+            <HintsSwitch pad />
+            <PadSettings />
+          </div>
+        ) : (
+          // своих настроек у сенсорного управления нет: показываем, как им играть
+          <ControlsGuide />
+        )
       ) : null}
       {active === "test" ? (
         <>

@@ -56,7 +56,7 @@ import { useControlPrefs, useHintDevice } from "./controls/useControls";
 import { useKingdomKeys, type KeysApi } from "./controls/useKingdomKeys";
 import { EMOTE_NAMES } from "./kingdomEmotes";
 import PadLayer from "./gamepad/PadLayer";
-import { padSfx, pollPad } from "./gamepad/manager";
+import { inputMode, padSfx, pollPad } from "./gamepad/manager";
 import { padLabel, useConsole, useInputMode, useKingdomPad, type PadApi, type RadialItem } from "./gamepad/useKingdomPad";
 import RadialMenu from "./gamepad/RadialMenu";
 import PauseMenu, { type PauseExtra } from "./gamepad/PauseMenu";
@@ -682,7 +682,7 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
       shipstore: t("buildings.shipstore"),
     };
     // на сенсорном экране подсказки-плашки нет: там есть кнопка действия
-    useHintRef.current = !controlHints.hints || hintDevice === "touch" || (hintDevice !== "pad" && window.matchMedia("(pointer: coarse)").matches) ? "" : `[${hintDevice === "pad" ? padLabel("confirm") : keyLabel("interact")}] ${t("controls.open")}`;
+    useHintRef.current = !controlHints.hints || hintDevice === "touch" ? "" : `[${hintDevice === "pad" ? padLabel("confirm") : keyLabel("interact")}] ${t("controls.open")}`;
   });
   const worldRef = useRef<KingdomWorld | null>(null);
   const guideRef = useRef<HTMLDialogElement | null>(null);
@@ -888,7 +888,7 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
       else if (n.kind === "eagleGrab") say(t("toast.eagleGrab"));
       else if (n.kind === "boatBuilt") say(t("toast.boatBuilt"));
       else if (n.kind === "boatReturn") say(t("toast.boatReturn"));
-      else if (n.kind === "boarded") say(t(n.role === 1 ? "toast.boardedPilot" : "toast.boardedPassenger"));
+      else if (n.kind === "boarded") say(n.role !== 1 ? t("toast.boardedPassenger") : inputMode() === "keys" ? t("toast.boardedPilotKeys", { keys: moveLabel() }) : t(inputMode() === "pad" ? "toast.boardedPilotPad" : "toast.boardedPilot"));
       else if (n.kind === "left") say(t("toast.leftBoat"));
       else if (n.kind === "zoneCleared") say(t(n.zone === 2 ? "toast.yardCleared" : "toast.zoneCleared"));
       else if (n.kind === "beastWake") say(t(`toast.beastWake${n.type}`));
@@ -2609,12 +2609,10 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
                   {keys ? (
                     <dl className={styles.guideKeys}>
                       <div>
-                        <dt>{t("guide.phone")}</dt>
-                        <dd>{t(`guide.${topic}.phone`)}</dd>
-                      </div>
-                      <div>
-                        <dt>{t("guide.pc")}</dt>
-                        <dd>{topic === "move" ? moveLabel() : keyLabel("attack")}</dd>
+                        <dt>{t(hintDevice === "touch" ? "guide.phone" : hintDevice === "pad" ? "guide.pad" : "guide.pc")}</dt>
+                        <dd>
+                          {hintDevice === "touch" ? t(`guide.${topic}.phone`) : hintDevice === "pad" ? (topic === "move" ? t("guide.move.pad") : padLabel("attack")) : topic === "move" ? moveLabel() : keyLabel("attack")}
+                        </dd>
                       </div>
                     </dl>
                   ) : null}
@@ -3000,10 +2998,10 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
           </button>}
         </div>
       </div>
-      {!bare && dialogQueue.length === 0 && !done && !hud.finale && !hud.isle?.storm && !film && !lessonOn ? <TutorialPanel api={tut} lang={lang} into={feed} pad={padMode} touch={touch} top={panelSite !== null || bagOpen || shopOpen || chatOpen || stash !== null || !!hud.ship?.helming} /> : null}
-      {lessonOn && !bare && !tutBook ? <LessonDialog api={tut} lang={lang} touch={touch} pad={padMode} talk={lessonTalk} compact={panelSite !== null || bagOpen || shopOpen || chatOpen || stash !== null} low={bagOpen} folded={lessonFolded} onFold={setLessonFolded} boxRef={lessonBox} /> : null}
+      {!bare && dialogQueue.length === 0 && !done && !hud.finale && !hud.isle?.storm && !film && !lessonOn ? <TutorialPanel api={tut} lang={lang} into={feed} top={panelSite !== null || bagOpen || shopOpen || chatOpen || stash !== null || !!hud.ship?.helming} /> : null}
+      {lessonOn && !bare && !tutBook ? <LessonDialog api={tut} lang={lang} talk={lessonTalk} compact={panelSite !== null || bagOpen || shopOpen || chatOpen || stash !== null} low={bagOpen} folded={lessonFolded} onFold={setLessonFolded} boxRef={lessonBox} /> : null}
       {tutBook ? <TutorialBook api={tut} lang={lang} onClose={() => setTutBook(false)} onIntro={() => { setTutBook(false); setIntroFilm("again"); }} /> : null}
-      {film ? <IntroCinematic lang={lang} skin={skinRef.current} touch={touch} finish={newcomer ? "lesson" : introFilm === "created" ? "play" : "close"} onDone={() => setIntroFilm("watched")} /> : null}
+      {film ? <IntroCinematic lang={lang} skin={skinRef.current} finish={newcomer ? "lesson" : introFilm === "created" ? "play" : "close"} onDone={() => setIntroFilm("watched")} /> : null}
       {testMode ? <TutorialTester api={tut} lang={lang} /> : null}
       {diagnostics ? <pre ref={diagnosticsRef} className={styles.performance} /> : null}
       {campOpen && hud.campNear && worldRef.current ? <KingdomCampPanel world={worldRef.current} campId={hud.campNear} onAct={campAct} onClose={() => setCampOpen(false)} /> : null}

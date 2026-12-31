@@ -2,10 +2,10 @@
 
 import { useEffect, useRef, useState, type Ref } from "react";
 import { useTranslations } from "next-intl";
-import { fillKeys } from "../controls/config";
 import { useControlPrefs, useHintDevice } from "../controls/useControls";
 import { MENTOR_NAME } from "./catalog";
 import { drawMentor } from "./draw";
+import { stepText } from "./stepText";
 import type { Lang, Mentor } from "./types";
 import { UI } from "./ui";
 import type { TutorialApi } from "./useTutorial";
@@ -38,11 +38,9 @@ function Portrait({ mentor }: { mentor: Mentor }) {
 }
 
 /** Режим обучения «Первые шаги»: большое окно наставника, цель шага и подсветка нужной кнопки. */
-export default function LessonDialog({ api, lang, touch, pad, talk, compact, low, folded, onFold, boxRef }: {
+export default function LessonDialog({ api, lang, talk, compact, low, folded, onFold, boxRef }: {
   api: TutorialApi;
   lang: Lang;
-  touch: boolean;
-  pad: boolean;
   talk: boolean;
   /** Открыто игровое окно: наставник ужимается и уходит наверх. */
   compact: boolean;
@@ -54,15 +52,15 @@ export default function LessonDialog({ api, lang, touch, pad, talk, compact, low
 }) {
   const t = useTranslations("kingdom.pad");
   const [menu, setMenu] = useState(false);
-  // на телефоне клавиш нет, даже если устройство ввода ещё не определилось
-  const keys = useHintDevice() === "keys" && !touch;
+  const device = useHintDevice();
+  const pad = device === "pad";
   useControlPrefs();
   const v = api.view;
   const id = v ? voiceId(v.tutorial.id, v.index, lang) : "";
   useEffect(() => (id ? playLine(id) : undefined), [id]);
   if (!v) return null;
   const { tutorial, step, index, total } = v;
-  const text = keys && step.keysText ? fillKeys(step.keysText[lang]) : (touch && !pad && step.touchText ? step.touchText : step.text)[lang];
+  const text = stepText(step, device, lang);
   const stop = (e: { stopPropagation(): void }) => e.stopPropagation();
 
   if (folded)
