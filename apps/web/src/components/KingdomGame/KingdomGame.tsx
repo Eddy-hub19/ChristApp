@@ -96,7 +96,10 @@ import KingdomVoyageBar from "./KingdomVoyageBar";
 import KingdomFinale from "./KingdomFinale";
 import { TRADE_GOODS } from "./kingdomTrade";
 import KingdomHenPanel from "./KingdomHenPanel";
-import { kingdomStageFor } from "./kingdomLobbyStages";
+import { kingdomStageFor, winterArt } from "./kingdomLobbyStages";
+import { readLobbyWinter, storeLobbyWinter } from "./kingdomLobbySeason";
+import KingdomWinterFx from "./KingdomWinterFx";
+import { winterBit } from "./winter/config";
 import { kingdomTitleFont } from "./kingdomFonts";
 import { activeAudioSources, disposeSound, playSfx, soundSettings, unlockSound, updateSound, updateVoice, visibilitySound, voiceSettings, type SoundSettings, type VoiceSettings } from "./kingdomSound";
 import { ParrotScheduler, ParrotShipEvents, askHint, decodeHint, encodeHint, type ParrotHint } from "./kingdomParrotHints";
@@ -385,6 +388,11 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
   const [phase, setPhase] = useState<Phase>("idle");
   const [list, setList] = useState<KingdomList | null>(null);
   const [dialog, setDialog] = useState<Dialog | null>(null);
+  const [winterSeen, setWinterSeen] = useState<boolean | null>(null);
+  useEffect(() => setWinterSeen(readLobbyWinter()), []);
+  useEffect(() => {
+    if (list) storeLobbyWinter(!!((list.season ?? 0) & winterBit("look")));
+  }, [list]);
   const [menu, setMenu] = useState<string | null>(null);
   const [chapterRoom, setChapterRoom] = useState<string>("");
   const [mapSnap, setMapSnap] = useState<CampaignSnapshot | null>(null);
@@ -2316,6 +2324,11 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
     return t(pl.partial ? "lobby.playTimeSince" : "lobby.playTime", { time });
   };
 
+  // сезон лобби: ответ сервера, до него - запомненный; null - ещё неизвестно, картинки не грузим
+  const lobbyWinter: boolean | null = list ? !!((list.season ?? 0) & winterBit("look")) : (winterSeen ?? (loaded ? false : null));
+  const lively = !reduceMotion && graphics !== "saver";
+  const seasonArt = (image: string) => (lobbyWinter ? winterArt(image) : image);
+
   const card = (it: KingdomListItem) => {
     // последняя доступная глава пройдена: «Кампания пройдена» (финал) или «25 из 25 глав», а не «глава 26 из 25»
     const end = it.end ?? CHAPTERS.length;
@@ -2325,7 +2338,7 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
       <li key={it.code} className={styles.kcard}>
         <div className={styles.kArt} aria-hidden="true">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={kingdomStageFor(it.chapter).image} alt="" width={363} height={277} loading="lazy" decoding="async" draggable={false} />
+          {lobbyWinter === null ? null : <img src={seasonArt(kingdomStageFor(it.chapter).image)} alt="" width={363} height={277} loading="lazy" decoding="async" draggable={false} />}
         </div>
         <div className={styles.kTop}>
           <div className={styles.kTitle}>
@@ -2528,7 +2541,8 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
   ];
 
   const lobby = (
-    <div className={`${styles.lobbyWrap} ${styles.fantasyLobby} ${wide ? styles.concept : styles.phone} ${kingdomTitleFont.variable}`} data-pad-scope onClick={() => setMenu(null)}>
+    <div className={`${styles.lobbyWrap} ${styles.fantasyLobby} ${wide ? styles.concept : styles.phone} ${lobbyWinter ? styles.winter : lobbyWinter === null ? styles.artPending : ""} ${kingdomTitleFont.variable}`} data-pad-scope onClick={() => setMenu(null)}>
+      {lobbyWinter ? <KingdomWinterFx snow={lively && snowfall && !!((list?.season ?? 0) & winterBit("snowfall"))} lights={lively && !!((list?.season ?? 0) & winterBit("festive"))} /> : null}
       {wide ? (
       <KingdomConceptLobby
         title={t("title")}
@@ -2554,6 +2568,7 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
         onSettings={() => setLobbySettings((v) => !v)}
         onGuide={() => guideRef.current?.showModal()}
         onClose={onClose}
+        winter={!!lobbyWinter}
       />
       ) : (
       <div className={styles.lobbyCard} data-kg-zoom>
@@ -2608,7 +2623,7 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
 
           <button type="button" className={`${styles.primary} ${styles.newKingdom}`} disabled={phase === "joining" || !loaded || atLimit} onClick={() => { setNewName(""); setDialog({ kind: "create" }); }}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img className={styles.newArt} src="/kingdom-lobby/new-kingdom.webp" alt="" width={504} height={270} decoding="async" draggable={false} aria-hidden="true" />
+            {lobbyWinter === null ? null : <img className={styles.newArt} src={seasonArt("/kingdom-lobby/new-kingdom.webp")} alt="" width={504} height={270} decoding="async" draggable={false} aria-hidden="true" />}
             <span>{t("lobby.create")}</span>
           </button>
           {atLimit ? <p className={styles.hintLine}>{t("lobby.limit", { n: list!.limit })}</p> : null}
