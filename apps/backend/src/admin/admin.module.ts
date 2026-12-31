@@ -37,6 +37,8 @@ import { AdminErrorsController, ClientErrorsController } from './errors.controll
 import { AdminAuditInterceptor } from './admin-audit.interceptor';
 import { AdminKingdomEconomyController } from './admin-kingdom-economy.controller';
 import { FeedbackModule } from 'src/feedback/feedback.module';
+import { NewYearModule } from 'src/new-year/new-year.module';
+import { AdminNewYearController } from './admin-new-year.controller';
 import { AdminFeedbackController } from './admin-feedback.controller';
 import { AdminKingdomBugsController } from './admin-kingdom-bugs.controller';
 import { AdminKingdomTestersController } from './admin-kingdom-testers.controller';
@@ -56,8 +58,9 @@ import { AnnouncementsModule } from 'src/announcements/announcements.module';
     AnnouncementsModule,
     ChannelsModule,
     FeedbackModule,
+    NewYearModule,
   ],
-  controllers: [AdminController, AdminHubController, PromoController, AdminKingdomBugsController, AdminKingdomTestersController, AdminKingdomEconomyController, AdminErrorsController, ClientErrorsController, InfraController, AdminGamesController, AdminFlagsController, AppStatusController, AdminBroadcastsController, AdminCommunityController, MessageReportController, AdminContentController, AdminFeedbackController],
+  controllers: [AdminController, AdminHubController, PromoController, AdminKingdomBugsController, AdminKingdomTestersController, AdminKingdomEconomyController, AdminErrorsController, ClientErrorsController, InfraController, AdminGamesController, AdminFlagsController, AppStatusController, AdminBroadcastsController, AdminCommunityController, MessageReportController, AdminContentController, AdminFeedbackController, AdminNewYearController],
   providers: [
     ServerMetricsService,
     DbLatencyService,
