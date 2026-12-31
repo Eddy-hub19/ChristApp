@@ -58,6 +58,7 @@
       "rejected": "Declined"
     },
     "prompt": {
+      "scheduledTitle": "How do you like Christ App?",
       "title": "How do you like the update?",
       "text": "Tell us what you liked and what we should improve",
       "leave": "Leave feedback",

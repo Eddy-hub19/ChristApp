@@ -86,6 +86,55 @@ function ItemEditor({ item, manage }: { item: Item; manage: boolean }) {
   );
 }
 
+type Campaign = { id: string; startsAt: string; seen: number; state: "scheduled" | "active" | "finished" | "cancelled" };
+
+/** Когда всем показать плашку «оставьте отзыв»: сейчас или в выбранное время (по часам администратора). */
+function Campaigns({ manage }: { manage: boolean }) {
+  const t = useTranslations("adminHub.feedback");
+  const lang = useLocale();
+  const qc = useQueryClient();
+  const [at, setAt] = useState("");
+  const list = useQuery({ queryKey: [...KEY, "campaigns"], queryFn: () => hubFetch<Campaign[]>("/admin/feedback/campaigns"), refetchInterval: 60_000 });
+  const invalidate = () => qc.invalidateQueries({ queryKey: [...KEY, "campaigns"] });
+  const create = useMutation({
+    mutationFn: (startsAt: string | null) => hubFetch("/admin/feedback/campaigns", { method: "POST", body: { startsAt } }),
+    onSuccess: () => setAt(""),
+    onSettled: invalidate,
+  });
+  const cancel = useMutation({ mutationFn: (id: string) => hubFetch(`/admin/feedback/campaigns/${id}/cancel`, { method: "POST" }), onSettled: invalidate });
+  const date = new Intl.DateTimeFormat(lang === "ua" ? "uk" : lang, { dateStyle: "medium", timeStyle: "short" });
+
+  return (
+    <Card title={t("campaignTitle")}>
+      <p className={cx(s.muted, s.small)}>{t("campaignHint")}</p>
+      {manage ? (
+        <div className={s.row}>
+          <input className={s.input} type="datetime-local" value={at} onChange={(e) => setAt(e.target.value)} aria-label={t("campaignTime")} />
+          <button type="button" className={cx(s.btn, s.btnPrimary)} disabled={!at || create.isPending} onClick={() => create.mutate(new Date(at).toISOString())}>
+            {t("schedule")}
+          </button>
+          <button type="button" className={s.btn} disabled={create.isPending} onClick={() => window.confirm(t("confirmNow")) && create.mutate(null)}>
+            {t("showNow")}
+          </button>
+        </div>
+      ) : null}
+      {create.isError || cancel.isError ? <p className={s.errText}>{t("failed")}</p> : null}
+      {list.data?.map((c) => (
+        <div key={c.id} className={s.row} style={{ padding: "8px 0" }}>
+          <span>{date.format(new Date(c.startsAt))}</span>
+          <Badge tone={c.state === "active" ? "ok" : c.state === "scheduled" ? "accent" : undefined}>{t(`states.${c.state}`)}</Badge>
+          <span className={cx(s.muted, s.small)}>{t("seen", { count: c.seen })}</span>
+          {manage && (c.state === "scheduled" || c.state === "active") ? (
+            <button type="button" className={cx(s.btn, s.btnSm)} disabled={cancel.isPending} onClick={() => cancel.mutate(c.id)}>
+              {t("cancel")}
+            </button>
+          ) : null}
+        </div>
+      ))}
+    </Card>
+  );
+}
+
 export default function FeedbackSection() {
   const t = useTranslations("adminHub.feedback");
   const tf = useTranslations("feedback");
@@ -131,6 +180,8 @@ export default function FeedbackSection() {
         <Stat label={t("done")} value={d?.done} loading={stats.isLoading} />
         <Stat label={t("rating")} value={d ? (d.rating === null ? "—" : d.rating.toFixed(1)) : undefined} loading={stats.isLoading} />
       </div>
+
+      <Campaigns manage={manage} />
 
       <div className={s.toolbar}>
         <input className={s.input} type="search" value={filter.q} maxLength={80} placeholder={t("search")} aria-label={t("search")} onChange={(e) => set({ q: e.target.value })} />

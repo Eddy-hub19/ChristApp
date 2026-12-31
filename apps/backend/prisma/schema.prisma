@@ -1750,3 +1750,23 @@ model FeedbackAttachment {
   @@index([feedbackId])
   @@index([userId, createdAt])
 }
+
+/// Приглашение оставить отзыв, назначенное администратором на время. Показывается неделю.
+model FeedbackCampaign {
+  id          String                 @id @default(uuid())
+  startsAt    DateTime
+  cancelledAt DateTime?
+  createdAt   DateTime               @default(now())
+  views       FeedbackCampaignView[]
+
+  @@index([startsAt])
+}
+
+/// Кому это приглашение уже показано: не повторяется после перезагрузки и на другом устройстве.
+model FeedbackCampaignView {
+  campaignId String
+  userId     String
+  campaign   FeedbackCampaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+
+  @@id([campaignId, userId])
+}

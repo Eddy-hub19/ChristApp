@@ -69,6 +69,16 @@ export class FeedbackController {
     return this.media.complete(id, me(req));
   }
 
+  @Get('campaign')
+  campaign(@Req() req: Request) {
+    return this.feedback.nextCampaign(me(req));
+  }
+
+  @Post('campaign/:id/claim')
+  claim(@Req() req: Request, @Param('id') id: string) {
+    return this.feedback.claimCampaign(me(req), id);
+  }
+
   @Post('prompt')
   prompt(@Req() req: Request, @Body() body: Json) {
     return this.feedback.claimPrompt(me(req), body.version);

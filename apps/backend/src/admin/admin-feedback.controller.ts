@@ -31,6 +31,24 @@ export class AdminFeedbackController {
     return { count: await this.feedback.newCount() };
   }
 
+  @RequirePermission('feedback.view')
+  @Get('campaigns')
+  campaigns() {
+    return this.feedback.campaigns();
+  }
+
+  @RequirePermission('feedback.manage')
+  @Post('campaigns')
+  createCampaign(@Body() body: Record<string, unknown>) {
+    return this.feedback.createCampaign(body.startsAt);
+  }
+
+  @RequirePermission('feedback.manage')
+  @Post('campaigns/:id/cancel')
+  cancelCampaign(@Param('id') id: string) {
+    return this.feedback.cancelCampaign(id);
+  }
+
   @RequirePermission('feedback.manage')
   @Patch('items/:id')
   updateItem(@Param('id') id: string, @Body() body: Record<string, unknown>) {

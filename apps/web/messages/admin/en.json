@@ -1,5 +1,14 @@
 {
   "feedback": {
+    "campaignTitle": "Feedback request banner",
+    "campaignHint": "Pick a time: everyone in the app gets the banner. Those who open it later see it for a week. Once per person.",
+    "campaignTime": "When to show",
+    "schedule": "Schedule",
+    "showNow": "Show now",
+    "confirmNow": "Show the banner to everyone right now?",
+    "seen": "Seen by: {count}",
+    "cancel": "Cancel",
+    "states": {"scheduled": "Scheduled", "active": "Running", "finished": "Finished", "cancelled": "Cancelled"},
     "total": "Total feedback",
     "unread": "New feedback",
     "ideas": "Suggestions",

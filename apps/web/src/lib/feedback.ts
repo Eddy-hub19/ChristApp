@@ -60,8 +60,8 @@ export async function uploadScreenshot(file: File) {
 
 /* --- какое окно открыто: кнопка в шапке, приглашение после обновления и ссылка из уведомления --- */
 
-export type FeedbackUi = { open: null | "new" | "mine"; version: number | null; promptFor: number | null };
-const CLOSED: FeedbackUi = { open: null, version: null, promptFor: null };
+export type FeedbackUi = { open: null | "new" | "mine"; version: number | null; promptFor: number | null; updateWindow: boolean };
+const CLOSED: FeedbackUi = { open: null, version: null, promptFor: null, updateWindow: false };
 let ui = CLOSED;
 const listeners = new Set<() => void>();
 
@@ -73,6 +73,8 @@ function set(patch: Partial<FeedbackUi>) {
 export const openFeedback = (tab: "new" | "mine" = "new", version: number | null = null) => set({ open: tab, version, promptFor: null });
 export const closeFeedback = () => set({ open: null, version: null });
 export const requestFeedbackPrompt = (version: number) => set({ promptFor: version });
+/** Пока открыто «Что нового», другие приглашения ждут. */
+export const setUpdateWindowOpen = (updateWindow: boolean) => set({ updateWindow });
 export const dropFeedbackPrompt = () => set({ promptFor: null });
 
 export const useFeedbackUi = () =>

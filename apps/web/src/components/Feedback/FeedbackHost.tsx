@@ -2,6 +2,9 @@
 
 import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
+import { useQuery } from "@tanstack/react-query";
+import { usePathname } from "@/i18n/navigation";
+import { isFullscreenPath } from "@/lib/fullscreenRoutes";
 import { History, MessageCircleMore, PenLine } from "lucide-react";
 import Sheet from "@/components/Cinema/Sheet";
 import { useOnboardingBusy } from "@/components/Onboarding/onboardingBus";
@@ -33,24 +36,77 @@ function UpdatePrompt({ version }: { version: number }) {
   }, [version, busy]);
 
   if (!show || busy) return null;
+  return <PromptCard title={t("title")} onLeave={() => openFeedback("new", version)} onLater={dropFeedbackPrompt} />;
+}
+
+function PromptCard({ title, onLeave, onLater }: { title: string; onLeave: () => void; onLater: () => void }) {
+  const t = useTranslations("feedback.prompt");
   return (
-    <div className={s.prompt} role="dialog" aria-label={t("title")}>
+    <div className={s.prompt} role="dialog" aria-label={title}>
       <span className={s.promptIcon}>
         <MessageCircleMore size={20} aria-hidden />
       </span>
       <div>
-        <strong>{t("title")}</strong>
+        <strong>{title}</strong>
         <p>{t("text")}</p>
         <div className={s.row}>
-          <button type="button" className={s.send} onClick={() => openFeedback("new", version)}>
+          <button type="button" className={s.send} onClick={onLeave}>
             {t("leave")}
           </button>
-          <button type="button" className={s.ghost} onClick={dropFeedbackPrompt}>
+          <button type="button" className={s.ghost} onClick={onLater}>
             {t("later")}
           </button>
         </div>
       </div>
     </div>
+  );
+}
+
+/** Приглашение, назначенное администратором на время: всплывает в открытом приложении, один раз на человека. */
+function ScheduledPrompt({ account }: { account: string }) {
+  const t = useTranslations("feedback.prompt");
+  const busy = useOnboardingBusy();
+  const ui = useFeedbackUi();
+  const pathname = usePathname();
+  const [shown, setShown] = useState(false);
+  // не отвлекаем от игры и не накладываемся на другие окна
+  const blocked = busy || ui.updateWindow || Boolean(ui.open) || Boolean(ui.promptFor) || isFullscreenPath(pathname);
+
+  const next = useQuery({
+    queryKey: ["feedback", "campaign", account],
+    queryFn: () => feedbackFetch<{ campaign: { id: string; waitMs: number } | null }>("/campaign"),
+    refetchInterval: 2 * 60_000,
+    refetchOnWindowFocus: true,
+    retry: false,
+  });
+  const id = next.data?.campaign?.id;
+  const waitMs = next.data?.campaign?.waitMs ?? 0;
+
+  useEffect(() => {
+    // дальше интервала опроса не ждём: следующий ответ поставит таймер заново
+    if (!id || blocked || waitMs > 2 * 60_000) return;
+    let alive = true;
+    const timer = window.setTimeout(() => {
+      feedbackFetch<{ show: boolean }>(`/campaign/${id}/claim`, {})
+        .then((r) => alive && r.show && setShown(true))
+        .catch(() => {});
+    }, waitMs);
+    return () => {
+      alive = false;
+      window.clearTimeout(timer);
+    };
+  }, [id, waitMs, blocked, next.dataUpdatedAt]);
+
+  if (!shown || blocked) return null;
+  return (
+    <PromptCard
+      title={t("scheduledTitle")}
+      onLeave={() => {
+        setShown(false);
+        openFeedback();
+      }}
+      onLater={() => setShown(false)}
+    />
   );
 }
 
@@ -101,6 +157,7 @@ export default function FeedbackHost() {
   return (
     <>
       {ui.open ? <Modal key={ui.open} account={user.username} tab={ui.open} version={ui.version} /> : null}
+      <ScheduledPrompt key={user.username} account={user.username} />
       {ui.promptFor && !ui.open ? <UpdatePrompt key={ui.promptFor} version={ui.promptFor} /> : null}
     </>
   );

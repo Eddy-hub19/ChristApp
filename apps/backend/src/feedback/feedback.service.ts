@@ -12,6 +12,10 @@ export type AdminFeedbackQuery = Record<'q' | 'status' | 'category' | 'section' 
 const PERSON = { id: true, username: true, nickname: true, avatarUrl: true } as const;
 const ORDER = [{ category: 'asc' as const }, { position: 'asc' as const }];
 
+/** Сколько после назначенного времени приглашение ещё показывается тем, кто заходит позже. */
+const CAMPAIGN_MS = 7 * 86_400_000;
+const CAMPAIGN_AHEAD_MS = 180 * 86_400_000;
+
 const NOTICE = {
   ru: 'Твоя идея реализована! Спасибо, что помогаешь развивать Christ App',
   ua: 'Твою ідею реалізовано! Дякуємо, що допомагаєш розвивати Christ App',
@@ -84,6 +88,53 @@ export class FeedbackService {
     if (!Number.isInteger(version) || version < 1 || version >= 100_000) throw new BadRequestException('feedback_invalid');
     const claimed = await this.prisma.user.updateMany({ where: { id: userId, feedbackPromptSeen: { lt: version } }, data: { feedbackPromptSeen: version } });
     return { show: claimed.count > 0 };
+  }
+
+  // ─── приглашения по времени ───
+
+  /** Ближайшее идущее или будущее приглашение, которое этот человек ещё не видел. */
+  async nextCampaign(userId: string) {
+    const row = await this.prisma.feedbackCampaign.findFirst({
+      where: { cancelledAt: null, startsAt: { gt: new Date(Date.now() - CAMPAIGN_MS) }, views: { none: { userId } } },
+      orderBy: { startsAt: 'asc' },
+      select: { id: true, startsAt: true },
+    });
+    // время клиента может отличаться: сколько ждать, считает сервер
+    return { campaign: row ? { id: row.id, waitMs: Math.max(0, row.startsAt.getTime() - Date.now()) } : null };
+  }
+
+  async claimCampaign(userId: string, id: string) {
+    const now = Date.now();
+    const live = await this.prisma.feedbackCampaign.findFirst({ where: { id, cancelledAt: null, startsAt: { lte: new Date(now), gt: new Date(now - CAMPAIGN_MS) } } });
+    if (!live) return { show: false };
+    const added = await this.prisma.feedbackCampaignView.createMany({ data: [{ campaignId: id, userId }], skipDuplicates: true });
+    return { show: added.count > 0 };
+  }
+
+  async campaigns() {
+    const rows = await this.prisma.feedbackCampaign.findMany({ orderBy: { startsAt: 'desc' }, take: 20, include: { _count: { select: { views: true } } } });
+    const now = Date.now();
+    return rows.map((c) => ({
+      id: c.id,
+      startsAt: c.startsAt,
+      seen: c._count.views,
+      state: c.cancelledAt ? 'cancelled' : c.startsAt.getTime() > now ? 'scheduled' : c.startsAt.getTime() > now - CAMPAIGN_MS ? 'active' : 'finished',
+    }));
+  }
+
+  /** Без времени - показать прямо сейчас. */
+  async createCampaign(raw: unknown) {
+    const startsAt = raw === undefined || raw === null || raw === '' ? new Date() : new Date(typeof raw === 'string' ? raw : NaN);
+    const at = startsAt.getTime();
+    if (!Number.isFinite(at) || at < Date.now() - 5 * 60_000 || at > Date.now() + CAMPAIGN_AHEAD_MS) throw new BadRequestException('invalid_time');
+    await this.prisma.feedbackCampaign.create({ data: { startsAt } });
+    return { ok: true };
+  }
+
+  async cancelCampaign(id: string) {
+    const done = await this.prisma.feedbackCampaign.updateMany({ where: { id, cancelledAt: null }, data: { cancelledAt: new Date() } });
+    if (!done.count) throw new NotFoundException('campaign_not_found');
+    return { ok: true };
   }
 
   async file(id: string, token: string) {
