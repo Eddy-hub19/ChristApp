@@ -34,6 +34,7 @@ import AvatarWithFallback from "@/components/AvatarWithFallback/AvatarWithFallba
 import FlockResumeBanner from "@/components/FlockMiniGame/FlockResumeBanner";
 import AnnouncementBanner from "@/components/AnnouncementBanner/AnnouncementBanner";
 import NewYearButton from "@/components/NewYear/NewYearButton";
+import WinterUpdateCard from "@/components/KingdomGame/winter/WinterUpdateCard";
 import { GLOBAL_ROOM_ID, SHARE_WITH_JESUS_CHAT_ID } from "@/lib/chatRooms";
 import { getInitials } from "@/lib/utils";
 import { resolvePublicAvatarUrl } from "@/lib/avatarUrl";
@@ -1046,6 +1047,7 @@ const ChatList = ({
         ) : null}
 
         <NewYearButton />
+        <WinterUpdateCard />
         <AnnouncementBanner />
 
         <FlockResumeBanner />

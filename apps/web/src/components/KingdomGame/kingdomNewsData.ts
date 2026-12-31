@@ -47,6 +47,14 @@ export const KINGDOM_NEWS: NewsEntry[] = [
       { icon: "tree", text: { ua: "Дерева й камені ростуть у нових місцях", ru: "Деревья и камни растут в новых местах", en: "Trees and rocks regrow elsewhere" } },
     ],
   },
+  {
+    version: 3,
+    date: "2026-12-31",
+    items: [
+      { icon: "tree", text: { ua: "Зима: ялинка, яку будуємо разом", ru: "Зима: ель, которую строим вместе", en: "Winter: build the tree together" } },
+      { icon: "speed", text: { ua: "Снігова долина, санчата й лижі", ru: "Снежная долина, сани и лыжи", en: "Snow Valley, sleds and skis" } },
+    ],
+  },
 ];
 
 /** Нововведения для тех, кто прошёл 30-ю внутреннюю главу; показываются один раз, своя отметка «просмотрено». */

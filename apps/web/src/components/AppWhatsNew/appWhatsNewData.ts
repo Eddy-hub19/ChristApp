@@ -276,6 +276,11 @@ export const APP_WHATS_NEW: AppWhatsNewEntry[] = [
       { icon: "castle", ua: "Королівство: швидша овечка і звуки погоди", ru: "Королевство: овечка быстрее и звуки погоды", en: "Kingdom: faster sheep and weather sounds" },
     ],
   },
+  {
+    version: 32,
+    date: "2026-12-31",
+    items: [{ icon: "snow", ua: "Зима в Королівстві", ru: "Зима в Королевстве", en: "Winter in the Kingdom" }],
+  },
 ];
 
 /** С этой даты идёт «новый сайт»: при первом запуске один раз показываем все записи с неё (INTRO_VERSION и новее окно не открывает). */
