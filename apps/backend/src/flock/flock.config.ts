@@ -1,4 +1,5 @@
 import { WINTER_SKIN_IDS, isWinterSkin, winterForSale, winterPrice } from './flock.winter-skins';
+import { VALLEY_MAP_ID, valleyAvailable, type ValleyCfg } from './flock.valley';
 /**
  * Усі числа "Отари" в одному місці: частота, бонуси, боти, ліміти.
  * Одиниці: відстань - світові одиниці, час - мс, швидкість - од/с.
@@ -265,6 +266,42 @@ export const FLOCK_CONFIG = {
     strength: 0.25,
     massHalf: 600,
   },
+  /** Карта «Морозная долина»: геометрия и лёд (формулы - flock.valley.ts, клиенту уходит в welcome.valley). */
+  valley: {
+    cx: 1700,
+    cy: 1700,
+    islandR: 380,
+    lakeR: 840,
+    bridgeHalf: 130,
+    edge: 70,
+    snowRate: 16,
+    iceAccel: 3.2,
+    iceBrake: 1.7,
+    pushCap: 80,
+    pushK: 0.7,
+    obstacles: [
+      [1700, 1700, 120, 0],
+      // деревня (северо-запад)
+      [520, 520, 110, 1],
+      [900, 380, 100, 1],
+      [1300, 300, 100, 1],
+      [400, 930, 100, 1],
+      [860, 800, 105, 1],
+      // горы, пещера и водопад (северо-восток)
+      [3120, 280, 230, 2],
+      [2440, 330, 90, 3],
+      [2760, 640, 80, 3],
+      [3090, 900, 110, 3],
+      // уголок с костром (юго-запад)
+      [720, 2720, 55, 4],
+      [1230, 3060, 70, 5],
+      // снеговики
+      [990, 1110, 38, 6],
+      [2430, 2300, 38, 6],
+      [540, 2230, 38, 6],
+    ],
+    forest: { x: 2720, y: 2720, r: 560 },
+  } as ValleyCfg,
   /**
    * Зміна карт: нова арена бере карту за вагами FLOCK_MAPS, але не ту ж, що була попередньою. Арена, що живе довше
    * rotateMs, нових гравців більше не приймає (вони потрапляють на нову арену з іншою картою); тих, хто вже грає, не чіпаємо.
@@ -1535,7 +1572,7 @@ export type ThornCfg = { [K in keyof typeof FLOCK_CONFIG.thorns]: number };
 /** Вигляд кущів карти: `bush` - зелений, `autumn` - жовте осіннє листя, `fir` - ялинка зі сніговими шапками. */
 export type ThornStyle = 'bush' | 'autumn' | 'fir' | 'charred' | 'night' | 'jelly' | 'palm' | 'cottage';
 
-export type MapLayout = 'scatter' | 'clusters' | 'ring' | 'village' | 'bethlehem';
+export type MapLayout = 'scatter' | 'clusters' | 'ring' | 'village' | 'bethlehem' | 'valley';
 
 export interface FlockMapDef {
   /** Номер карти по мережі (u8, у welcome); клієнт за ним вибирає палітру. */
@@ -1568,6 +1605,8 @@ export interface FlockMapDef {
   snow?: boolean;
   /** «Снежный Вифлеем»: ночь, огоньки, улочки, печера з яслями, пастухи-охоронці (FLOCK_CONFIG.bethlehem). */
   bethlehem?: boolean;
+  /** «Морозная долина»: озеро со скольжением, остров с ёлкой и препятствия (FLOCK_CONFIG.valley, flock.valley.ts). */
+  valley?: boolean;
   /** Командна карта «Замків»: геометрія (flock.castles.ts castleMap(kind)); без поля - «Ліс і озеро» (річка). */
   castleKind?: 'river' | 'terraces' | 'swamp' | 'snow';
 }
@@ -1605,6 +1644,8 @@ export const FLOCK_MAPS: readonly FlockMapDef[] = [
   { id: 13, name: 'snowvillage', layout: 'village', thornStyle: 'cottage', thorns: { min: 16, max: 20, minGap: 380, massMin: 600, massMax: 1600, centerClear: 0 }, weight: 1, snow: true },
   /** «Снежный Вифлеем»: ночь, улочки, печера з яслями й Зірка, огоньки замість їжі, пастухи (FLOCK_CONFIG.bethlehem); у випадковому виборі наравні з іншими. */
   { id: 14, name: 'bethlehem', layout: 'bethlehem', thornStyle: 'cottage', thorns: { min: 26, max: 32, minGap: 300, massMin: 500, massMax: 1300, centerClear: 380 }, weight: 1, bethlehem: true },
+  /** «Морозная долина»: рождественская деревня в горах, скользкое озеро (FLOCK_CONFIG.valley). Доступность и период - из админки (flock.valley.ts). */
+  { id: VALLEY_MAP_ID, name: 'frostvalley', layout: 'valley', thornStyle: 'fir', thorns: { min: 18, max: 22, minGap: 330, massMin: 500, massMax: 1300, centerClear: 0 }, weight: 1, valley: true },
   /** «Снежки»: командна карта режиму «Снежки» (FLOCK_CONFIG.snowFight): засніжене поле, крижані замки, ялинки-укриття; у випадковий вибір звичайних арен не входить (team). */
   { id: 15, name: 'snowfight', layout: 'scatter', thornStyle: 'fir', thorns: {}, weight: 0, team: true, castleKind: 'snow' },
 ];
@@ -1625,7 +1666,7 @@ export function isNightOpen(atMs: number = Date.now()): boolean {
  */
 export function availableMaps(): { regular: string[]; team: string[] } {
   const C = FLOCK_CONFIG;
-  const regular = FLOCK_MAPS.filter((m) => !m.team && m.weight > 0 && (!m.night || C.night.enabled)).map((m) => m.name);
+  const regular = FLOCK_MAPS.filter((m) => !m.team && m.weight > 0 && (!m.night || C.night.enabled) && (!m.valley || valleyAvailable())).map((m) => m.name);
   const team = FLOCK_MAPS.filter(
     (m) => m.team && ((C.teamMode.enabled && C.teamMode.mapIds.includes(m.id)) || (C.snowFight.enabled && C.snowFight.mapId === m.id)),
   ).map((m) => m.name);
@@ -1765,6 +1806,7 @@ export function clientGameConfig() {
       chestsMax: c.treasure.chests.max,
       chestLifetimeSec: Math.round(c.treasure.chests.lifetimeMs / 1000),
     },
+    valley: { islandRadius: c.valley.islandR, lakeRadius: c.valley.lakeR },
     bethlehem: {
       shepherds: c.bethlehem.shepherds.count,
       lanes: [...c.bethlehem.lanes],

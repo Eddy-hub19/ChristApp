@@ -9,10 +9,12 @@ import { FlockRubiesService } from './flock.rubies.service';
 import { FlockQuestsService } from './flock.quests.service';
 import { FlockAchievementsService } from './flock.achievements.service';
 
+import { FlockValleyService } from './flock.valley.service';
+
 @Module({
   imports: [AuthModule, PrismaModule, FriendsModule],
   controllers: [FlockController],
-  providers: [FlockGateway, FlockRubiesService, FlockDailyService, FlockQuestsService, FlockAchievementsService],
-  exports: [FlockRubiesService, FlockGateway],
+  providers: [FlockGateway, FlockRubiesService, FlockDailyService, FlockQuestsService, FlockAchievementsService, FlockValleyService],
+  exports: [FlockRubiesService, FlockGateway, FlockValleyService],
 })
 export class FlockModule {}

@@ -29,6 +29,7 @@ import { ColiseumDirector, thinkMob } from './flock.coliseum';
 import { coliseumGeometry } from './flock.coliseum.geo';
 import { CastleMatch, type TeamSettlement } from './flock.castles';
 import { SnowMatch, type TeamMatch } from './flock.snowfight';
+import { VALLEY_MAP_ID, valleyAvailable, type ValleyCfg } from './flock.valley';
 import { RaceMatch, type RaceSettlement } from './flock.race';
 import { MazeCourse } from './flock.maze';
 import { sanitizeSay, type SayReject } from './flock.say';
@@ -1715,6 +1716,8 @@ export interface JoinResult {
   treasure?: ReturnType<FlockWorld['treasureSnapshot']>;
   /** «Снежная деревня»: сетка снега ({ g, n, lv, ms, d }), снежки на земле, запас и дальность броска; без поля - другая карта. */
   snow?: ReturnType<FlockWorld['snowSnapshot']>;
+  /** «Морозная долина»: геометрия и лёд. */
+  valley?: ValleyCfg;
   /** Зірки «Зорепаду», що вже падають або лежать (для того, хто зайшов посеред події). */
   stars?: { id: number; x: number; y: number; fall: number }[];
   /** «Дощ» на момент входу (l - лишилось дощу, y - підсихання після нього, d - повне підсихання, p - калюжі). */
@@ -1965,6 +1968,7 @@ export class FlockManager {
       coliseum: s.arena.world.arena ? s.arena.coliseumWelcome() : undefined,
       candy: s.arena.world.candySnapshot(),
       ice: s.arena.world.iceSnapshot(),
+      valley: s.arena.world.valley ?? undefined,
       treasure: s.arena.world.treasureSnapshot(),
       snow: s.arena.world.snowSnapshot(s.pid),
       stars: s.arena.world.starsSnapshot(),
@@ -2008,6 +2012,8 @@ export class FlockManager {
 
   /** Арена прожила довше за rotateMs (або знята адміном): нових гравців вона не приймає, вони йдуть на нову карту. */
   private mapExpired(a: Arena) {
+    // отключённая в админке «Морозная долина»: новые игроки не попадают, начатая игра продолжается
+    if (a.mapId === VALLEY_MAP_ID && !valleyAvailable(this.now())) return true;
     return a.mode === 'normal' && (a.retired || this.now() - a.createdAt >= C.mapRotation.rotateMs);
   }
 
@@ -2021,7 +2027,7 @@ export class FlockManager {
 
   /** Адмін: карта для наступної створеної арени (null - зняти примус). */
   setNextMap(id: number | null): boolean {
-    if (id !== null && !FLOCK_MAPS.some((m) => m.id === id && !m.team && m.weight > 0 && (!m.night || C.night.enabled))) return false;
+    if (id !== null && !FLOCK_MAPS.some((m) => m.id === id && !m.team && m.weight > 0 && (!m.night || C.night.enabled) && (!m.valley || valleyAvailable(this.now())))) return false;
     this.forcedNextMap = id;
     // карта вибрана - нові гравці мають потрапити саме на неї: звичайні арени з іншою картою закриваємо для нових (хто грає, лишається)
     if (id !== null) for (const a of this.arenas.values()) if (a.mode === 'normal' && a.mapId !== id) a.retired = true;
