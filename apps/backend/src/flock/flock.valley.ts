@@ -7,7 +7,7 @@
 export const VALLEY_MAP_ID = 16;
 
 /** Что рисовать на месте препятствия (клиент). */
-export const VALLEY_OBSTACLE = { tree: 0, houseBig: 1, waterfall: 2, rock: 3, fire: 4, sled: 5, snowman: 6, houseMid: 7, houseSmall: 8, cave: 9, tent: 10, sign: 11, gifts: 12 } as const;
+export const VALLEY_OBSTACLE = { tree: 0, houseBig: 1, rock: 3, fire: 4, sled: 5, snowman: 6, houseMid: 7, houseSmall: 8, sign: 11, gifts: 12 } as const;
 
 /** [x, y, радиус, вид] */
 export type ValleyObstacle = readonly [number, number, number, number];

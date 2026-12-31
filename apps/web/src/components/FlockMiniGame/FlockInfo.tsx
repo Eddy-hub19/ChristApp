@@ -12,7 +12,7 @@ import { WHATS_NEW } from "./flockWhatsNewData";
 import { latestVersion } from "./flockWhatsNewLogic";
 import FlockSheet from "./FlockSheet";
 import styles from "./FlockInfo.module.scss";
-import { paintValleyPreview } from "./flockValley";
+import { paintValleyPreview } from "./flockValleyArt";
 
 /** Карточка «Рождественской истории»: настоящая картинка карты. */
 function ValleyPicture({ label }: { label: string }) {
