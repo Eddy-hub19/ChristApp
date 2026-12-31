@@ -17,9 +17,8 @@ import { PrismaService } from '../prisma/prisma.service';
 import { TtlCache } from '../common/ttl-cache';
 import { UpdateProfileDto } from './dto/update-profile.dto';
 import { normalizeUsernameHandle } from './username.util';
-import { PUBLIC_USER_PROFILE_SELECT } from '../common/public-user';
+import { PUBLIC_USER_PROFILE_SELECT, TESTER_USERNAME_PREFIXES } from '../common/public-user';
 import { FriendsService } from '../friends/friends.service';
-import { adminCan } from '../admin/access/role-registry';
 import { buildProfileStats, parseBibleProgress } from './profile-stats';
 import { totalPlayOf, type PlayFields } from '../kingdom/kingdom.playtime';
 import {
@@ -31,13 +30,6 @@ import {
 import { canUseBubbleStyles } from '../config/bubble-styles';
 
 const ACTIVITY_CACHE_MS = 60_000;
-/** Префиксы тестовых логинов: `autotest|autoui|autoreopen` и `test*` (зеркало apps/web/src/lib/testerUsers.ts). */
-const TESTER_USERNAME_PREFIXES = ['autotest', 'autoui', 'autoreopen', 'test'];
-
-function latestDate(a?: Date | null, b?: Date | null): Date | undefined {
-  if (a && b) return a.getTime() >= b.getTime() ? a : b;
-  return a ?? b ?? undefined;
-}
 
 const profileSelect = {
   id: true,
@@ -67,47 +59,28 @@ export class UsersService {
   /** Каталог для одного зрителя: single-flight + 5 с кэша — всплеск запросов (старт приложения, friends:changed) не множит запросы. */
   private readonly directoryCache = new TtlCache<Array<Record<string, unknown> & { id: string }>>(5_000, 500);
 
-  // Отримати всіх користувачів. «Був у мережі» бачать лише друзі (і сам користувач): в решти lastSeenAt = null.
+  // Отримати всіх користувачів.
   getAllUsers(viewerId: string) {
-    return this.directoryCache.get(viewerId, () => this.buildDirectory(viewerId));
+    return this.directoryCache.get(viewerId, () => this.buildDirectory());
   }
 
-  private async buildDirectory(viewerId: string) {
-    const [users, friendIds] = await Promise.all([
-      this.prisma.user.findMany({
-        // справочник виден всем: без email и прочего приватного
-        select: PUBLIC_USER_PROFILE_SELECT,
-        orderBy: { createdAt: 'asc' },
-      }),
-      this.friends.friendIds(viewerId),
-    ]);
-    // Админ видит «был в сети» у всех.
-    const viewerIsAdmin = adminCan(viewerId, 'users.view');
-    // Активность нужна только тем, чей lastSeenAt зритель вправе увидеть (он сам, друзья, у админа - все):
-    // раньше считалась по ВСЕЙ таблице сообщений для всех пользователей.
-    const visibleIds = viewerIsAdmin
-      ? users.map((u) => u.id)
-      : [viewerId, ...friendIds];
-    const activity = await this.getLastActivityFor(visibleIds);
-    return this.applyLastSeen(users, viewerId, viewerIsAdmin, friendIds, activity);
+  private async buildDirectory() {
+    // справочник виден всем: без email и прочего приватного
+    const users = await this.prisma.user.findMany({
+      select: PUBLIC_USER_PROFILE_SELECT,
+      orderBy: { createdAt: 'asc' },
+    });
+    return this.withLastSeen(users);
   }
 
-  private applyLastSeen<T extends { id: string; lastSeenAt: Date | null }>(
-    users: T[],
-    viewerId: string,
-    viewerIsAdmin: boolean,
-    friendIds: ReadonlySet<string>,
-    activity: Map<string, Date>,
-  ) {
-    // `lastSeenAt` пишеться лише при відключенні сокета; у кого його ще немає, відновлюємо
-    // з останнього повідомлення чи входу — щоб список учасників мав чесний порядок.
-    return users.map((user) => ({
-      ...user,
-      lastSeenAt:
-        viewerIsAdmin || user.id === viewerId || friendIds.has(user.id)
-          ? (latestDate(user.lastSeenAt, activity.get(user.id)) ?? null)
-          : null,
-    }));
+  /**
+   * «Был(а) в сети» видят все авторизованные. У кого `lastSeenAt` ещё не записан, восстанавливаем
+   * из последнего сообщения или входа - только для них и ходим в БД.
+   */
+  private async withLastSeen<T extends { id: string; lastSeenAt: Date | null }>(users: T[]) {
+    const missing = users.filter((u) => !u.lastSeenAt).map((u) => u.id);
+    const activity = await this.getLastActivityFor(missing);
+    return users.map((user) => ({ ...user, lastSeenAt: user.lastSeenAt ?? activity.get(user.id) ?? null }));
   }
 
   /**
@@ -138,7 +111,7 @@ export class UsersService {
               }
             : {}),
         };
-    const [rows, friendIds, total] = await Promise.all([
+    const [rows, total] = await Promise.all([
       this.prisma.user.findMany({
         where,
         select: PUBLIC_USER_PROFILE_SELECT,
@@ -146,19 +119,13 @@ export class UsersService {
         take: ids ? undefined : limit + 1,
         ...(opts.cursor ? { cursor: { id: opts.cursor }, skip: 1 } : {}),
       }),
-      this.friends.friendIds(viewerId),
       // общее число нужно только первой странице (счётчик «в сети из N»)
       opts.cursor || ids ? Promise.resolve<number | null>(null) : this.prisma.user.count({ where }),
     ]);
     const hasMore = !ids && rows.length > limit;
     const page = hasMore ? rows.slice(0, limit) : rows;
-    const viewerIsAdmin = adminCan(viewerId, 'users.view');
-    const visibleIds = page
-      .map((u) => u.id)
-      .filter((id) => viewerIsAdmin || id === viewerId || friendIds.has(id));
-    const activity = await this.getLastActivityFor(visibleIds);
     return {
-      items: this.applyLastSeen(page, viewerId, viewerIsAdmin, friendIds, activity),
+      items: await this.withLastSeen(page),
       nextCursor: hasMore ? page[page.length - 1].id : null,
       ...(total === null ? {} : { total }),
     };
@@ -209,11 +176,6 @@ export class UsersService {
 
     if (!user) throw new NotFoundException('Пользователь не найден');
 
-    // «Был в сети» - друзьям, самому пользователю и админу
-    if (id !== viewerId && !(await this.friends.areFriends(viewerId, id))) {
-      if (adminCan(viewerId, 'users.view')) return user;
-      return { ...user, lastSeenAt: null };
-    }
     return user;
   }
 

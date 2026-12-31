@@ -62,6 +62,7 @@ describe('ChatGateway: дельты globalOnlineIds', () => {
     await sock('legacy');
     const publish = (userId: string, isOnline: boolean) =>
       (gateway as unknown as { publishPresenceChange: (c: unknown) => void }).publishPresenceChange({ userId, isOnline, lastSeenAt: null });
+    // в снимке для старых клиентов - реальный реестр присутствия, в дельте - зафиксированные изменения
     publish('u1', true);
     publish('u2', true);
     for (let t = 0; t < 4000 && !(inbox.delta.length && inbox.legacy.length); t += 50) await wait(50);
@@ -77,6 +78,6 @@ describe('ChatGateway: дельты globalOnlineIds', () => {
     inbox.delta.length = 0;
     (gateway as unknown as { publishPresenceChange: (c: unknown) => void }).publishPresenceChange({ userId: 'u1', isOnline: false, lastSeenAt: new Date() });
     for (let t = 0; t < 4000 && !inbox.delta.length; t += 50) await wait(50);
-    expect(inbox.delta).toEqual([{ seq: 2, added: [], removed: ['u1'] }]);
+    expect(inbox.delta).toEqual([{ seq: 2, added: [], removed: ['u1'], seen: { u1: expect.any(String) } }]);
   });
 });

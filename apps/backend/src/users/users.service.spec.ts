@@ -60,7 +60,7 @@ describe('UsersService', () => {
   describe('getAllUsers lastSeenAt', () => {
     const d = (iso: string) => new Date(iso);
 
-    it('restores a missing lastSeenAt from the latest message or login, keeps the freshest value', async () => {
+    it('restores only a missing lastSeenAt from the latest message or login', async () => {
       prisma.user.findMany.mockResolvedValue([
         { id: 'a', lastSeenAt: null },
         { id: 'b', lastSeenAt: d('2026-01-05T00:00:00Z') },
@@ -80,39 +80,21 @@ describe('UsersService', () => {
 
       expect(byId.a).toEqual(d('2026-01-04T00:00:00Z'));
       expect(byId.b).toEqual(d('2026-01-05T00:00:00Z'));
-      expect(byId.c).toEqual(d('2026-01-03T00:00:00Z'));
+      expect(byId.c).toEqual(d('2026-01-01T00:00:00Z'));
       expect(byId.d).toBeNull();
     });
 
-    it('hides lastSeenAt from people who are not friends', async () => {
-      const friends = module.get(FriendsService);
-      (friends.friendIds as jest.Mock).mockResolvedValue(new Set(['a']));
+    it('«был в сети» видят все авторизованные; в БД за активностью ходим только по тем, у кого его нет', async () => {
       prisma.user.findMany.mockResolvedValue([
         { id: 'a', lastSeenAt: d('2026-01-05T00:00:00Z') },
-        { id: 'b', lastSeenAt: d('2026-01-05T00:00:00Z') },
-        { id: 'viewer', lastSeenAt: d('2026-01-05T00:00:00Z') },
+        { id: 'b', lastSeenAt: null },
       ]);
       prisma.$queryRaw.mockResolvedValue([]);
 
       const result = await service.getAllUsers('viewer');
-      const byId = Object.fromEntries(result.map((u) => [u.id, u.lastSeenAt]));
 
-      expect(byId.a).toEqual(d('2026-01-05T00:00:00Z'));
-      expect(byId.b).toBeNull();
-      expect(byId.viewer).toEqual(d('2026-01-05T00:00:00Z'));
-    });
-
-    it('считает активность только для видимых (сам + друзья), а не для всей таблицы', async () => {
-      const friends = module.get(FriendsService);
-      (friends.friendIds as jest.Mock).mockResolvedValue(new Set(['a']));
-      prisma.user.findMany.mockResolvedValue([
-        { id: 'a', lastSeenAt: null },
-        { id: 'b', lastSeenAt: null },
-        { id: 'viewer', lastSeenAt: null },
-      ]);
-      await service.getAllUsers('viewer');
-      const ids = prisma.$queryRaw.mock.calls[0].slice(1)[0] as string[];
-      expect([...ids].sort()).toEqual(['a', 'viewer']);
+      expect(result[0].lastSeenAt).toEqual(d('2026-01-05T00:00:00Z'));
+      expect(prisma.$queryRaw.mock.calls[0].slice(1)[0]).toEqual(['b']);
     });
 
     it('параллельные запросы одного зрителя делят одно построение каталога (single-flight)', async () => {
@@ -133,8 +115,8 @@ describe('UsersService', () => {
       const args = prisma.user.findMany.mock.calls[0][0];
       expect(args.take).toBe(3);
       expect(args.where.OR[0]).toEqual({ username: { contains: 'Ann', mode: 'insensitive' } });
-      // не друзья: lastSeenAt скрыт, как и в полном списке
-      expect(page.items.every((u) => u.lastSeenAt === null)).toBe(true);
+      // lastSeenAt виден всем, как и в полном списке
+      expect(page.items.every((u) => u.lastSeenAt !== null)).toBe(true);
     });
 
     it('последняя страница без курсора; limit ограничен 200; cursor передаётся в Prisma', async () => {
