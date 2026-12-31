@@ -7,8 +7,8 @@ import styles from "./ChatTabs.module.scss";
 /** Горизонтальная лента карточек частых функций над списком людей. */
 export default function FrequentFeatures({ ids }: { ids: readonly string[] }) {
   const t = useTranslations("chat.features");
-  // незнакомый ключ (старый клиент, убранная функция) просто не показываем
-  const known = ids.filter((id) => Object.hasOwn(FEATURES, id));
+  // незнакомый ключ (старый клиент, убранная функция) просто не показываем; у каналов есть своя вкладка
+  const known = ids.filter((id) => id !== "channels" && Object.hasOwn(FEATURES, id));
   if (!known.length) return null;
   return (
     <nav className={styles.features} aria-label={t("aria")}>
