@@ -15,7 +15,7 @@ const KEY = ["admin-hub", "frost-valley"];
 const toLocal = (iso: string | null) => (iso ? new Date(new Date(iso).getTime() - new Date(iso).getTimezoneOffset() * 60_000).toISOString().slice(0, 16) : "");
 const toIso = (local: string) => (local ? new Date(local).toISOString() : null);
 
-/** «Морозная долина»: вкл/выкл и период доступности без деплоя. */
+/** «Рождественская история»: вкл/выкл и период доступности без деплоя. */
 export default function AdminFrostValley() {
   const t = useTranslations("admin.flockMap.valley");
   const qc = useQueryClient();

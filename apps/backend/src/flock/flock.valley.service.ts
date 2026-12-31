@@ -4,7 +4,7 @@ import { parseValleySettings, setValleySettings, valleyAvailable, valleySettings
 
 const KEY = 'flockFrostValley';
 
-/** Настройки доступности «Морозной долины»: читаются при старте, меняются из админки без деплоя. */
+/** Настройки доступности «Рождественской истории»: читаются при старте, меняются из админки без деплоя. */
 @Injectable()
 export class FlockValleyService implements OnModuleInit {
   private readonly logger = new Logger(FlockValleyService.name);

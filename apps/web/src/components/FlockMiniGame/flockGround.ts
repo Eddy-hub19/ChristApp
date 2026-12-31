@@ -17,6 +17,7 @@ export function groundOf(map: number | undefined): Ground {
     case 1:
       return "autumn";
     case 2:
+    case 16:
       return "snow";
     case 3:
       return "volcano";
