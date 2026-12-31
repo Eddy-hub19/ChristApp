@@ -1,12 +1,14 @@
 /* Обратная связь: матовое стекло и мягкое золото поверх токенов листа (--c-*). */
 
-/* двойной и тройной класс - чтобы перебить размеры квадратных кнопок шапки и листа */
+/* !important - стили квадратных кнопок шапки (в том числе темы v2) специфичнее и делали кнопку сеткой 44×44 */
 .headerButton.headerButton.headerButton {
-  display: inline-flex;
+  display: inline-flex !important;
   align-items: center;
+  justify-content: center;
   gap: 7px;
-  width: auto;
-  padding: 0 9px;
+  width: auto !important;
+  flex-shrink: 0;
+  padding: 0 9px !important;
   -webkit-backdrop-filter: blur(14px);
   backdrop-filter: blur(14px);
   font: inherit;
