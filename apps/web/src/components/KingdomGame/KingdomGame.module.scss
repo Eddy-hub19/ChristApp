@@ -2819,6 +2819,99 @@ $grass: #5fae4b;
   .primary { --kg-bg: linear-gradient(180deg, #f2f4f8 0%, #cbd2dd 55%, #aab3c1 100%); --kg-bd: #f4f6fa; color: #171b24; }
 }
 
+/* ---------- зимний сезон лобби: тёмно-синее матовое стекло, золото у активных элементов ---------- */
+/* сезон ещё неизвестен: картинки не запрашиваем */
+.fantasyLobby.artPending {
+  &:is(.concept) { background-image: none; }
+  .lobbyBanner::before, .cBanner { background-image: none !important; }
+}
+
+.fantasyLobby.winter:is(.concept, .phone) {
+  --kset-bg: #0e1d3a;
+  --kset-item: #172b50;
+  --kset-line: #e6c57a66;
+  --kdlg-bg: #0f2040;
+
+  .modal { --panel-bg: #0f2040; }
+  .input { background: #172b50; }
+  .guide, .sheet { background-color: #0f2040f2; }
+  .kcard { background: #16305a99; border-color: #a9c6f040; }
+  .kArt { background: #243f66; }
+  .kArt img { filter: none; }
+  .kProgress .bar span { background: #f0c060; }
+}
+
+.fantasyLobby.concept.winter {
+  background-image: url("/kingdom-winter/lobby-banner.webp");
+  background-color: #0b1b33;
+
+  .cNav { background: #0c1b36e6; }
+  .cNav nav .cNavOn { background: #f0c87838; }
+  .cMoney, .cRound { background: #0c1b36cc; }
+  .cBody { background: #0b1a34d9; }
+  .cSide { background: #1a345f80; }
+  .cSkins, .cItem { background: #cfe0ff14; }
+  .cSkins button[aria-pressed="true"] { background: #f0c87826; }
+  .cCreate { background: #16305a80; }
+  .kcard > .primary { background: linear-gradient(180deg, #6d5320e6, #523c14e6); }
+
+  /* зимнее окружение овечки: ели и сугроб под вечерним небом */
+  .cSheep { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 240 140' preserveAspectRatio='none'%3E%3Cg fill='%232c5a6e'%3E%3Cpath d='M30 38l20 30h-9l17 25h-12l16 25H-2l16-25H2l17-25h-9zM208 50l17 26h-8l15 22h-10l13 20h-54l13-20h-10l15-22h-8z'/%3E%3C/g%3E%3Cpath d='M0 118q55-16 120-6t120-4v32H0z' fill='%23dbe8fb'/%3E%3Cg fill='%23fff'%3E%3Cpath d='M30 38l9 13H21zM208 50l8 12h-16z'/%3E%3C/g%3E%3C/svg%3E") center bottom / 100% 100% no-repeat, linear-gradient(#0d1f42, #3a5c8f); }
+
+  /* картинка без нарисованного текста: заголовок и подпись видны на всех языках */
+  .cBanner { background: linear-gradient(90deg, #0000 45%, #0b1a34cc 68%, #0b1a34f2), url("/kingdom-winter/banner.webp") left center / auto 100% no-repeat, #0b1a34; }
+  .cBanner p { color: #e8f0ff; }
+
+  @media (min-width: 821px) {
+    .cBanner { min-height: 200px; aspect-ratio: 1092 / 300; background: linear-gradient(90deg, #0000 50%, #0b1a34b3 68%, #0b1a34e6), url("/kingdom-winter/banner.webp") center / cover no-repeat; }
+    .cBanner div { position: static; width: 40%; height: auto; padding: 16px; overflow: visible; clip-path: none; text-shadow: 0 1px 4px #06101f; }
+  }
+}
+
+.fantasyLobby.phone.winter {
+  background: #0b1b33;
+
+  .lobbyBanner::before { background-image: url("/kingdom-winter/lobby-banner-sm.webp"); filter: none; }
+  @media (min-width: 640px) { .lobbyBanner::before { background-image: url("/kingdom-winter/lobby-banner.webp"); } }
+  .lobbyBanner .tagline { background: #0c1b36d9; }
+  .scroll { background: #0d1e3be6; }
+  .lobbyLinks .linkBtn { background: #cfe0ff14; }
+  .skinLine > :first-child { border-radius: 14px; background: radial-gradient(60% 24% at 50% 88%, #e8f1ffe6, #e8f1ff00), linear-gradient(#0d1f42, #3a5c8f); }
+}
+
+/* снег: два слоя по кругу, двигается только transform */
+.snowFx, .lightsFx { position: absolute; left: 0; right: 0; top: 0; pointer-events: none; z-index: 5; }
+.snowFx {
+  bottom: 0;
+  overflow: hidden;
+
+  i {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: -320px;
+    bottom: 0;
+    background-image: radial-gradient(2px 2px at 40px 60px, #ffffffd9 50%, #0000), radial-gradient(1.5px 1.5px at 170px 20px, #ffffffb3 50%, #0000), radial-gradient(2.5px 2.5px at 260px 190px, #fff 50%, #0000), radial-gradient(1.5px 1.5px at 100px 260px, #ffffffb3 50%, #0000);
+    background-size: 320px 320px;
+    opacity: 0.6;
+    animation: lobbySnow 18s linear infinite;
+  }
+  i + i { background-position: 150px 110px; opacity: 0.35; animation-duration: 30s; }
+}
+.lightsFx {
+  height: 14px;
+
+  i {
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(circle at 12px 6px, #ffd76a 0 2.5px, #ffd76a55 4px, #0000 7px) 0 0 / 56px 14px repeat-x;
+    animation: lobbyTwinkle 2.8s ease-in-out infinite alternate;
+  }
+  i + i { background-image: radial-gradient(circle at 12px 6px, #ff7a6b 0 2.5px, #ff7a6b55 4px, #0000 7px); background-position: 28px 0; animation-delay: -2.8s; }
+}
+@keyframes lobbySnow { to { transform: translateY(320px); } }
+@keyframes lobbyTwinkle { from { opacity: 1; } to { opacity: 0.35; } }
+
 /* маленькая карта слева от правой колонки кнопок - только на компьютере */
 .miniMap {
   display: none;

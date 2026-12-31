@@ -4203,7 +4203,12 @@
   "kingdom": {
     "ctx": {"garden": "Garden", "plant": "Plant: {name}", "empty": "Put the tool away", "ancient": "Ancient site", "bench": "Bench", "cart": "Cart", "chest": "Chest"},
     "winter": {
+      "fair": {"closed": "The stall is closed until morning", "gift": "Give a gift", "openGift": "Open a gift", "dress": "Dress the snowman", "stall": {"0": "Decoration stall", "1": "Treat stall", "2": "Gift stall", "3": "Winter gear"}, "item": {"0": "Christmas bauble", "1": "Garland", "2": "Star", "3": "Wreath", "4": "Hot tea", "5": "Cocoa", "6": "Gingerbread", "7": "Mandarin", "8": "Cookies", "9": "Red box", "10": "Blue box", "11": "Green box", "12": "Golden box", "13": "Painted skis", "14": "Passenger sleigh", "15": "Hat", "16": "Scarf", "17": "Broom"}},
+      "sleigh": {"title": "Sleigh", "rope": "Take the rope", "sit": "Sit in the sleigh", "drop": "Let go of the rope", "off": "Get off", "swap": "Swap places", "load": "Load cargo", "unload": "Take cargo · {n}"},
+      "placeOwned": "{name} from bag · {n}",
       "menu": {
+        "fair": "Christmas fair",
+        "sleigh": "Find the sleigh",
         "ladder": "Ladder",
         "hold": "Take a snowball",
         "stow": "Put the snowball away",
@@ -4215,6 +4220,8 @@
         "tree": "Christmas tree",
         "decorate": "Decorate the kingdom",
         "valley": "Snow Valley",
+        "routes": "Ski routes",
+        "lodge": "Rest area",
         "show": "Show on map",
         "back": "Back",
         "step": "Step {n} of {total}",
@@ -4264,6 +4271,9 @@
       "snow": "Make a snowball",
       "throw": "Throw snowball",
       "manStart": "Build a snowman",
+      "race": "Race your partner",
+      "countdown": "Start in {n}",
+      "routeResult": "Route {s} s · best {best} s",
       "manNext": "Keep building",
       "decorate": "Decorate",
       "close": "Close",
@@ -4291,6 +4301,8 @@
         "f": "food"
       },
       "decor": {
+        "toy": "Bauble",
+        "star": "Star",
         "garland": "Garland",
         "wreath": "Wreath",
         "fir": "Little fir",
@@ -7498,7 +7510,7 @@
       "quick": "Quick phrases",
       "unread": "Unread: {n}"
     },
-    "graphics": {"snowfall": "Snowfall", 
+    "graphics": {"aurora": "Northern lights", "snowfall": "Snowfall", 
       "title": "Graphics",
       "auto": "Auto",
       "high": "High quality",

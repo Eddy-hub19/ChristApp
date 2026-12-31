@@ -3,7 +3,8 @@
 import { useEffect, useRef } from "react";
 import { ISO_X, ISO_Y, SITES, TERRITORIES, type NodeKind, type Rect } from "./kingdomMap";
 import type { KingdomWorld } from "./kingdomWorld";
-import { PLAZA_R, SLED_BASES, TRACK_POINTS, TREE, VALLEY } from "./winter/config";
+import { STALLS } from "./winter/fairConfig";
+import { PLAZA_R, RESORT, ROUTE_COLORS, SKI_LINES, SLED_BASES, TRACK_POINTS, TREE, VALLEY } from "./winter/config";
 import * as scene from "./winter/scene";
 import styles from "./KingdomGame.module.scss";
 
@@ -106,6 +107,7 @@ function drawStatic(c: CanvasRenderingContext2D, w: KingdomWorld): { at: At; u: 
     c.ellipse(lx, ly, scene.LAKE.r * ISO_X * k, scene.LAKE.r * ISO_Y * k, 0, 0, TAU);
     c.fill();
     line("#8fb6da", 2.5, TRACK_POINTS);
+    SKI_LINES.forEach((route, r) => line(ROUTE_COLORS[r], 1.4, route.map((q) => [q.x, q.y] as const)));
   }
 
   // дальние значки первыми: ближние перекрывают их, как в игре
@@ -158,6 +160,10 @@ function drawStatic(c: CanvasRenderingContext2D, w: KingdomWorld): { at: At; u: 
       c.fillRect(X - r * 0.2, Y - r * 0.05, r * 0.4, r * 0.65);
     });
   }
+  if (w.winter.on("fair")) STALLS.forEach(([x, y], i) => add(x, y, (X, Y) => {
+    shape("#a9764a", X - 3, Y, X - 3, Y - 4, X + 3, Y - 4, X + 3, Y);
+    shape(["#c9433c", "#2f7a55", "#3b63a8", "#8a5a9e"][i], X - 5, Y - 3.5, X, Y - 9, X + 5, Y - 3.5);
+  }));
   if (w.winter.on("tree")) add(TREE.x, TREE.y, (X, Y) => {
     circle(X, Y, PLAZA_R * ISO_X * k, "#b8865a");
     if (w.winter.tree.stage < 2) return;
@@ -165,13 +171,14 @@ function drawStatic(c: CanvasRenderingContext2D, w: KingdomWorld): { at: At; u: 
     circle(X, Y - 13 * u, 2 * u, "#ffd54a");
   });
   if (valley) {
-    scene.PROPS.forEach((p) => {
-      if (p.kind === "tree" && p.v !== 1) add(p.x, p.y, (X, Y) => {
+    scene.PROPS.forEach((p, i) => {
+      // из большого леса на карте каждое пятое дерево
+      if ((p.kind === "tree" && p.v !== 1) || (p.kind === "fir" && i % 5 === 0)) add(p.x, p.y, (X, Y) => {
         circle(X, Y - 2 * u, 2.4 * u, "#2f6450");
         circle(X, Y - 3.4 * u, 1.3 * u, "#ffffff");
       });
     });
-    add(scene.CABIN.x, scene.CABIN.y, (X, Y) => {
+    for (const at2 of [scene.CABIN, RESORT]) add(at2.x, at2.y, (X, Y) => {
       shape("#8a5f3b", X - 5, Y, X - 5, Y - 5, X + 5, Y - 5, X + 5, Y);
       shape("#ffffff", X - 7, Y - 4, X, Y - 11, X + 7, Y - 4);
     });

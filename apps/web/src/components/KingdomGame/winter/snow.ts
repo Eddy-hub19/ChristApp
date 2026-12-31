@@ -191,6 +191,9 @@ interface Track {
   kind: 0 | 1 | 2; // копытца, лыжи, полозья
 }
 const TRACK_LIFE = 14_000;
+/** Лыжня держится дольше и потому тянется длинным следом. */
+const SKI_LIFE = 34_000;
+const TRACKS = 1600;
 
 /** Следы на снегу: кольцевой буфер, следы разных игроков не выделяют память на каждом шаге. */
 export class Tracks {
@@ -201,7 +204,7 @@ export class Tracks {
   step(slot: number, x: number, y: number, kind: 0 | 1 | 2, now: number) {
     const last = (this.last[slot] ??= { x, y, side: 1 });
     const d = Math.hypot(x - last.x, y - last.y);
-    if (d < (kind ? 12 : 22)) return;
+    if (d < (kind === 1 ? 16 : kind ? 12 : 22)) return;
     if (d < 120) {
       let q = this.ring[this.next];
       if (!q) this.ring[this.next] = q = { x: 0, y: 0, ang: 0, born: 0, kind: 0 };
@@ -212,7 +215,7 @@ export class Tracks {
       q.y = y + Math.cos(q.ang) * off;
       q.born = now;
       q.kind = kind;
-      this.next = (this.next + 1) % 320;
+      this.next = (this.next + 1) % TRACKS;
     }
     last.x = x;
     last.y = y;
@@ -222,10 +225,11 @@ export class Tracks {
     c.lineCap = "round";
     for (const q of this.ring) {
       const age = now - q.born;
-      if (age > TRACK_LIFE) continue;
+      const life = q.kind === 1 ? SKI_LIFE : TRACK_LIFE;
+      if (age > life) continue;
       const a = pt(q.x, q.y);
       if (a.X < -20 || a.Y < -20 || a.X > W + 20 || a.Y > H + 20) continue;
-      const alpha = 0.55 * (1 - age / TRACK_LIFE);
+      const alpha = 0.55 * (1 - age / life);
       c.strokeStyle = `rgba(122,160,204,${alpha.toFixed(2)})`;
       if (!q.kind) {
         c.lineWidth = 4 * z;
@@ -235,7 +239,8 @@ export class Tracks {
         c.stroke();
         continue;
       }
-      const b = pt(q.x - Math.cos(q.ang) * 14, q.y - Math.sin(q.ang) * 14);
+      const len = q.kind === 1 ? 19 : 14;
+      const b = pt(q.x - Math.cos(q.ang) * len, q.y - Math.sin(q.ang) * len);
       const gap = q.kind === 1 ? 6 : 11;
       const s = pt(q.x - Math.sin(q.ang) * gap, q.y + Math.cos(q.ang) * gap);
       const ox = s.X - a.X;

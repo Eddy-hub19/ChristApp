@@ -1,5 +1,7 @@
 import { KingdomWeather, type SavedWeather, type WeatherKind } from './kingdom.weather';
-import { VALLEY, Winter, inPlaza, inValley, type PersistedWinter, type WinterHost, type WinterResult } from './kingdom.winter';
+import { inFair } from './kingdom.fair';
+import { SLEIGH } from './kingdom.sleigh';
+import { TREE, VALLEY, Winter, inPlaza, inValley, type PersistedWinter, type WinterHost, type WinterResult } from './kingdom.winter';
 import { ACT, CARPET, MUSIC, SWING, SWING_SIT, funBit, type CarpetPhase, type FunId, type Swing } from './kingdom.fun';
 import { chapterStatsOf, cleanDates, cleanRuns, totalPlayOf, type ChapterDates, type ChapterRun, type ChapterStats } from './kingdom.playtime';
 import { SEA, CAMP, POT_CODE, RECIPES, type RecipeDef } from './kingdom.config';
@@ -1259,13 +1261,26 @@ export class KingdomRoom {
       spotOk: (x, y) => this.benchSpotOk(x, y),
       manSpotOk: (x, y) => this.manSpotOk(x, y),
       walkChanged: () => this.refreshWalk(),
+      open: () => this.marketOpen(),
+      clock: () => this.clock(),
+      seed: () => this.seed,
+      sleighClear: (x, y) => this.sleighClear(x, y),
+      carry: (slot, cargo, put, room) => {
+        const p = this.players[slot];
+        if (!p) return 0;
+        const n = put
+          ? this.moveCodes(p.carry, cargo, '*', 0, Math.max(0, room), (c) => this.codeUnlocked(c))
+          : this.moveCodes(cargo, p.carry, '*', 0, Math.max(0, this.capacity() - p.carry.length));
+        if (n > 0) this.posDirty = true;
+        return Math.max(0, n);
+      },
     };
   }
 
   /** Действующие возможности сезона (маска из `seasonFlags`). */
   setSeason(flags: number) {
     this.winter.apply(flags);
-    if (this.winter.on('tree')) this.clearPlaza();
+    if (this.winter.on('tree') || this.winter.on('fair')) this.clearPlaza();
   }
 
   winterAct(uid: string, op: unknown, arg?: unknown): WinterResult {
@@ -1580,9 +1595,18 @@ export class KingdomRoom {
   }
 
   /** Деревья и камни с праздничной площади переезжают на другое место: запас ресурсов не меняется. */
+  /** Пассажирские сани: только по открытой суше, мимо домов, деревьев, камней, ёлки и лавок. */
+  private sleighClear(x: number, y: number): boolean {
+    if (!cartPositionClear(this.walk, this.sites, x, y, SLEIGH.radius)) return false;
+    if (this.winter.on('tree') && Math.hypot(x - TREE.x, y - TREE.y) < 62) return false;
+    if (this.winter.on('fair') && inFair(x, y)) return false;
+    return !this.map.nodes.some((n) => !n.cleared && Math.abs(n.x - x) < 34 && Math.abs(n.y - y) < 34);
+  }
+
+  /** Узлы с площади и из-под лавок переезжают на свободные места. */
   private clearPlaza() {
     this.map.nodes.forEach((n, i) => {
-      if (n.cleared || !inPlaza(n.x, n.y, 20)) return;
+      if (n.cleared || !((this.winter.on('tree') && inPlaza(n.x, n.y, 20)) || (this.winter.on('fair') && inFair(n.x, n.y, 16)))) return;
       const spot = this.freeSpot(i);
       if (!spot) return;
       this.moveNode(i, spot.x, spot.y);
@@ -1595,6 +1619,7 @@ export class KingdomRoom {
   private spotTaken(x: number, y: number, keep: number): boolean {
     const near = (q: { x: number; y: number }, r: number) => Math.hypot(x - q.x, y - q.y) < r;
     if (this.winter.on('tree') && inPlaza(x, y, 30)) return true;
+    if (this.winter.on('fair') && inFair(x, y, 24)) return true;
     if (this.players.some((p) => p.online && near(p, keep))) return true;
     if (this.wolves.some((w) => near(w, 70))) return true;
     for (let i = 0; i < this.residents.length; i++) {
@@ -2749,10 +2774,16 @@ export class KingdomRoom {
         this.posDirty = true;
       }
     } else if (!stunned && p.pw > 0) {
-      const sp = C.speed * p.speedMul * p.pw * (p.guard ? SHIELD.speedMul : 1) * (dt / 1000);
+      const sp = C.speed * p.speedMul * p.pw * (p.guard ? SHIELD.speedMul : 1) * this.winter.festive.sleigh.speedMul(slot) * (dt / 1000);
       const nx = p.x + Math.cos(p.ang) * sp;
       const ny = p.y + Math.sin(p.ang) * sp;
       if (!this.fallFromTempleBridge(p, nx, ny, T)) [p.x, p.y] = moveWithin(this.walk, p.x, p.y, nx, ny);
+      this.posDirty = true;
+    }
+    // верёвка саней не растягивается бесконечно
+    const [tx, ty] = this.winter.festive.sleigh.tether(slot, p.x, p.y);
+    if (tx !== p.x || ty !== p.y) {
+      [p.x, p.y] = moveWithin(this.walk, p.x, p.y, tx, ty);
       this.posDirty = true;
     }
     // побудовані будівлі твердi: виштовхуємо (якщо виштовхування не виводить за межі території)
@@ -6829,7 +6860,7 @@ export class KingdomRoom {
 
   /** Подходит ли место: костёр не твёрдый, но не должен стоять на дорогах, причалах, мостах, зданиях и сюжетных местах. */
   private campSpotOk(x: number, y: number, campGap: number = CAMP.minGap): boolean {
-    if (interiorAt(x, y) >= 0 || (this.winter.on('tree') && inPlaza(x, y, 20))) return false;
+    if (interiorAt(x, y) >= 0 || (this.winter.on('tree') && inPlaza(x, y, 20)) || (this.winter.on('fair') && inFair(x, y, 20))) return false;
     for (const [dx, dy] of [[0, 0], [26, 0], [-26, 0], [0, 26], [0, -26]]) if (!insideRects(x + dx, y + dy, this.walk)) return false;
     for (let i = 0; i < SITES.length; i++) if (Math.hypot(x - SITES[i].x, y - SITES[i].y) < SOLID_RADIUS[SITES[i].type] + CAMP.clear.site) return false;
     for (const t of TERRITORIES) {

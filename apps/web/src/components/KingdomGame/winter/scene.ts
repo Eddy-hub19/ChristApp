@@ -1,7 +1,8 @@
 /** Зимние предметы мира: ель, лестница, украшения, снеговики, сани, долина. Всё рисуется кодом в стиле игры. */
 import { ISO_X, ISO_Y } from "../kingdomMap";
 import type { Layer } from "../kingdomSprites";
-import { BRANCH_SLOTS, MOUNTAIN, TRACK_LENGTH, VALLEY, heightAt, trackAt } from "./config";
+import { BRANCH_SLOTS, ROUTE_COLORS, SKI_LINES, TRACK_LENGTH, VALLEY, heightAt, trackAt } from "./config";
+import { BRIDGES, DRIFTS, EXTRAS, FOREST, PATHS, ROCKS, streamX, type ExtraKind } from "./resort";
 import { noise } from "./snow";
 import type { TreeState } from "./state";
 
@@ -296,6 +297,17 @@ export function decorItem(e: Env, type: number, X: number, Y: number, id: number
   const { c, z, now } = e;
   ell(c, X, Y + 2 * z, 18 * z, 7 * z, "rgba(40,70,110,0.2)");
   if (type === 4) return lantern(e, X, Y, id);
+  if (type === 5) {
+    line(c, [X, Y, X, Y - 26 * z], "#7a5434", 3 * z);
+    ornament(c, X, Y - 32 * z, 9 * z, id % 24);
+    return;
+  }
+  if (type === 6) {
+    line(c, [X, Y, X, Y - 30 * z], "#7a5434", 3 * z);
+    star(c, X, Y - 38 * z, 11 * z);
+    if (e.night > 0.1) e.glow(X, Y - 38 * z, 26 * z, "255,220,110", 0.5 * e.night);
+    return;
+  }
   if (type === 3) {
     gift(c, X - 9 * z, Y, 9 * z, id);
     gift(c, X + 10 * z, Y + 3 * z, 7 * z, id + 1);
@@ -414,14 +426,20 @@ export function sled(c: C, X: number, Y: number, z: number, dir: number, index: 
 }
 
 /** Лыжи под копытцами и палки. */
-export function skis(c: C, X: number, Y: number, z: number, dir: number, moving: boolean, phase: number) {
+export function skis(c: C, X: number, Y: number, z: number, dir: number, moving: boolean, phase: number, painted = false) {
   const ux = Math.cos(dir), uy = Math.sin(dir) * 0.6;
   for (const s of [-1, 1]) {
     const ox = -uy * s * 10 * z, oy = ux * s * 7 * z;
     const push = moving ? Math.sin(phase + (s > 0 ? Math.PI : 0)) * 5 * z : 0;
     const x = X + ox + ux * push, y = Y + oy + uy * push + 9 * z;
-    line(c, [x - ux * 26 * z, y - uy * 26 * z, x + ux * 24 * z, y + uy * 24 * z, x + ux * 30 * z, y + uy * 30 * z - 5 * z], s > 0 ? "#d4483f" : "#b83a33", 3.6 * z);
-    line(c, [X + s * 19 * z, Y - 10 * z, X + s * 25 * z - ux * (moving ? 9 : 2) * z, Y + 10 * z], "#6b5440", 2 * z);
+    line(c, [x - ux * 26 * z, y - uy * 26 * z, x + ux * 24 * z, y + uy * 24 * z, x + ux * 30 * z, y + uy * 30 * z - 5 * z], painted ? "#e2b23c" : s > 0 ? "#d4483f" : "#b83a33", 3.6 * z);
+    if (painted) line(c, [x - ux * 14 * z, y - uy * 14 * z, x + ux * 12 * z, y + uy * 12 * z], "#2f7a55", 1.6 * z);
+    // палки: замах вперёд с подъёмом, толчок назад
+    const swing = moving ? Math.sin(phase * 0.55 + (s > 0 ? 0 : 0.5)) : -0.3;
+    const tx = X + s * 25 * z + ux * swing * 17 * z;
+    const ty = Y + 10 * z + uy * swing * 17 * z - Math.max(0, swing) * 9 * z;
+    line(c, [X + s * 19 * z, Y - 10 * z, tx, ty], "#6b5440", 2 * z);
+    ell(c, tx, ty - 2 * z, 3.2 * z, 1.5 * z, "#39424e");
   }
 }
 
@@ -451,11 +469,15 @@ export const MEADOW = { x: -360, y: 1020 };
 const STAIRS: [number, number][] = [[-720, 250], [-930, 190], [-1130, 215], [-1330, 260]];
 
 export interface Prop {
-  kind: "tree" | "lantern" | "cabin" | "man" | "rail";
+  kind: "tree" | "cabin" | "man" | "rail" | "fir" | ExtraKind;
   x: number;
   y: number;
   v: number;
+  /** Размер ели из западного леса. */
+  size?: number;
 }
+/** Восточная, старая часть долины: её деревья и блёстки не переезжают при расширении. */
+const OLD = { x0: -1560, y0: 100, x1: -200, y1: 1460 };
 /** Неподвижные предметы долины (трассу и подход не перекрывают). */
 export const PROPS: Prop[] = (() => {
   const out: Prop[] = [];
@@ -464,8 +486,8 @@ export const PROPS: Prop[] = (() => {
   const clear = (x: number, y: number, r: number) => track.every((p) => Math.hypot(p.x - x, p.y - y) > r);
   // снежный лес по краям
   for (let i = 0; i < 260 && out.length < 70; i++) {
-    const x = VALLEY.rect.x0 + 40 + noise(i) * (VALLEY.rect.x1 - VALLEY.rect.x0 - 80);
-    const y = VALLEY.rect.y0 + 40 + noise(i + 500) * (VALLEY.rect.y1 - VALLEY.rect.y0 - 80);
+    const x = OLD.x0 + 40 + noise(i) * (OLD.x1 - OLD.x0 - 80);
+    const y = OLD.y0 + 40 + noise(i + 500) * (OLD.y1 - OLD.y0 - 80);
     const edge = x < -1330 || y < 210 || y > 1320 || (x < -1150 && y > 850);
     if (!edge || !clear(x, y, 150) || Math.hypot(x - CABIN.x, y - CABIN.y) < 170 || Math.hypot(x - LAKE.x, y - LAKE.y) < LAKE.r + 40) continue;
     out.push({ kind: "tree", x, y, v: i % 3 });
@@ -475,28 +497,42 @@ export const PROPS: Prop[] = (() => {
     out.push({ kind: "lantern", x, y, v: i });
   out.push({ kind: "man", x: MEADOW.x, y: MEADOW.y, v: 1 }, { kind: "man", x: MEADOW.x - 90, y: MEADOW.y + 70, v: 2 });
   for (const x of [-190, -90, 10]) out.push({ kind: "rail", x, y: VALLEY.bridge.y0 - 4, v: 0 }, { kind: "rail", x, y: VALLEY.bridge.y1 + 4, v: 0 });
+  for (const f of FOREST) out.push({ kind: "fir", x: f.x, y: f.y, v: f.v, size: f.size });
+  out.push(...EXTRAS);
   return out;
 })();
 
-/** Рельеф долины: один кэшированный слой, склоны освещены по уклону. */
-export function valleyLayer(): Layer {
+type Pt = [number, number];
+/** Окно в экранных (изометрических) единицах. */
+interface Box {
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+}
+export const VALLEY_BOX: Box = {
+  x0: (VALLEY.rect.x0 - VALLEY.rect.y1) * ISO_X - 20,
+  x1: (VALLEY.rect.x1 - VALLEY.rect.y0) * ISO_X + 120,
+  y0: (VALLEY.rect.x0 + VALLEY.rect.y0) * ISO_Y - 380,
+  y1: (VALLEY.rect.x1 + VALLEY.rect.y1) * ISO_Y + 140,
+};
+const flat = (x: number, y: number): Pt => [(x - y) * ISO_X, (x + y) * ISO_Y];
+
+interface Quad extends Box {
+  pts: Pt[];
+  fill: string;
+}
+let quads: Quad[] | null = null;
+/** Плитки рельефа и обрывы: считаются один раз на всё время. */
+function terrainQuads(): Quad[] {
+  if (quads) return quads;
   const R = VALLEY.rect;
   const S = 40;
-  const minX = (R.x0 - R.y1) * ISO_X - 20;
-  const maxX = (R.x1 - R.y0) * ISO_X + 120;
-  const minY = (R.x0 + R.y0) * ISO_Y - MOUNTAIN.h - 30;
-  const maxY = (VALLEY.bridge.x1 + VALLEY.bridge.y1 + (R.x1 + R.y1)) * ISO_Y * 0.6 + 140;
-  const k = 1.15; // единиц изометрии на пиксель полотна
-  const cv = document.createElement("canvas");
-  cv.width = Math.ceil((maxX - minX) / k);
-  cv.height = Math.ceil((maxY - minY) / k);
-  const g = cv.getContext("2d")!;
-  g.setTransform(1 / k, 0, 0, 1 / k, -minX / k, -minY / k);
-  const quad = (pts: [number, number][], fill: string) => {
-    poly(g, pts.flat(), fill);
-    g.strokeStyle = fill;
-    g.lineWidth = 1.4;
-    g.stroke();
+  const out: Quad[] = [];
+  const quad = (pts: Pt[], fill: string) => {
+    const xs = pts.map((q) => q[0]);
+    const ys = pts.map((q) => q[1]);
+    out.push({ pts, fill, x0: Math.min(...xs) - 2, x1: Math.max(...xs) + 2, y0: Math.min(...ys) - 2, y1: Math.max(...ys) + 2 });
   };
   // обрывы под ближними краями
   for (let x = R.x0; x < R.x1; x += S) {
@@ -513,9 +549,95 @@ export function valleyLayer(): Layer {
       const h = heightAt(x + S / 2, y + S / 2);
       // свет с северо-запада: склон к свету белее, от света - голубее
       const lit = Math.max(-1, Math.min(1, (heightAt(x + S, y + S) - heightAt(x, y)) / 22));
-      const l = 93 + lit * 9 + h / 90 + (noise(x * 7 + y) - 0.5) * 1.6;
+      // мягкие пятна: снег не выглядит ровной площадкой
+      const soft = Math.sin(x / 190 + Math.sin(y / 140)) * Math.sin(y / 230) * 1.8;
+      const l = 93 + lit * 9 + h / 90 + soft + (noise(x * 7 + y) - 0.5) * 1.6;
       quad([iso(x, y), iso(x1, y), iso(x1, y1), iso(x, y1)], `hsl(211, ${48 - lit * 8}%, ${Math.max(76, Math.min(99, l))}%)`);
     }
+  return (quads = out);
+}
+
+/** Нарисовать ту часть долины, что попала в окно. */
+function paintValley(g: C, box: Box) {
+  const R = VALLEY.rect;
+  const seen = (x: number, y: number, pad: number) => x > box.x0 - pad && x < box.x1 + pad && y > box.y0 - pad && y < box.y1 + pad;
+  g.lineCap = "butt";
+  g.lineJoin = "miter";
+  for (const q of terrainQuads()) {
+    if (q.x1 < box.x0 || q.x0 > box.x1 || q.y1 < box.y0 || q.y0 > box.y1) continue;
+    poly(g, q.pts.flat(), q.fill);
+    g.strokeStyle = q.fill;
+    g.lineWidth = 1.4;
+    g.stroke();
+  }
+  g.lineCap = g.lineJoin = "round";
+  // замёрзший ручей
+  const stream: number[] = [];
+  for (let y = R.y0; y <= R.y1; y += 30) stream.push(...iso(streamX(y), y));
+  line(g, stream, "#ffffff", 62);
+  line(g, stream, "#a9d4ee", 44);
+  line(g, stream, "rgba(255,255,255,0.35)", 12);
+  // утоптанные дорожки
+  for (const path of PATHS) {
+    const pts: number[] = [];
+    for (let i = 0; i + 1 < path.length; i++) {
+      const [ax, ay] = path[i], [bx, by] = path[i + 1];
+      for (let j = 0; j < 8; j++) pts.push(...iso(ax + ((bx - ax) * j) / 8, ay + ((by - ay) * j) / 8));
+    }
+    pts.push(...iso(...(path[path.length - 1] as Pt)));
+    line(g, pts, "rgba(140,172,214,0.38)", 40);
+    line(g, pts, "rgba(232,240,250,0.8)", 24);
+  }
+  // лыжни с цветными флажками
+  SKI_LINES.forEach((route, r) => {
+    const pts = route.flatMap((q) => iso(q.x, q.y));
+    line(g, pts, "rgba(150,186,228,0.34)", 70);
+    line(g, pts, "rgba(255,255,255,0.4)", 46);
+    let next = 90 + r * 30;
+    for (let i = 1, n = 0; i < route.length; i++) {
+      const a = route[i - 1], q = route[i];
+      if (q.s < next) continue;
+      next += 150;
+      const len = q.s - a.s || 1;
+      const side = n++ % 2 ? 1 : -1;
+      const [x, y] = iso(q.x - ((q.y - a.y) / len) * 56 * side, q.y + ((q.x - a.x) / len) * 56 * side);
+      if (!seen(x, y, 40)) continue;
+      line(g, [x, y, x, y - 30], "#7a5434", 3);
+      poly(g, [x, y - 30, x + 16, y - 25, x, y - 20], ROUTE_COLORS[r]);
+    }
+  });
+  // мостики через ручей
+  for (const b of BRIDGES) {
+    const at = (u: number, v: number) => iso(b.x + b.dx * u - b.dy * v, b.y + b.dy * u + b.dx * v);
+    if (!seen(...at(0, 0), 140)) continue;
+    poly(g, [...at(-60, -48), ...at(60, -48), ...at(60, 48), ...at(-60, 48)], "#b98a58");
+    for (let u = -48; u <= 48; u += 16) line(g, [...at(u, -48), ...at(u, 48)], "#8a5f3b", 2.6);
+    for (const v of [-48, 48]) {
+      for (const u of [-58, 0, 58]) {
+        const [x, y] = at(u, v);
+        line(g, [x, y, x, y - 18], "#7a5434", 4);
+      }
+      const [ax, ay] = at(-58, v), [bx, by] = at(58, v);
+      line(g, [ax, ay - 17, bx, by - 17], "#a87a4c", 4);
+      line(g, [ax, ay - 20, bx, by - 20], "#f2f8ff", 2.4);
+    }
+  }
+  // сугробы и заснеженные камни
+  for (const d of DRIFTS) {
+    const [x, y] = iso(d.x, d.y);
+    if (!seen(x, y, 90)) continue;
+    const r = 18 + d.k * 46;
+    ell(g, x + 4, y + r * 0.14, r, r * 0.36, "rgba(140,174,220,0.34)");
+    ell(g, x - 3, y - r * 0.06, r * 0.86, r * 0.33, "#fbfdff");
+  }
+  for (const d of ROCKS) {
+    const [x, y] = iso(d.x, d.y);
+    if (!seen(x, y, 60)) continue;
+    const r = 8 + d.k * 16;
+    ell(g, x + 3, y + 3, r * 1.2, r * 0.45, "rgba(40,70,110,0.2)");
+    poly(g, [x - r, y + 2, x - r * 0.7, y - r * 0.8, x - r * 0.1, y - r * 1.05, x + r * 0.8, y - r * 0.6, x + r, y + 2, x, y + r * 0.3], "#8c95a1");
+    ell(g, x - r * 0.1, y - r * 0.82, r * 0.68, r * 0.34, "#f4f9ff");
+  }
   // замёрзшее озеро
   g.save();
   const [lx, ly] = iso(LAKE.x, LAKE.y);
@@ -559,18 +681,73 @@ export function valleyLayer(): Layer {
   }
   // деревянный мост на главный остров
   const B = VALLEY.bridge;
-  const flat = (x: number, y: number): [number, number] => [(x - y) * ISO_X, (x + y) * ISO_Y];
-  quad([flat(B.x0, B.y0), flat(B.x1, B.y0), flat(B.x1, B.y1), flat(B.x0, B.y1)], "#b98a58");
+  poly(g, [flat(B.x0, B.y0), flat(B.x1, B.y0), flat(B.x1, B.y1), flat(B.x0, B.y1)].flat(), "#b98a58");
   for (let x = B.x0; x <= B.x1; x += 22) line(g, [...flat(x, B.y0), ...flat(x, B.y1)], "#8a5f3b", 3);
   line(g, [...flat(B.x0, B.y0), ...flat(B.x1, B.y0)], "#f2f8ff", 7);
   line(g, [...flat(B.x0, B.y1), ...flat(B.x1, B.y1)], "#f2f8ff", 7);
   // сугробы и блёстки
   g.fillStyle = "#ffffff";
-  for (let i = 0; i < 900; i++) {
+  for (let i = 0; i < 2600; i++) {
     const [x, y] = iso(R.x0 + noise(i + 70) * (R.x1 - R.x0), R.y0 + noise(i + 990) * (R.y1 - R.y0));
-    g.fillRect(x, y, 2.4, 2.4);
+    if (seen(x, y, 4)) g.fillRect(x, y, 2.4, 2.4);
   }
-  return { cv, sx0: minX, sy0: minY, k };
+}
+
+/** Кусок долины на своём холсте; `px` - его размер, `k` - единиц изометрии на пиксель. */
+function valleyPiece(sx0: number, sy0: number, w: number, h: number, k: number): Layer {
+  const cv = document.createElement("canvas");
+  cv.width = w;
+  cv.height = h;
+  const g = cv.getContext("2d")!;
+  g.setTransform(1 / k, 0, 0, 1 / k, -sx0 / k, -sy0 / k);
+  paintValley(g, { x0: sx0, y0: sy0, x1: sx0 + w * k, y1: sy0 + h * k });
+  return { cv, sx0, sy0, k };
+}
+
+/** Вся долина одним грубым слоем - для карты кампании. */
+export function valleyLayer(): Layer {
+  const k = 3.2;
+  const B = VALLEY_BOX;
+  return valleyPiece(B.x0, B.y0, Math.ceil((B.x1 - B.x0) / k), Math.ceil((B.y1 - B.y0) / k), k);
+}
+
+const TILE = 512;
+const TILE_K = 1.15;
+const SPAN = TILE * TILE_K;
+const KEEP = 24;
+
+/** Рельеф в игре: куски рисуются по мере появления в кадре, давно не виденные освобождаются. */
+export class ValleyTiles {
+  private tiles = new Map<string, Layer>();
+
+  /** `view` - видимое окно в изометрических единицах. */
+  draw(view: Box, layer: (L: Layer) => void) {
+    const B = VALLEY_BOX;
+    const from = (v: number, o: number) => Math.max(0, Math.floor((v - o) / SPAN));
+    const to = (v: number, o: number, end: number) => Math.min(Math.ceil((end - o) / SPAN) - 1, Math.floor((v - o) / SPAN));
+    let shown = 0;
+    for (let j = from(view.y0, B.y0); j <= to(view.y1, B.y0, B.y1); j++)
+      for (let i = from(view.x0, B.x0); i <= to(view.x1, B.x0, B.x1); i++) {
+        const key = `${i}:${j}`;
+        let t = this.tiles.get(key);
+        // +2 пикселя внахлёст: без швов между кусками
+        if (t) this.tiles.delete(key);
+        else t = valleyPiece(B.x0 + i * SPAN, B.y0 + j * SPAN, TILE + 2, TILE + 2, TILE_K);
+        this.tiles.set(key, t);
+        layer(t);
+        shown++;
+      }
+    for (const [key, t] of this.tiles) {
+      if (this.tiles.size <= Math.max(KEEP, shown)) break;
+      t.cv.width = t.cv.height = 0;
+      this.tiles.delete(key);
+    }
+  }
+
+  clear() {
+    for (const t of this.tiles.values()) t.cv.width = t.cv.height = 0;
+    this.tiles.clear();
+  }
 }
 
 /** Домик с открытой верандой и камином. */

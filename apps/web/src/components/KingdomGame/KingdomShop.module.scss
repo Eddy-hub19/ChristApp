@@ -226,3 +226,13 @@
   }
   .ocean { background: linear-gradient(160deg, #14485f, #0a1e34); }
 }
+
+/* зимний сезон: тот же магазин в тёмно-синем */
+.shop.full.winter {
+  background-image: url("/kingdom-winter/lobby-banner.webp");
+  background-color: #0b1b33;
+
+  .head { background: #0e1f3de6; }
+  .sec { background: #12264a; }
+  .ocean { background: linear-gradient(160deg, #14485f, #0a1e34); }
+}

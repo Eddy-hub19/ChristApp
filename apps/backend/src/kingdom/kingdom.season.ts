@@ -7,7 +7,7 @@ export const SEASON_IDS = ['winter'] as const;
 export type SeasonId = (typeof SEASON_IDS)[number];
 
 /** Порядок задаёт биты маски; клиент повторяет его в winter/config.ts. */
-export const WINTER_FEATURES = ['look', 'snowfall', 'festive', 'tree', 'valley', 'rides', 'snowmen', 'decor'] as const;
+export const WINTER_FEATURES = ['look', 'snowfall', 'festive', 'tree', 'valley', 'rides', 'snowmen', 'decor', 'fair', 'aurora', 'sleigh'] as const;
 export type WinterFeature = (typeof WINTER_FEATURES)[number];
 export const winterBit = (f: WinterFeature) => 1 << WINTER_FEATURES.indexOf(f);
 

@@ -8,8 +8,10 @@ import styles from "../KingdomGame.module.scss";
 import { CtxGroup, CtxMenu, useCtxMenu } from "../KingdomCtxMenu";
 import type { KingdomClient } from "../kingdomClient";
 import type { KingdomWorld } from "../kingdomWorld";
-import { WinterAmbience, snowStep, winterSound } from "./audio";
-import { SNOWMAN_PARTS, TREE, VALLEY } from "./config";
+import { WinterAmbience, snowBrake, sleighBells, snowStep, winterSound } from "./audio";
+import FestiveActions from "./FestiveActions";
+import { DECOR_ITEM, STALLS } from "./fairConfig";
+import { RESORT, SKI_HUB, SNOWMAN_PARTS, TREE, VALLEY } from "./config";
 import { ornamentColor } from "./scene";
 import { TREE_STEPS, type WinterActions } from "./state";
 import { LIGHT_UP_MS, SHOW_MS } from "./view";
@@ -32,12 +34,14 @@ export const saveSnow = (on: boolean) => {
 };
 
 const SHAPES = ["●", "★", "🔔", "♥"];
-const DECOR = ["garland", "wreath", "fir", "gifts", "lantern"] as const;
+const DECOR = ["garland", "wreath", "fir", "gifts", "lantern", "toy", "star"] as const;
 const anyVariant = () => Math.floor(Math.random() * 6);
 const replayShow = (w: KingdomWorld | null) => {
   if (w) w.winter.showAt = performance.now();
 };
 const time = (ms: number) => (ms / 1000).toFixed(1);
+/** Значки трасс: цвет различим и по форме. */
+const ROUTE_MARKS = ["🟢", "🟦", "🔶"] as const;
 
 interface Props {
   client: RefObject<KingdomClient | null>;
@@ -61,17 +65,21 @@ const TreeIcon = () => (
 
 interface Hud {
   a: WinterActions | null;
+  fair: ReturnType<KingdomWorld["winter"]["festive"]["actions"]> | null;
+  open: boolean;
   flags: number;
   rideMs: number;
   lastMs: number;
   show: number;
+  run: { route: number; ms: number } | null;
+  skiDone: { route: number; ms: number; best: number } | null;
 }
 
 /** Кнопки и подписи сезона, звуки и сценка зажжения ели. Состояние читается из мира несколько раз в секунду. */
 export default function WinterHud({ client, world, side, ctx }: Props) {
   const t = useTranslations("kingdom.winter");
   const device = useHintDevice();
-  const [hud, setHud] = useState<Hud>({ a: null, flags: 0, rideMs: 0, lastMs: 0, show: 0 });
+  const [hud, setHud] = useState<Hud>({ a: null, fair: null, open: true, flags: 0, rideMs: 0, lastMs: 0, show: 0, run: null, skiDone: null });
   const [menuOpen, setMenuOpen] = useCtxMenu("holiday");
   const [treeView, setTreeView] = useState(false);
   /** Выбранное в меню занятие, для которого нужны кнопки действий. */
@@ -81,6 +89,9 @@ export default function WinterHud({ client, world, side, ctx }: Props) {
   useEffect(() => {
     const ambience = new WinterAmbience();
     let last = { x: 0, y: 0, step: 0 };
+    let braked = 0;
+    let bells = 0;
+    let count = 0;
     let prev = "";
     const tick = () => {
       const w = world.current;
@@ -100,16 +111,42 @@ export default function WinterHud({ client, world, side, ctx }: Props) {
         last.step = now;
       }
       last = { x: me.x, y: me.y, step: last.step };
+      if (on && now - winter.brakeAt < 200 && now - braked > 600) {
+        braked = now;
+        snowBrake();
+      }
+      const run = on ? winter.run(me.slot, now) : null;
+      const left = run && run.ms < 0 ? Math.ceil(-run.ms / 1000) : 0;
+      // щелчок на каждую секунду отсчёта и на старт
+      if (left !== count) {
+        if (left || run) winterSound("stage");
+        count = left;
+      }
+      const sleigh = on && winter.on("sleigh") ? winter.festive.sleigh : null;
+      const hauling = !!sleigh?.moving && Math.hypot(me.x - sleigh.x, me.y - sleigh.y) < 260;
+      if (hauling && now - bells > 650) {
+        bells = now;
+        sleighBells();
+      }
+      const open = w.marketOpen(now);
+      const atFair = winter.on("fair") && open && STALLS.some(([x, y]) => Math.hypot(me.x - x, me.y - y) < 240);
       const atTree = winter.on("festive") && winter.tree.stage >= 10 && Math.hypot(me.x - TREE.x, me.y - TREE.y) < 520;
       ambience.update({
         wind: on && winter.on("look"),
-        slide: sledding || (winter.ski(me.slot) && me.moving) ? 1 : 0,
-        music: winter.showAt ? 1 : on && atTree ? 0.5 : 0,
+        // скорость по пути за такт: тихий шаг - тихое скольжение
+        slide: sledding || hauling ? 1 : winter.ski(me.slot) && me.moving ? Math.max(0.25, Math.min(1, moved / 28)) : 0,
+        music: winter.showAt ? 1 : on && atTree ? 0.5 : on && atFair ? 0.45 : 0,
       });
       const other = w.players.find((p) => p && p.slot !== me.slot && p.online) ?? null;
       const a = on ? winter.actions(me, other) : null;
+      const ski = winter.lastSki;
+      const free = !me.boat && !me.cart && !me.flying && me.hp > 0 && !me.sit;
       const next: Hud = {
         a,
+        fair: on ? winter.festive.actions(me, other, winter.men, (f) => winter.on(f), free) : null,
+        open,
+        run: run ? { route: run.route, ms: Math.round(run.ms / 100) * 100 } : null,
+        skiDone: ski && ski.slot === me.slot && now - ski.at < 7000 ? { route: ski.route, ms: ski.ms, best: ski.best } : null,
         flags: winter.flags,
         rideMs: a && a.sledPhase === 3 ? Math.round((now - a.sledTime) / 100) * 100 : 0,
         lastMs: winter.lastRun && winter.lastRun.slot === me.slot && now - winter.lastRun.at < 6000 ? winter.lastRun.ms : 0,
@@ -145,7 +182,7 @@ export default function WinterHud({ client, world, side, ctx }: Props) {
   useEffect(() => {
     if (strayed) client.current?.winter("drop");
   }, [strayed, client]);
-  const send = (op: string, arg = 0) => client.current?.winter(op, arg);
+  const send = (op: string, arg: number | string = 0) => client.current?.winter(op, arg);
   const btn = (label: string, run: () => void, key = label) => (
     <button key={key} type="button" className={styles.act} onPointerDown={(e) => e.stopPropagation()} onClick={run}>
       {label}
@@ -227,6 +264,16 @@ export default function WinterHud({ client, world, side, ctx }: Props) {
         <span className={own.status}>🏆 {t("best", { s: time(a.best) })}</span>
       ) : null}
 
+      {a.raceRoute >= 0 && !hud.run ? btn(`${ROUTE_MARKS[a.raceRoute]} ${t("race")}`, () => send("race", a.raceRoute), "race") : null}
+      {hud.run ? (
+        <span className={own.status} role="status">
+          {ROUTE_MARKS[hud.run.route]} {hud.run.ms < 0 ? t("countdown", { n: Math.ceil(-hud.run.ms / 1000) }) : `⏱ ${time(hud.run.ms)}${a.skiBest[hud.run.route] ? ` · 🏆 ${time(a.skiBest[hud.run.route])}` : ""}`}
+        </span>
+      ) : hud.skiDone ? (
+        <span className={own.status} role="status">
+          🏁 {ROUTE_MARKS[hud.skiDone.route]} {t("routeResult", { s: time(hud.skiDone.ms), best: time(hud.skiDone.best) })}
+        </span>
+      ) : null}
       {/* снежок в копытцах бросает главная кнопка действия, здесь - только взять и убрать */}
       {a.holding ? btn(t("menu.stow"), () => send("hold", 0), "stow") : a.snow && a.snowOn && !a.held ? btn(`❄ ${t("menu.hold")} · ${a.snow}`, () => send("hold", 1), "hold") : null}
       {building ? (
@@ -243,9 +290,15 @@ export default function WinterHud({ client, world, side, ctx }: Props) {
           {btn(t("menu.cancel"), () => setMode(""), "cancel")}
         </>
       ) : null}
+      {hud.fair ? <FestiveActions a={hud.fair} open={hud.open} send={(op, arg) => client.current?.winter(op, arg)} /> : null}
       {mode === "decor" && a.decorOn ? (
         <CtxMenu id="decor" icon="🎀" label={t("menu.decorate")}>
-          {DECOR.map((id, i) => btn(t("place", { name: t(`decor.${id}`), n: a.decorCost[i] }), () => send("deco", i), id))}
+          {DECOR.map((id, i) => {
+            // купленное на ярмарке ставится из котомки; игрушка и звезда бывают только оттуда
+            const owned = a.fairFeature && DECOR_ITEM[i] !== undefined ? (a.bag[DECOR_ITEM[i]] ?? 0) : 0;
+            if (owned) return btn(t("placeOwned", { name: t(`decor.${id}`), n: owned }), () => send("deco", i), id);
+            return i < a.decorCost.length ? btn(t("place", { name: t(`decor.${id}`), n: a.decorCost[i] }), () => send("deco", i), id) : null;
+          })}
           {btn(t("remove"), () => send("undeco"))}
           {btn(t("menu.done"), () => setMode(""), "done")}
         </CtxMenu>
@@ -307,7 +360,11 @@ export default function WinterHud({ client, world, side, ctx }: Props) {
               {a.snowOn && !building ? item(t("manStart"), pick(() => setMode("man")), "man") : null}
               {a.decorOn ? item(t("menu.decorate"), pick(() => setMode("decor"))) : null}
               {card ? item(`🎄 ${t("menu.tree")} · ${card.percent}%`, () => setTreeView(true), "tree") : null}
+              {a.fairFeature ? item(t("menu.fair"), showOnMap(STALLS[1][0], STALLS[1][1])) : null}
+              {a.sleighAt ? item(t("menu.sleigh"), showOnMap(a.sleighAt[0], a.sleighAt[1])) : null}
               {a.valleyFeature ? item(t("menu.valley"), showOnMap(VALLEY.bridge.x1, (VALLEY.bridge.y0 + VALLEY.bridge.y1) / 2)) : null}
+              {a.valleyFeature && a.canSki ? item(t("menu.routes"), showOnMap(SKI_HUB[0], SKI_HUB[1])) : null}
+              {a.valleyFeature ? item(t("menu.lodge"), showOnMap(RESORT.x, RESORT.y)) : null}
             </>
           )}
         </div>

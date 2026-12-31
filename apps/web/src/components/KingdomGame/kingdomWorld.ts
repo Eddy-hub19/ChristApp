@@ -3809,6 +3809,16 @@ export class KingdomWorld {
         if (was !== this.winter.on("valley")) this.walk = this.walkFor(this.gateOpen);
         break;
       }
+      case "Xm":
+        this.winter.festive.move(e[1] as number, e[2] as number, e[3] as number, now);
+        break;
+      case "Xn":
+        this.winter.festive.gifts.push({ from: e[1] as number, to: e[2] as number, color: e[3] as number, item: e[4] as number, born: now });
+        this.onWinter?.("stage");
+        break;
+      case "Xo":
+        this.onWinter?.("finish");
+        break;
       case "Xs":
         this.winter.madeAt[e[1] as number] = now;
         break;
@@ -3822,6 +3832,10 @@ export class KingdomWorld {
         break;
       case "Xd":
         this.onWinter?.("stage");
+        break;
+      case "Xf":
+        this.winter.lastSki = { slot: e[1] as number, route: e[2] as number, ms: e[3] as number, best: e[4] as number, at: now };
+        this.onWinter?.("finish");
         break;
       case "Xe":
         this.winter.lastRun = { slot: e[1] as number, ms: e[2] as number, best: e[3] as number, at: now };
@@ -4643,6 +4657,7 @@ export class KingdomWorld {
     for (let i = this.catches.length - 1; i >= 0; i--) if (now - this.catches[i].born > 1400) this.catches.splice(i, 1);
     if (this.ship.launch === 2) this.navTrack.at(rt);
     this.updateCart(dt, rt);
+    this.winter.festive.update(now, dt);
     const rug = this.carpet;
     if (rug && rug.phase > 1) {
       const k = 1 - Math.exp(-dt * 10);
@@ -4657,6 +4672,13 @@ export class KingdomWorld {
         p.y = rug.y;
         p.ang = rug.ang;
         p.moving = false;
+      } else if (this.winter.festive.rides(p.slot) && this.winter.festive.sleigh) {
+        // пассажир сидит в санях и движется вместе с ними
+        const s = this.winter.festive.sleigh;
+        p.x = s.x;
+        p.y = s.y;
+        p.ang = s.ang;
+        p.moving = false;
       } else if (this.winter.holds(p.slot)) {
         // лестница и сани: позицию ведёт сервер, клиент плавно следует за ней
         const k = 1 - Math.exp(-dt * 12);
@@ -4667,7 +4689,8 @@ export class KingdomWorld {
         p.x += dx * k;
         p.y += dy * k;
       } else if (p.slot === this.you && this.winter.ski(p.slot) && !p.flying) {
-        const still = !p.online || p.stunned || p.hp <= 0;
+        // перед стартом гонки лыжи стоят
+        const still = !p.online || p.stunned || p.hp <= 0 || (this.winter.run(p.slot, now)?.ms ?? 0) < 0;
         if (still) this.winter.stopSki();
         const pw = still ? 0 : this.inputPw;
         const [nx, ny] = this.winter.skiStep(p.x, p.y, this.inputAng, pw, this.speed, dt);
@@ -4717,10 +4740,11 @@ export class KingdomWorld {
         }
       } else if (p.slot === this.you) {
         if (p.online && !p.stunned && p.hp > 0 && this.inputPw > 0) {
-          const gm = p.flying ? WINGS.speedMul : (p.guard ? SHIELD.speedMul : 1);
+          const gm = (p.flying ? WINGS.speedMul : (p.guard ? SHIELD.speedMul : 1)) * this.winter.festive.speedMul(p.slot);
           const nx = p.x + Math.cos(this.inputAng) * this.speed * gm * this.inputPw * dt;
           const ny = p.y + Math.sin(this.inputAng) * this.speed * gm * this.inputPw * dt;
           [p.x, p.y] = p.flying ? moveFlying(this.chapter, this.walk, p.x, p.y, nx, ny) : moveWithin(this.walk, p.x, p.y, nx, ny);
+          [p.x, p.y] = this.winter.festive.tether(p.slot, p.x, p.y);
           p.ang = this.inputAng;
           p.moving = true;
           if (!p.flying) this.collide(p);

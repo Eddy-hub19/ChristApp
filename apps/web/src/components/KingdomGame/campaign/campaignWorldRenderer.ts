@@ -85,6 +85,7 @@ import { buildProps, type SceneProp } from "./campaignScene";
 import { TREE, TREE_SCALE, winterBit, type WinterFeature } from "../winter/config";
 import { Plaza } from "../winter/plaza";
 import * as winterScene from "../winter/scene";
+import { fir } from "../winter/resort";
 import { snowLayer, snowSprite } from "../winter/snow";
 
 export interface MapState {
@@ -1150,6 +1151,7 @@ export class CampaignWorldRenderer {
     if (!this.wintry() || !this.wintry("valley") || z < LOD_ISLAND) return;
     for (const p of winterScene.PROPS) {
       if (p.kind === "tree") add(p.x, p.y, (X, Y) => this.spr(this.stat(`tree${p.v}`, () => treeSprite(p.v)), X, Y, z));
+      else if (p.kind === "fir") add(p.x, p.y, (X, Y) => fir(this.ctx, X, Y, z, { x: p.x, y: p.y, v: p.v, size: p.size ?? 1 }));
       else if (p.kind === "cabin") add(p.x, p.y, (X, Y) => winterScene.cabin({ c: this.ctx, z, now: 4000, night: 0, glow: () => {} }, X, Y));
     }
   }

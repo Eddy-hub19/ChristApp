@@ -2,7 +2,9 @@
 import { ISO_X, ISO_Y, SITES, SOLID_RADIUS, TERRITORIES, inWater, insideRects } from "../kingdomMap";
 import type { Layer, Sprite } from "../kingdomSprites";
 import type { KingdomWorld, PlayerView } from "../kingdomWorld";
-import { PLAZA_R, SLED_BASES, SNOWMAN_PARTS, TREE, TREE_DONE, TREE_SCALE, VALLEY, heightAt } from "./config";
+import { PLAZA_R, ROUTE_COLORS, SLED_BASES, SNOWMAN_PARTS, TREE, TREE_DONE, TREE_SCALE, VALLEY, heightAt } from "./config";
+import * as resort from "./resort";
+import { FestiveView } from "./festiveView";
 import { CORNERS, Plaza, post } from "./plaza";
 import * as scene from "./scene";
 import { Snowfall, Tracks, drawFloes, garlandPoints, noise, snowLayer, snowSprite } from "./snow";
@@ -27,7 +29,7 @@ export interface WinterQuality {
   flakes: number;
 }
 
-type Item = { kind: "guest" | "post" | "ladder" | "tree" | "decor" | "man" | "sled" | "prop" | "ghost"; i: number; x: number; y: number };
+type Item = { kind: "guest" | "post" | "ladder" | "tree" | "decor" | "man" | "sled" | "prop" | "ghost" | "stall" | "sleigh"; i: number; x: number; y: number };
 
 /** Сколько длится волна зажжения, мс. */
 export const LIGHT_UP_MS = 9000;
@@ -46,7 +48,11 @@ export class WinterView {
   private sprites = new WeakMap<Sprite, Sprite>();
   private icy = new WeakSet<Sprite>();
   private garlands = new WeakMap<Sprite, [number, number][]>();
-  private valley: Layer | null = null;
+  private valley = new scene.ValleyTiles();
+  /** Как движется каждая овечка: для наклона на поворотах и брызг при резком торможении. */
+  private motion: ({ x: number; y: number; ang: number; at: number; speed: number; lean: number; burst: number } | undefined)[] = [];
+  private bursts: { x: number; y: number; born: number }[] = [];
+  private festive = new FestiveView();
   private layers = new WeakMap<Layer, Layer>();
   private tree = new scene.TreeCache();
   private plaza = new Plaza();
@@ -66,10 +72,7 @@ export class WinterView {
       night: world.nightK,
       glow: (x, y, r, rgb, a) => h.lights.push(() => h.glow(x, y, r, rgb, a)),
     };
-    if (!world.winter.on("valley") && this.valley) {
-      this.valley.cv.width = this.valley.cv.height = 0;
-      this.valley = null;
-    }
+    if (!world.winter.on("valley")) this.valley.clear();
   }
 
   /** Заснеженная копия спрайта (кэш на время жизни исходного). */
@@ -99,7 +102,11 @@ export class WinterView {
   ground(world: KingdomWorld, now: number) {
     const h = this.host;
     const w = world.winter;
-    if (w.on("valley")) h.layer((this.valley ??= scene.valleyLayer()));
+    if (w.on("valley")) {
+      const half = h.W / 2 / h.zoom;
+      const tall = h.H / 2 / h.zoom;
+      this.valley.draw({ x0: h.camSx - half, x1: h.camSx + half, y0: h.camSy - tall, y1: h.camSy + tall }, (L) => h.layer(L));
+    }
     if (w.on("tree")) this.plaza.ground(h.c, h.pt, h.zoom, h.W, h.H, (id) => !!world.sites[id]?.built);
     else this.plaza.free();
     if (!w.on("look")) return;
@@ -107,9 +114,61 @@ export class WinterView {
     for (const p of world.players) {
       if (!p || !p.online || p.flying) continue;
       const sled = w.sledOf(p.slot);
-      this.tracks.step(p.slot, p.x, p.y, sled >= 0 ? 2 : w.ski(p.slot) ? 1 : 0, now);
+      if (!w.festive.rides(p.slot)) this.tracks.step(p.slot, p.x, p.y, sled >= 0 ? 2 : w.ski(p.slot) ? 1 : 0, now);
+      this.move(world, p, now);
     }
+    // полозья пассажирских саней (третий «ездок» после двух овечек)
+    const sleigh = w.on("sleigh") ? w.festive.sleigh : null;
+    if (sleigh) this.tracks.step(2, sleigh.x, sleigh.y, 2, now);
     this.tracks.draw(h.c, h.pt, h.zoom, h.W, h.H, now);
+    this.nextGate(world, now);
+  }
+
+  private move(world: KingdomWorld, p: PlayerView, now: number) {
+    const m = (this.motion[p.slot] ??= { x: p.x, y: p.y, ang: p.ang, at: now, speed: 0, lean: 0, burst: 0 });
+    const dt = (now - m.at) / 1000;
+    if (dt <= 0) return;
+    const speed = Math.min(400, Math.hypot(p.x - m.x, p.y - m.y) / dt);
+    const turn = Math.atan2(Math.sin(p.ang - m.ang), Math.cos(p.ang - m.ang)) / dt;
+    const ski = world.winter.ski(p.slot) && p.moving;
+    // наклон внутрь поворота, по экранной горизонтали
+    const goal = ski ? Math.cos(screenDir(p.ang + (Math.sign(turn) * Math.PI) / 2)) * Math.min(0.3, Math.abs(turn) * 0.09) * Math.min(1, speed / 180) : 0;
+    m.lean += (goal - m.lean) * Math.min(1, dt * 7);
+    const braked = p.slot === world.you && now - world.winter.brakeAt < 120;
+    if (ski && speed > 110 && (braked || Math.abs(turn) > 3.4) && now - m.burst > 110) {
+      m.burst = now;
+      this.bursts.push({ x: p.x, y: p.y, born: now });
+    }
+    m.speed += (speed - m.speed) * Math.min(1, dt * 10);
+    m.x = p.x;
+    m.y = p.y;
+    m.ang = p.ang;
+    m.at = now;
+  }
+
+  /** Наклон овечки на лыжах, радианы. */
+  lean(world: KingdomWorld, p: PlayerView): number {
+    return world.winter.ski(p.slot) ? (this.motion[p.slot]?.lean ?? 0) : 0;
+  }
+
+  /** Куда ехать дальше: кольцо на следующих воротах своего заезда. */
+  private nextGate(world: KingdomWorld, now: number) {
+    const run = world.me ? world.winter.run(world.you, now) : null;
+    if (!run || !world.winter.on("valley")) return;
+    const h = this.host;
+    const c = h.c;
+    const z = h.zoom;
+    const { X, Y } = h.pt(run.gate[0], run.gate[1]);
+    const pulse = (now % 900) / 900;
+    c.strokeStyle = ROUTE_COLORS[run.route];
+    c.lineWidth = 4 * z;
+    for (const k of [1, 1 + pulse * 0.6]) {
+      c.globalAlpha = k === 1 ? 0.9 : 1 - pulse;
+      c.beginPath();
+      c.ellipse(X, Y, 44 * k * z, 22 * k * z, 0, 0, Math.PI * 2);
+      c.stroke();
+    }
+    c.globalAlpha = 1;
   }
 
   /** Камера торжественного зажжения: медленно отъезжает от ели. */
@@ -143,6 +202,7 @@ export class WinterView {
       if (p.X < -margin || p.Y < -margin || p.X > h.W + margin || p.Y > h.H + margin * 2.6) return;
       add(depth, this.items.push({ kind, i, x, y }) - 1);
     };
+    this.festive.collect(world, (kind, i, x, y, depth) => push(kind, i, x, y, depth));
     // жители сходятся посмотреть на огни
     if (w.showAt) for (let i = 0; i < GUESTS; i++) {
       const [x, y] = guestSpot(i, h.now() - w.showAt);
@@ -209,6 +269,7 @@ export class WinterView {
         // начатый, но ещё без первого кома: горка снега
         if (m[3] < 1) scene.puff(h.c, X, Y - 4 * z, z, 0.15, 14 * z);
         scene.snowman(h.c, X, Y, z, m[3], m[4]);
+        this.festive.extras(e, X, Y, m[5] ?? 0);
         const age = e.now - (w.grownAt.get(m[0]) ?? -1e9);
         if (age < 600) scene.puff(h.c, X, Y - (16 + Math.min(m[3], 3) * 14) * z, z, age / 600, 24 * z);
         break;
@@ -235,15 +296,63 @@ export class WinterView {
         scene.sled(h.c, X, Y, z, dir, it.i);
         break;
       }
+      case "stall":
+      case "sleigh":
+        this.festive.draw(e, world, it.kind, it.i, X, Y, h.pt, world.marketOpen(performance.now()));
+        break;
       case "prop": {
-        const p = scene.PROPS[it.i];
-        if (p.kind === "tree") h.sprite(h.trees[p.v], p.x, p.y, 0.95 + noise(it.i) * 0.3);
-        else if (p.kind === "lantern") scene.lantern(e, X, Y, p.v);
-        else if (p.kind === "cabin") scene.cabin(e, X, Y);
-        else if (p.kind === "man") scene.snowman(h.c, X, Y, z, 6, p.v);
-        else scene.rail(h.c, X, Y, z);
+        this.prop(scene.PROPS[it.i], X, Y, it.i);
         break;
       }
+    }
+  }
+
+  private prop(p: scene.Prop, X: number, Y: number, i: number) {
+    const h = this.host;
+    const e = this.env;
+    const z = h.zoom;
+    const c = h.c;
+    switch (p.kind) {
+      case "tree":
+        h.sprite(h.trees[p.v], p.x, p.y, 0.95 + noise(i) * 0.3);
+        break;
+      case "fir":
+        resort.fir(c, X, Y, z, { x: p.x, y: p.y, v: p.v, size: p.size ?? 1 });
+        break;
+      case "lantern":
+        scene.lantern(e, X, Y, p.v);
+        break;
+      case "cabin":
+        scene.cabin(e, X, Y);
+        break;
+      case "lodge":
+        scene.cabin({ ...e, z: z * 1.35 }, X, Y);
+        break;
+      case "man":
+        scene.snowman(c, X, Y, z, 6, p.v);
+        break;
+      case "rail":
+        scene.rail(c, X, Y, z);
+        break;
+      case "bench":
+        resort.bench(c, X, Y, z, p.v);
+        break;
+      case "rack":
+        resort.rack(c, X, Y, z);
+        break;
+      case "arch":
+        resort.arch(c, X, Y, z, p.v);
+        break;
+      case "sign":
+        resort.sign(c, X, Y, z, p.v);
+        break;
+      case "festoon":
+        scene.decorItem(e, p.v % 3 === 1 ? 4 : 0, X, Y, p.v);
+        break;
+      case "fire":
+        resort.bonfire(c, X, Y, z, p.v, e.now, i);
+        e.glow(X, Y - 20 * z, (p.v === 2 ? 170 : 90) * z, "255,150,60", 0.25 + 0.45 * e.night);
+        break;
     }
   }
 
@@ -284,6 +393,7 @@ export class WinterView {
     const w = world.winter;
     const cheer = this.cheer(world, p, now);
     if (w.sledOf(p.slot) >= 0) return 13;
+    if (w.festive.rides(p.slot)) return 20;
     const k = w.climb(p.slot, now);
     if (k <= 0) {
       // получила снежком - смешно подпрыгивает; лепит - приседает и выпрямляется
@@ -305,7 +415,7 @@ export class WinterView {
     const { c, z, now } = this.env;
     const dir = screenDir(p.ang);
     if (p.moving) scene.spray(c, X, Y + 9 * z, z, dir, 0.6, now);
-    scene.skis(c, X, Y, z, dir, p.moving, p.phase);
+    scene.skis(c, X, Y, z, dir, p.moving, p.phase, world.winter.festive.paintedSkis(p.slot));
   }
 
   /** То, что овечка несёт, и попадание снежком. */
@@ -313,6 +423,7 @@ export class WinterView {
     const w = world.winter;
     const { c, z, now } = this.env;
     const [held, variant] = w.held(p.slot);
+    this.festive.over(this.env, world, p, X, Y, r);
     if (held === 1) scene.ornament(c, X + r * 0.95, Y - r * 0.35, 8 * z, variant);
     else if (held === 2) {
       c.strokeStyle = "#e8c66a";
@@ -382,6 +493,17 @@ export class WinterView {
       const p = this.host.pt(s.x, s.y);
       scene.puff(c, p.X, p.Y - 20 * z, z, k, 34 * z);
     }
+    this.festive.gifts(this.env, world, this.host.pt);
+    for (let i = this.bursts.length - 1; i >= 0; i--) {
+      const s = this.bursts[i];
+      const k = (now - s.born) / 420;
+      if (k >= 1) {
+        this.bursts.splice(i, 1);
+        continue;
+      }
+      const p = this.host.pt(s.x, s.y);
+      scene.puff(c, p.X, p.Y + 6 * z, z, k, 30 * z);
+    }
   }
 
   /** Зимний свет и снегопад поверх кадра. */
@@ -393,6 +515,7 @@ export class WinterView {
       c.fillStyle = `rgba(150,190,255,${(0.06 + world.nightK * 0.05).toFixed(3)})`;
       c.fillRect(0, 0, h.W, h.H);
     }
+    this.festive.sky(c, world, now, h.pt, h.zoom, h.W, h.H);
     // во время зажжения ели снег идёт всегда
     const show = w.showAt > 0;
     if (q.flakes > 0 && (w.on("snowfall") || show)) {
