@@ -119,8 +119,12 @@ const giftSpot = (i: number): [number, number] => [(i - 2) * 30, 34 - Math.abs(i
 
 function needles(g: C) {
   // ярусы снизу вверх: каждый со своей тенью и снегом по зубцам
-  const tiers: [number, number, number][] = [[20, 112, 82], [64, 94, 78], [108, 76, 72], [150, 58, 62], [188, 40, 56]];
-  poly(g, [-13, 4, 13, 4, 10, -30, -10, -30], "#7a5434");
+  const tiers: [number, number, number][] = [[32, 112, 78], [68, 94, 76], [108, 76, 72], [150, 58, 62], [188, 40, 56]];
+  // ствол с корнями: светлый бок слева, тёмный справа
+  poly(g, [-26, 8, -16, -2, -13, -44, 13, -44, 16, -2, 26, 8, 9, 5, 0, 10, -9, 5], "#6b472b");
+  poly(g, [-26, 8, -16, -2, -13, -44, -3, -44, -5, 6, -9, 5], "#9a6d47");
+  poly(g, [6, -44, 13, -44, 16, -2, 26, 8, 8, 4], "#4c311d");
+  for (const [x, y] of [[-8, -6], [2, -16], [-2, 2], [9, -2]]) line(g, [x, y, x + 1, y - 11], "#4c311d", 1.6);
   tiers.forEach(([h, w, tall], t) => {
     const teeth = 9 - t;
     const shape = (dy: number, color: string, k = 1) => {
@@ -136,8 +140,19 @@ function needles(g: C) {
       g.quadraticCurveTo(-w * 0.35 * k, -h - tall * 0.45, 0, -h - tall);
       g.fill();
     };
+    shape(12, "rgba(6,28,20,0.34)", 0.94); // тень яруса на ветвях под ним
     shape(3, "#1d5138");
     shape(-2, "#2a7049", 0.95);
+    // объём: свет слева, тень справа - только внутри яруса
+    const side = g.createLinearGradient(-w, 0, w, 0);
+    side.addColorStop(0, "rgba(190,240,200,0.2)");
+    side.addColorStop(0.5, "rgba(0,0,0,0)");
+    side.addColorStop(1, "rgba(3,20,26,0.42)");
+    g.save();
+    g.clip();
+    g.fillStyle = side;
+    g.fillRect(-w, -h - tall, w * 2, tall + 14);
+    g.restore();
     g.save();
     g.globalAlpha = 0.45;
     shape(-14, "#3b8a57", 0.66);

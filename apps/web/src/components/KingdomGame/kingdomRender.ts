@@ -893,6 +893,8 @@ export class KingdomRenderer {
       for (const m of world.caveMobs.values()) if (m.kind >= 2) this.add(m.x + m.y + 2, 17, m.id, m as unknown as PlayerView);
     }
     this.addLoot(world);
+    // ель, снеговики, сани и прочее зимнее стоят на улице и сортируются по глубине вместе со всеми
+    this.winter.collect(world, (depth, i) => this.add(depth, 70, i, null));
     this.overlays.length = 0;
     this.lights.length = 0;
     this.plate = null;
@@ -928,6 +930,7 @@ export class KingdomRenderer {
     this.foeShotsPass(world, now);
     drawFishing(c, (x, y) => this.scrPt(x, y), this.zoom, world, now);
     this.effects(world, A, now);
+    this.winter.balls(world, now);
     const anc = ancientVisible(world);
     if (anc) ancientFog(c, this.pointer, this.zoom, this.W, this.H, decorNow, world.nightK);
     this.night(world, now);
@@ -980,7 +983,6 @@ export class KingdomRenderer {
     for (const m of world.caveMobs.values()) if (interiorAt(m.x, m.y) === def.id) this.add(m.x + m.y + 2, 17, m.id, m as unknown as PlayerView);
     if (world.beast && world.beast.type >= 2) this.add(world.beast.x + world.beast.y + 3, 14, 0, null);
     this.addLoot(world);
-    this.winter.collect(world, (depth, i) => this.add(depth, 70, i, null));
     this.overlays.length = 0;
     this.lights.length = 0;
     this.plate = null;
@@ -1004,7 +1006,6 @@ export class KingdomRenderer {
     for (const o of this.overlays) o();
     this.arrowsPass(world, now);
     this.effects(world, A, now);
-    this.winter.balls(world, now);
     // тьма: прорези света вокруг игроков (фонарь), ламп, кристаллов и красных кругов
     const holes: { X: number; Y: number; r: number; k: number }[] = [];
     for (const p of world.players) {
