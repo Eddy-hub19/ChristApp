@@ -200,7 +200,7 @@ export class Winter {
 
   private changed(save = true) {
     if (save) this.host.dirty();
-    this.host.emit('Ws', JSON.stringify(this.view()));
+    this.host.emit('Xa', JSON.stringify(this.view()));
   }
 
   /** Настройки сезона сменились: всё, что стало недоступно, безопасно завершается. */
@@ -329,7 +329,7 @@ export class Winter {
           const ms = Math.round(this.host.time() - q.at);
           const best = this.records[p.uid];
           if (!best || ms < best) this.records[p.uid] = ms;
-          this.host.emit('Wr', q.rider, ms, this.records[p.uid]);
+          this.host.emit('Xe', q.rider, ms, this.records[p.uid]);
           this.release(i);
           this.changed();
           continue;
@@ -385,7 +385,7 @@ export class Winter {
   private advance() {
     this.tree.stage++;
     this.tree.have = {};
-    this.host.emit('Wt', this.tree.stage);
+    this.host.emit('Xd', this.tree.stage);
   }
 
   private take(p: WinterPlayer, variant: number): WinterResult {
@@ -427,7 +427,7 @@ export class Winter {
       if (t.stage !== 9 || s.level !== 3) return 'closed';
       this.advance();
       t.litAt = this.host.wallNow();
-      this.host.emit('Wc', slot);
+      this.host.emit('Xc', slot);
     }
     s.held = 0;
     this.changed();
@@ -540,7 +540,7 @@ export class Winter {
       if (i === slot || !q.online || !near(p, q.x, q.y, BALL_RANGE)) continue;
       s.ballAt = this.host.time();
       s.snow--;
-      this.host.emit('Wb', slot, i);
+      this.host.emit('Xb', slot, i);
       this.changed(false);
       return 'ok';
     }
