@@ -1670,7 +1670,7 @@ export class KingdomRoom {
     room.foxAt = p.story15 === 2 ? TRAP.foxEveryMs : TRAP.introMs;
     room.rod = !!p.rod;
     room.boarded = !!p.boarded;
-    room.clues = Number.isInteger(p.clues) ? Math.max(0, p.clues!) & 0x3fffff : 0;
+    room.clues = Number.isInteger(p.clues) ? Math.max(0, p.clues!) & ((1 << CLUES.length) - 1) : 0;
     // лодки стоят там, где их оставили; вне воды - возвращаются к причалу. Старые сохранения: одна лодка в `boat`. id не дублируются
     room.boatLvl = Math.max(1, Math.min(BOAT.levels.length, Number.isInteger(p.boatLv) ? (p.boatLv as number) : 1));
     const savedBoats: number[][] = Array.isArray(p.boats) ? p.boats.map((b) => [...b]) : Array.isArray(p.boat) && p.boat.length === 3 ? [[1, ...p.boat]] : [];
