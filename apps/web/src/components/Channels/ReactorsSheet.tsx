@@ -7,6 +7,8 @@ import { channelsFetch, type CommentAuthor } from "@/lib/channels/api";
 import { useChannelError } from "@/lib/channels/hooks";
 import { getInitials } from "@/lib/utils";
 import s from "./Channels.module.scss";
+import PresenceDot from "@/components/Presence/PresenceDot";
+import presence from "@/components/Presence/PresenceDot.module.scss";
 
 type Reactor = CommentAuthor & { emojis: string[] };
 
@@ -23,7 +25,10 @@ export default function ReactorsSheet({ postId, onClose }: { postId: string; onC
           const name = person.nickname || person.username;
           return (
             <li key={person.id}>
-              <AvatarWithFallback src={resolvePublicAvatarUrl(person.avatarUrl)} initials={getInitials(name)} colorSeed={person.id} width={38} height={38} imageClassName={s.reactorAvatar} fallbackClassName={s.reactorInitials} />
+              <span className={presence.wrap} data-avatar>
+                <AvatarWithFallback src={resolvePublicAvatarUrl(person.avatarUrl)} initials={getInitials(name)} colorSeed={person.id} width={38} height={38} imageClassName={s.reactorAvatar} fallbackClassName={s.reactorInitials} />
+                <PresenceDot userId={person.id} />
+              </span>
               <span>
                 <strong>{name}</strong>
                 <small>@{person.username}</small>

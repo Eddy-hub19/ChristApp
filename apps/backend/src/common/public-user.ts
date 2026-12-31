@@ -48,3 +48,11 @@ export function toPublicUser(
     bubbleStyle: user.bubbleStyle ?? 'default',
   };
 }
+
+/** Тестовые аккаунты: их нет в списках участников и в счётчиках «в сети» (правило клиента - lib/testerUsers). */
+export const TESTER_USERNAME_PREFIXES = ['autotest', 'autoui', 'autoreopen', 'test'];
+
+export function isTesterUsername(username: string | null | undefined): boolean {
+  const name = (username ?? '').trim().toLowerCase();
+  return TESTER_USERNAME_PREFIXES.some((prefix) => name.startsWith(prefix));
+}

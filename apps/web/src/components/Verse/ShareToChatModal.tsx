@@ -5,6 +5,7 @@ import AvatarWithFallback from "@/components/AvatarWithFallback/AvatarWithFallba
 import { filterShareTargets, type ShareTarget } from "@/lib/chatRooms";
 import { getInitials } from "@/lib/utils";
 import styles from "./ShareToChatModal.module.scss";
+import { useOnlineIds } from "@/lib/presenceStore";
 
 type SharePhase = "idle" | "sending" | "success";
 
@@ -28,6 +29,7 @@ export default function ShareToChatModal({
   linkAction,
 }: ShareToChatModalProps) {
   const [search, setSearch] = useState("");
+  const onlineIds = useOnlineIds();
   const [phase, setPhase] = useState<SharePhase>("idle");
   const [successTarget, setSuccessTarget] = useState<ShareTarget | null>(null);
   const [activeKey, setActiveKey] = useState<string | null>(null);
@@ -195,7 +197,7 @@ export default function ShareToChatModal({
                             fallbackClassName={styles.avatarInitials}
                             fallbackTag="span"
                           />
-                          {target.isOnline ? (
+                          {target.kind === "direct" && onlineIds.has(target.id) ? (
                             <span className={styles.onlineDot} />
                           ) : null}
                         </span>

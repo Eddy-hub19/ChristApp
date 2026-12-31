@@ -29,6 +29,8 @@ import {
 } from "@/lib/chatHistoryPrefetch";
 import { chatMyRoomsQueryKey } from "@/lib/chatRoomsQuery";
 import { usePresenceSocket } from "@/components/PresenceSocket/PresenceSocket";
+import { useLastSeenMap, useOnlineIds } from "@/lib/presenceStore";
+import { laterIso } from "@/lib/memberActivity";
 import { useGameActivityFeed } from "@/hooks/useGameActivity";
 import { useUserActivities } from "@/hooks/useUserActivities";
 import { userActivityKey } from "@/lib/userActivity";
@@ -247,7 +249,6 @@ function prependShareWithJesusRoomIfMissing(
 type ChatListRuntimeCache = {
   userId?: string;
   rooms: ChatListItem[];
-  onlineUserIds: string[];
   roomIdToDirectUserId: Array<[string, string]>;
   directUserIdToRoomId: Array<[string, string]>;
 };
@@ -282,17 +283,6 @@ type DirectRoomOpenedSocketEvent = {
   roomId: string;
   targetUserId?: string;
   targetUsername?: string;
-};
-
-type OnlineUsersSocketPayload = {
-  userIds?: string[];
-  count?: number;
-};
-
-type UserPresenceChangedSocketPayload = {
-  userId: string;
-  isOnline: boolean;
-  lastSeenAt?: string | null;
 };
 
 function areSetsEqual(leftSet: Set<string>, rightSet: Set<string>) {
@@ -533,6 +523,27 @@ export default function ChatListScreen() {
     },
     [applyOnlinePresenceToRooms],
   );
+
+  // «Кто в сети» и «был(а)» - из общего хранилища присутствия; меняется только строка того, чей статус изменился.
+  const liveOnlineIds = useOnlineIds();
+  const liveLastSeen = useLastSeenMap();
+  useEffect(() => {
+    syncOnlinePresence(new Set(liveOnlineIds));
+  }, [liveOnlineIds, syncOnlinePresence]);
+  useEffect(() => {
+    if (liveLastSeen.size === 0) return;
+    setRooms((prev) => {
+      let changed = false;
+      const next = prev.map((room) => {
+        const seen = liveLastSeen.get(room.id) ?? liveLastSeen.get(canonicalChatUuidKey(room.id));
+        const lastSeenAt = laterIso(room.lastSeenAt, seen);
+        if (!seen || lastSeenAt === room.lastSeenAt) return room;
+        changed = true;
+        return { ...room, lastSeenAt: lastSeenAt ?? undefined };
+      });
+      return changed ? next : prev;
+    });
+  }, [liveLastSeen]);
 
   const applyUnreadSummary = useCallback(
     (summary: UnreadSummaryResponse) => {
@@ -777,19 +788,16 @@ export default function ChatListScreen() {
 
     currentUserIdRef.current = cache.userId ?? currentUserIdRef.current;
 
-    const cachedOnlineIds = new Set(cache.onlineUserIds);
-    onlineUserIdsRef.current = cachedOnlineIds;
-
     roomIdToDirectUserIdRef.current = new Map(cache.roomIdToDirectUserId);
     directUserIdToRoomIdRef.current = new Map(cache.directUserIdToRoomId);
 
     let cancelled = false;
     queueMicrotask(() => {
       if (cancelled) return;
-      setOnlineUserIds(cachedOnlineIds);
       setRooms(
         cache.rooms.length
-          ? cache.rooms
+          ? // «в сети» из кэша могло устареть - берём из общего хранилища
+            cache.rooms.map((room) => ({ ...room, isOnline: onlineUserIdsRef.current.has(room.id) }))
           : [createGlobalChatItem(GLOBAL_CHAT_TITLE)],
       );
       if (cache.rooms.length > 0) {
@@ -806,7 +814,6 @@ export default function ChatListScreen() {
     chatListRuntimeCache = {
       userId: currentUserIdRef.current,
       rooms,
-      onlineUserIds: Array.from(onlineUserIds),
       roomIdToDirectUserId: Array.from(
         roomIdToDirectUserIdRef.current.entries(),
       ),
@@ -814,7 +821,7 @@ export default function ChatListScreen() {
         directUserIdToRoomIdRef.current.entries(),
       ),
     };
-  }, [onlineUserIds, rooms]);
+  }, [rooms]);
 
   useEffect(() => {
     currentUserIdRef.current = user?.id;
@@ -1097,13 +1104,7 @@ export default function ChatListScreen() {
     };
     socket.on("myRooms", onMyRooms);
 
-    const onDisconnect = () => {
-      syncOnlinePresence(new Set());
-    };
-    socket.on("disconnect", onDisconnect);
-
     const onConnectError = () => {
-      syncOnlinePresence(new Set());
       roomIdToDirectUserIdRef.current = new Map();
       directUserIdToRoomIdRef.current = new Map();
       setRooms((prev) => {
@@ -1117,61 +1118,6 @@ export default function ChatListScreen() {
       });
     };
     socket.on("connect_error", onConnectError);
-
-    const onOnlineUsers = (payload: OnlineUsersSocketPayload) => {
-      const nextUserIds = Array.isArray(payload?.userIds)
-        ? payload.userIds
-        : [];
-      syncOnlinePresence(new Set(nextUserIds));
-    };
-    socket.on("onlineUsers", onOnlineUsers);
-
-    const onUserPresenceChanged = (
-      payload: UserPresenceChangedSocketPayload,
-    ) => {
-      if (!payload?.userId) return;
-
-      const nextOnlineIds = new Set(onlineUserIdsRef.current);
-      if (payload.isOnline) {
-        nextOnlineIds.add(payload.userId);
-      } else {
-        nextOnlineIds.delete(payload.userId);
-      }
-
-      const onlineUnchanged = areSetsEqual(
-        onlineUserIdsRef.current,
-        nextOnlineIds,
-      );
-      if (!onlineUnchanged) {
-        syncOnlinePresence(nextOnlineIds);
-      }
-
-      const peerKey = canonicalChatUuidKey(payload.userId);
-      setRooms((prev) => {
-        let changed = false;
-        const next = prev.map((room) => {
-          if (
-            room.id === GLOBAL_ROOM_ID ||
-            room.id === SHARE_WITH_JESUS_CHAT_ID
-          ) {
-            return room;
-          }
-          if (canonicalChatUuidKey(room.id) !== peerKey) {
-            return room;
-          }
-          const nextLastSeen = payload.isOnline
-            ? room.lastSeenAt
-            : (payload.lastSeenAt ?? room.lastSeenAt);
-          if (room.lastSeenAt === nextLastSeen) {
-            return room;
-          }
-          changed = true;
-          return { ...room, lastSeenAt: nextLastSeen };
-        });
-        return changed ? next : prev;
-      });
-    };
-    socket.on("userPresenceChanged", onUserPresenceChanged);
 
     const onNewMessage = (msg: NewMessageSocketEvent) => {
       const directUserId =
@@ -1480,10 +1426,7 @@ export default function ChatListScreen() {
     return () => {
       socket.off("connect", onConnect);
       socket.off("myRooms", onMyRooms);
-      socket.off("disconnect", onDisconnect);
       socket.off("connect_error", onConnectError);
-      socket.off("onlineUsers", onOnlineUsers);
-      socket.off("userPresenceChanged", onUserPresenceChanged);
       socket.off("newMessage", onNewMessage);
       socket.off("roomReadUpdated", onRoomReadUpdated);
       socket.off("messageDeleted", onMessageDeleted);
@@ -1686,7 +1629,7 @@ export default function ChatListScreen() {
       // с этим человеком ещё не переписывались: строка открывает новый чат
       const title = person.nickname ?? person.username;
       return {
-        ...createDirectRoomItem({ userId: id, title, avatarUrl: person.avatarUrl, isOnline: false }),
+        ...createDirectRoomItem({ userId: id, title, avatarUrl: person.avatarUrl, isOnline: onlineUserIds.has(person.id), lastSeenAt: liveLastSeen.get(person.id) }),
         onOpen: () => {
           if (!socket?.connected) {
             window.alert(chatI18nRef.current.socketDisconnectedShort);
@@ -1697,7 +1640,7 @@ export default function ChatListScreen() {
         },
       };
     });
-  }, [chatItems, frequentQuery.data, router, socket]);
+  }, [chatItems, frequentQuery.data, liveLastSeen, onlineUserIds, router, socket]);
 
   return (
     <ChatList

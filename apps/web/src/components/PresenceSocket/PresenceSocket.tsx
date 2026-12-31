@@ -7,21 +7,18 @@ import {
   useMemo,
   useRef,
   useState,
-  useSyncExternalStore,
   type ReactNode,
 } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import createSocket from "socket.io-client";
 import { getDirectApiOrigin, getSocketPath } from "@/lib/apiBase";
 import { AUTH_CHANGED_EVENT, getAuthToken } from "@/lib/auth";
-import { ensureAccessToken } from "@/lib/authSession";
+import { ensureAccessToken, refreshToken } from "@/lib/authSession";
 import { attachPresenceReporter } from "@/lib/presenceReporter";
+import { attachPresenceStore, resetPresenceStore } from "@/lib/presenceStore";
 import { attachBubbleStyleListener } from "@/lib/bubbleStyles";
 import { attachFriendsListener } from "@/lib/friendsSocket";
-import { usePathname } from "@/i18n/navigation";
-import { useChatSplit } from "@/hooks/useChatSplit";
 import { installIncomingSoundUnlock } from "@/lib/chatIncomingSound";
-import { getCinemaSessionActive, subscribeCinemaSession } from "@/lib/cinemaSessionStore";
 import { track } from "@/lib/analytics";
 import { secondsSince } from "@/lib/analyticsEvents";
 
@@ -48,22 +45,12 @@ type PresenceSocketProviderProps = {
 
 const PresenceSocketProvider = ({ children }: PresenceSocketProviderProps) => {
   const queryClient = useQueryClient();
-  const pathname = usePathname();
-  // Активна сесія «Кіношки» (зала або мініплеєр) тримає сокет і на /chat/<id>, інакше синхронізація обірветься.
-  const cinemaSessionActive = useSyncExternalStore(
-    subscribeCinemaSession,
-    getCinemaSessionActive,
-    () => false,
-  );
-  // Двухколоночный чат на ПК: список слева живёт и при открытой переписке, ему нужен свой сокет (сокет комнаты в списке не участвует).
-  const chatSplit = useChatSplit();
-  const shouldUsePresenceSocket =
-    cinemaSessionActive || pathname === "/chat" || !pathname?.startsWith("/chat/") || chatSplit;
   const socketRef = useRef<PresenceSocket | null>(null);
   const currentTokenRef = useRef<string | null>(null);
   const detachPresenceRef = useRef<(() => void) | null>(null);
   const detachBubbleRef = useRef<(() => void) | null>(null);
   const detachFriendsRef = useRef<(() => void) | null>(null);
+  const detachStoreRef = useRef<(() => void) | null>(null);
   const [socket, setSocket] = useState<PresenceSocket | null>(null);
   // Звук входящих: контекст разблокируется первым жестом пользователя.
   useEffect(() => {
@@ -79,7 +66,12 @@ const PresenceSocketProvider = ({ children }: PresenceSocketProviderProps) => {
       detachBubbleRef.current = null;
       detachFriendsRef.current?.();
       detachFriendsRef.current = null;
+      detachStoreRef.current?.();
+      detachStoreRef.current = null;
     };
+    // эффект снят, пока ждали токен, - второй сокет создавать нельзя
+    let cancelled = false;
+    let retryTimer: ReturnType<typeof setTimeout> | undefined;
 
     const disconnectSocket = () => {
       detachPresence();
@@ -93,11 +85,6 @@ const PresenceSocketProvider = ({ children }: PresenceSocketProviderProps) => {
     };
 
     const syncPresenceSocket = async () => {
-      if (!shouldUsePresenceSocket) {
-        disconnectSocket();
-        return;
-      }
-
       let token = getAuthToken();
       if (!token) {
         try {
@@ -107,8 +94,10 @@ const PresenceSocketProvider = ({ children }: PresenceSocketProviderProps) => {
         }
       }
 
+      if (cancelled) return;
       if (!token) {
         disconnectSocket();
+        resetPresenceStore();
         return;
       }
 
@@ -128,7 +117,8 @@ const PresenceSocketProvider = ({ children }: PresenceSocketProviderProps) => {
       const nextSocket = createSocket(WS_URL, {
         path: getSocketPath(),
         // onlineDeltas: сервер шлёт изменения списка «кто в сети», а не полный список каждые 2 с.
-        auth: { token, onlineDeltas: true },
+        // функция: при переподключении уходит свежий токен, а не тот, с которым сокет создавали
+        auth: (cb: (data: object) => void) => cb({ token: getAuthToken() ?? token, onlineDeltas: true }),
         transports: ["websocket"],
         // те же параметры переподключения, что у сокета комнаты: в split-режиме страница чата использует этот сокет
         reconnection: true,
@@ -146,10 +136,26 @@ const PresenceSocketProvider = ({ children }: PresenceSocketProviderProps) => {
         }
         lostAt = null;
       });
-      nextSocket.on("disconnect", () => {
+      let rejected = 0;
+      nextSocket.on("disconnect", (reason: string) => {
         setIsConnected(false);
         lostAt = Date.now();
+        // Сервер сам разорвал связь (просроченный токен): socket.io не переподключается - обновляем токен и пробуем снова.
+        if (reason !== "io server disconnect" || rejected >= 3) return;
+        rejected += 1;
+        retryTimer = setTimeout(() => {
+          void refreshToken()
+            .then(() => {
+              if (!cancelled) nextSocket.connect();
+            })
+            .catch(() => undefined);
+        }, 2000 * rejected);
       });
+      // снимок присутствия приходит только принятому сокету - счётчик отказов начинаем заново
+      nextSocket.on("globalOnlineIds", () => {
+        rejected = 0;
+      });
+      detachStoreRef.current = attachPresenceStore(nextSocket);
       // «Онлайн» = застосунок видно, а не «сокет підключений» — див. presenceReporter.
       detachPresenceRef.current = attachPresenceReporter(nextSocket);
       detachBubbleRef.current = attachBubbleStyleListener(nextSocket, queryClient);
@@ -172,12 +178,14 @@ const PresenceSocketProvider = ({ children }: PresenceSocketProviderProps) => {
     document.addEventListener("visibilitychange", onAuthChanged);
 
     return () => {
+      cancelled = true;
+      clearTimeout(retryTimer);
       window.removeEventListener(AUTH_CHANGED_EVENT, onAuthChanged);
       window.removeEventListener("focus", onAuthChanged);
       document.removeEventListener("visibilitychange", onAuthChanged);
       disconnectSocket();
     };
-  }, [shouldUsePresenceSocket, queryClient]);
+  }, [queryClient]);
 
   const contextValue = useMemo(
     () => ({

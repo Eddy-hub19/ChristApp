@@ -5,6 +5,11 @@ import Sheet from "@/components/Cinema/Sheet";
 import { channelKeys, channelsFetch, type Channel, type ChannelMember } from "@/lib/channels/api";
 import { useChannelError } from "@/lib/channels/hooks";
 import s from "./Channels.module.scss";
+import AvatarWithFallback from "@/components/AvatarWithFallback/AvatarWithFallback";
+import { resolvePublicAvatarUrl } from "@/lib/avatarUrl";
+import { getInitials } from "@/lib/utils";
+import PresenceDot from "@/components/Presence/PresenceDot";
+import presence from "@/components/Presence/PresenceDot.module.scss";
 
 /** Подписчики видны только владельцу и администраторам. */
 export default function MembersSheet({ channel, onClose }: { channel: Channel; onClose: () => void }) {
@@ -23,6 +28,10 @@ export default function MembersSheet({ channel, onClose }: { channel: Channel; o
       <ul className={s.members}>
         {(members.data ?? []).map((m) => (
           <li key={m.id}>
+            <span className={presence.wrap} data-avatar>
+              <AvatarWithFallback src={resolvePublicAvatarUrl(m.avatarUrl)} initials={getInitials(m.nickname || m.username)} colorSeed={m.id} width={38} height={38} imageClassName={s.reactorAvatar} fallbackClassName={s.reactorInitials} />
+              <PresenceDot userId={m.id} />
+            </span>
             <span>
               <strong>{m.nickname || m.username}</strong>
               <small>

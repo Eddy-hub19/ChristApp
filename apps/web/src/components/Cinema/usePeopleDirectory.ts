@@ -29,7 +29,7 @@ export type DirectoryPerson = {
 export function usePeopleDirectory(currentUserId: string | undefined) {
   const [search, setSearch] = useState("");
   const { socket } = usePresenceSocket();
-  const { onlineIds, lastSeenById } = usePresenceOnline(Boolean(currentUserId));
+  const { onlineIds, lastSeenById } = usePresenceOnline();
   const [partnerIds, setPartnerIds] = useState<Set<string>>(() => new Set());
 
   const directory = useQuery({

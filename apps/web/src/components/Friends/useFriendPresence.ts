@@ -9,14 +9,14 @@ import { formatLastSeenRelative } from "@/lib/chatLastSeenFormat";
 import { userActivityKey } from "@/lib/userActivity";
 
 /**
- * Сеть и статус друзей одной строкой: «играет в «Отару»» / «в сети» / «был(а) в сети 5 мин назад».
- * Данные приходят только про друзей (сервер никому больше их не шлёт), так что для чужого человека строка пустая.
+ * Статус человека одной строкой: «играет в «Отару»» / «в сети» / «был(а) в сети 5 мин назад».
+ * Сеть видна про всех; занятие («играет…») сервер шлёт только про друзей.
  * Хуки подписываются на сокет один раз - вызывайте в родителе списка, а не в каждой строке.
  */
 export function useFriendPresence() {
   const t = useTranslations("chat");
   const { socket } = usePresenceSocket();
-  const { onlineIds, lastSeenById } = usePresenceOnline(true);
+  const { onlineIds, lastSeenById } = usePresenceOnline();
   const activities = useUserActivities(socket);
 
   const isOnline = useCallback((id: string) => onlineIds.has(id), [onlineIds]);

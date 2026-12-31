@@ -28,6 +28,7 @@ import {
 } from 'src/chat/room-access.util';
 import { CHAT_VIEW_KEY, roomViews } from 'src/push/room-view.registry';
 import { presence, type PresenceChange } from './presence.registry';
+import { isTesterUsername } from 'src/common/public-user';
 import { userActivity } from './activity.registry';
 import { LastSeenWriter } from './last-seen-writer';
 import { RoomAccessCache } from './room-access.cache';
@@ -369,6 +370,8 @@ export class ChatGateway
       this.publishPresenceChange(change),
     );
     presence.start();
+    this.lastSeenFlushTimer = setInterval(() => void this.persistOnlineLastSeen(), 5 * 60_000);
+    this.lastSeenFlushTimer.unref?.();
     // «Играет / смотрит кино / слушает радио»: изменение видят только друзья (шапка чата, список чатов)
     this.unsubscribeActivity = userActivity.onChange((change) =>
       this.emitToFriends(change.userId, 'userActivityChanged', change),
@@ -388,7 +391,8 @@ export class ChatGateway
     this.unsubscribeFriends?.();
     this.unsubscribeFriends = null;
     presence.stop();
-    const lastSeenFlushed = this.lastSeen.dispose();
+    if (this.lastSeenFlushTimer) clearInterval(this.lastSeenFlushTimer);
+    const lastSeenFlushed = Promise.all([this.lastSeen.dispose(), this.persistOnlineLastSeen()]);
     for (const timer of this.pendingReadSync.values()) clearTimeout(timer);
     this.pendingReadSync.clear();
     this.guessCharacter.disposeAll();
@@ -414,34 +418,38 @@ export class ChatGateway
   }
 
   /**
-   * Сеть и статус видят только друзья: событие уходит в персональные комнаты `user:<id>` друзей человека (одним вызовом, без
-   * перебора всех сокетов). Всем остальным уходит лишь общий счётчик «онлайн».
+   * Единственный канал присутствия: «кто в сети» видят все авторизованные - снимок `globalOnlineIds` при подключении,
+   * дальше только изменения `globalOnlineDelta` (раз в 2 с). Тестовые аккаунты в списке и счётчике не участвуют.
    */
   private publishPresenceChange(change: PresenceChange) {
     if (!change.isOnline) {
       // Пишемо лише при переході в офлайн і не частіше за раз на 15 с на людину (швидке «згорнув-розгорнув»).
       this.lastSeen.schedule(change.userId, change.lastSeenAt ?? new Date());
     }
-    // «Онлайн: N» уходит вместе со списком id одним коалесцированным вызовом (раз в 2 с), а не каждому сокету на каждый переход.
-    this.onlineDelta.record(change.userId, change.isOnline);
+    if (this.hiddenFromPresence.has(change.userId)) return;
+    this.onlineDelta.record(change.userId, change.isOnline, change.lastSeenAt);
     this.scheduleGlobalOnlineIds();
-    const presencePayload = {
-      userId: change.userId,
-      isOnline: change.isOnline,
-      lastSeenAt: change.lastSeenAt?.toISOString() ?? null,
-    };
-    this.emitToFriends(change.userId, 'userPresenceChanged', presencePayload);
-    this.server.to(this.ADMINS_ROOM).emit('userPresenceChanged', presencePayload);
   }
 
-  private readonly ADMINS_ROOM = 'admins';
+  /** Тестовые аккаунты (по username при подключении): в «кто в сети» не попадают. */
+  private readonly hiddenFromPresence = new Set<string>();
 
-  /** Админы с открытым сокетом (по username из подключения). */
-  private readonly adminUserIds = new Set<string>();
-
-  private isAdminUserId(userId: string): boolean {
-    return this.adminUserIds.has(userId);
+  private visibleOnlineIds(): string[] {
+    const ids = presence.onlineUserIds();
+    return this.hiddenFromPresence.size ? ids.filter((id) => !this.hiddenFromPresence.has(id)) : ids;
   }
+
+  /** `lastSeenAt` тех, кто сейчас в сети: одним запросом - раз в 5 минут и при остановке сервера (деплой не «состаривает» статус). */
+  private async persistOnlineLastSeen() {
+    const ids = presence.onlineUserIds();
+    if (ids.length === 0) return;
+    await this.prisma.user
+      .updateMany({ where: { id: { in: ids } }, data: { lastSeenAt: new Date() } })
+      .catch((err) => console.error('[WS] persistOnlineLastSeen failed:', err instanceof Error ? err.message : err));
+  }
+
+  private lastSeenFlushTimer: NodeJS.Timeout | null = null;
+
 
   private globalIdsTimer: NodeJS.Timeout | null = null;
   private readonly onlineDelta = new OnlineDeltaBuffer();
@@ -456,7 +464,7 @@ export class ChatGateway
     if (this.globalIdsTimer) return;
     this.globalIdsTimer = setTimeout(() => {
       this.globalIdsTimer = null;
-      this.server.emit('onlineCount', presence.onlineCount());
+      this.server.emit('onlineCount', this.visibleOnlineIds().length);
       const delta = this.onlineDelta.take();
       if (!delta) return;
       // Клиенты с поддержкой дельт получают только изменения; остальным (старые версии) — прежний полный список.
@@ -464,7 +472,7 @@ export class ChatGateway
       this.server
         .to(this.GLOBAL_ROOM)
         .except(this.ONLINE_DELTA_ROOM)
-        .emit('globalOnlineIds', { ids: presence.onlineUserIds() });
+        .emit('globalOnlineIds', { ids: this.visibleOnlineIds() });
     }, 2000);
     this.globalIdsTimer.unref?.();
   }
@@ -491,8 +499,8 @@ export class ChatGateway
   }
 
   /**
-   * Снимок для одного человека: кто из ЕГО друзей в сети и чем заняты. `count` - общий онлайн (одно число, не список).
-   * Идём по друзьям, а не по всем онлайн: цена зависит от числа друзей.
+   * Снимок при подключении и по `getOnlineUsers`: все, кто сейчас в сети. Занятия («играет…», «смотрит…») по-прежнему
+   * только друзей: идём по друзьям, а не по всем онлайн.
    */
   private async emitOnlinePresence(
     target: { emit: (event: string, ...args: unknown[]) => unknown },
@@ -500,23 +508,15 @@ export class ChatGateway
   ) {
     try {
       const friends = await this.friends.friendIds(userId);
-      const userIds: string[] = [];
       const activities: Record<string, unknown> = {};
-      const sawAll = this.isAdminUserId(userId);
-      // Админу - все, кто в сети; остальным - только их друзья.
-      if (sawAll) userIds.push(...presence.onlineUserIds());
       for (const id of friends) {
-        if (!sawAll && presence.isOnline(id)) userIds.push(id);
         const activity = userActivity.get(id);
         if (activity) activities[id] = activity;
       }
-      const count = presence.onlineCount();
-      target.emit('onlineCount', count);
-      target.emit('onlineUsers', { userIds, count, activities });
-      target.emit('globalOnlineIds', {
-        ids: presence.onlineUserIds(),
-        seq: this.onlineDelta.seq,
-      });
+      const ids = this.visibleOnlineIds();
+      target.emit('onlineCount', ids.length);
+      target.emit('onlineUsers', { userIds: ids, count: ids.length, activities });
+      target.emit('globalOnlineIds', { ids, seq: this.onlineDelta.seq });
     } catch (err) {
       console.error(
         '[WS] emitOnlinePresence failed:',
@@ -706,6 +706,7 @@ export class ChatGateway
       };
 
       client.data.user = socketUser;
+      if (isTesterUsername(socketUser.username)) this.hiddenFromPresence.add(socketUser.id);
       return socketUser;
     } catch {
       return undefined;
@@ -749,11 +750,6 @@ export class ChatGateway
       client.join(`user:${user.id}`);
       // Подписка на дельты «кто в сети» ДО отправки полного снимка: так между снимком и дельтами нет окна, где событие теряется.
       if (client.handshake.auth?.onlineDeltas) client.join(this.ONLINE_DELTA_ROOM);
-      // Админ видит сеть и «был в сети» всех: ему уходят те же события присутствия, что друзьям человека.
-      if (adminCan(user.id, 'users.view')) {
-        client.join(this.ADMINS_ROOM);
-        this.adminUserIds.add(user.id);
-      }
 
       await this.emitMyRooms(client, user.id);
 
@@ -808,7 +804,6 @@ export class ChatGateway
     presence.disconnect(client.id);
     // Остання вкладка користувача закрилась: ігри ставляться на паузу (5 с на повернення).
     if (presence.socketCount(userId) === 0) {
-      this.adminUserIds.delete(userId);
       this.guessCharacter.userDisconnected(userId);
       this.quiz.userDisconnected(userId);
       this.puzzle.userDisconnected(userId);
@@ -3204,12 +3199,9 @@ export class ChatGateway
 
       // Личный чат без единого сообщения в списке не показываем (открыли профиль -> «Написать» -> вышли).
       // Достаточно знать «есть ли хоть одно» — EXISTS по индексу, а не COUNT(*) по каждой комнате (включая общую).
-      const [friendIds, nonEmptyDms] = await Promise.all([
-        this.friends.friendIds(userId),
-        this.nonEmptyDirectRoomIds(
-          rooms.filter((r) => r.title.startsWith('dm:')).map((r) => r.id),
-        ),
-      ]);
+      const nonEmptyDms = await this.nonEmptyDirectRoomIds(
+        rooms.filter((r) => r.title.startsWith('dm:')).map((r) => r.id),
+      );
       return rooms
         .filter(
           (room) =>
@@ -3238,10 +3230,7 @@ export class ChatGateway
                     username: directPeer.username,
                     nickname: directPeer.nickname,
                     avatarUrl: directPeer.avatarUrl,
-                    // «был в сети» видят только друзья
-                    lastSeenAt: friendIds.has(directPeer.id)
-                      ? (directPeer.lastSeenAt?.toISOString() ?? null)
-                      : null,
+                    lastSeenAt: directPeer.lastSeenAt?.toISOString() ?? null,
                   },
                 }
               : {}),

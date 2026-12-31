@@ -1217,7 +1217,7 @@
   align-items: center;
   gap: 6px;
 
-  span:not(.reactorInitials) {
+  span:not(.reactorInitials):not([data-avatar]) {
     display: flex;
     flex: 1;
     min-width: 0;

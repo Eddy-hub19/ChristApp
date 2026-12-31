@@ -1,0 +1,18 @@
+.dot {
+  position: absolute;
+  right: -1px;
+  bottom: -1px;
+  width: 11px;
+  height: 11px;
+  border: 2px solid var(--background, #fff);
+  border-radius: 50%;
+  background: #22c55e;
+}
+
+/* обёртка для аватарки без своей (MembersSheet, ReactorsSheet) */
+.wrap {
+  position: relative;
+  display: inline-flex;
+  align-self: flex-start;
+  flex: none;
+}
