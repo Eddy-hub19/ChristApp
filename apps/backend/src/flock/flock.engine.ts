@@ -12,6 +12,7 @@ import {
   treasureWelcome,
   type TreasureLayout,
 } from './flock.treasure';
+import { valleyAvailable, valleyBlocked, valleyGlide, valleyPushOut, type ValleyCfg } from './flock.valley';
 import { SnowGrid, segmentCircleHit, segmentClosest } from './flock.snow';
 import { iceRinkAt, iceStep, inIce, type IceRink } from './flock.ice';
 import { candyFactor, candyWelcome, generateCandy, inAnyCandy, inCurrent, inRiverBand, inSticky, onCookie, type CandyLayout } from './flock.candy';
@@ -109,6 +110,15 @@ export function generateThorns(
       const off = (rng() < 0.5 ? -1 : 1) * (B.laneHalf + B.houseGap + Math.sqrt(cfg.massMax) * 2.2 * rng());
       return rng() < 0.5 ? { x: lane + off, y: along } : { x: along, y: lane + off };
     }
+    if (layout === 'valley') {
+      // половина ёлок - густой лес на юго-востоке, остальные по всей долине (озеро отсекает avoid)
+      if (n % 2 === 0) {
+        const F = C.valley.forest;
+        const a = rng() * TWO_PI;
+        const d = Math.sqrt(rng()) * F.r;
+        return { x: F.x + Math.cos(a) * d, y: F.y + Math.sin(a) * d };
+      }
+    }
     if (layout === 'ring') {
       const a = rng() * TWO_PI;
       const d = world * 0.3 + (rng() - 0.5) * world * 0.08;
@@ -151,7 +161,7 @@ export function pickMapId(rng: Rng, exclude?: number, atMs: number = Date.now())
   // не повторяємо попередню карту підряд (якщо є з чого вибирати); карта режиму не береться, нічна - лише у вікні й з вагою x
   const night = isNightOpen(atMs);
   // карти з weight 0 (вимкнені: «Небо», «Арена») у вибір не потрапляють
-  const regular = FLOCK_MAPS.filter((m) => !m.team && m.weight > 0 && (!m.night || night));
+  const regular = FLOCK_MAPS.filter((m) => !m.team && m.weight > 0 && (!m.night || night) && (!m.valley || valleyAvailable(atMs)));
   const pool = regular.length > 1 ? regular.filter((m) => m.id !== exclude) : regular;
   let total = 0;
   const wt = (m: (typeof FLOCK_MAPS)[number]) => (m.night ? m.weight * C.night.weightMultiplier : m.weight);
@@ -182,6 +192,9 @@ export interface Cell {
   waterMs?: number;
   /** Останній берег ШІ-клітини на острові (-1 північний, 1 південний): повертаємо туди, якщо імпульс виніс у воду. */
   bank?: -1 | 1;
+  /** «Морозная долина»: скорость скольжения (flock.valley.ts). */
+  gx?: number;
+  gy?: number;
   /** Тріщини льоду під клітиною 0..1 (карта «Зимовий мороз», див. flock.ice.ts). */
   ice?: number;
 }
@@ -493,6 +506,8 @@ export class FlockWorld {
   candy: CandyLayout | null = null;
   /** «Зимовий мороз»: каток по центру (null - інша карта). */
   ice: IceRink | null = null;
+  /** «Морозная долина»: геометрия и лёд (null - другая карта). */
+  valley: ValleyCfg | null = null;
   /** «Острів скарбів»: острів, річка й мости (null - інша карта). */
   treasure: TreasureLayout | null = null;
   /** Коло острова для ШІ (flock.nav): поза ним вода. */
@@ -597,6 +612,7 @@ export class FlockWorld {
       // боти об'їжджають каток так само, як липку карамель
       this.slowZones = [{ x: this.ice.x, y: this.ice.y, r: this.ice.r, k: 1 }];
     }
+    if (map.valley) this.valley = C.valley;
     if (map.snow) this.snow = new SnowGrid(C.worldSize, C.snow);
     if (map.treasure) {
       const t = (this.treasure = generateTreasure(rng, C.worldSize, C.treasure));
@@ -612,7 +628,12 @@ export class FlockWorld {
     const lava = this.lava;
     const sky = this.sky;
     const arena = this.arena;
-    const avoid = arena
+    const valley = this.valley;
+    const avoid = valley
+      ? // ёлки только вне озера и не вплотную к домам и скалам
+        (x: number, y: number, mass: number) =>
+          Math.hypot(x - valley.cx, y - valley.cy) < valley.lakeR + radiusOf(mass) + 30 || valleyBlocked(valley, x, y, radiusOf(mass) + 70)
+      : arena
       ? (x: number, y: number, mass: number) => Math.hypot(x - arena.cx, y - arena.cy) > arena.r - 140 - radiusOf(mass)
       : lava
       ? (x: number, y: number, mass: number) => lavaBlocked(lava, x, y, C.lava.clearMargin + radiusOf(mass))
@@ -943,7 +964,9 @@ export class FlockWorld {
         ? { x: C.worldSize / 2, y: C.worldSize / 2 - C.ice.radius - 200 }
         : this.treasure
           ? { x: C.worldSize / 2, y: this.treasure.y0 - 400 }
-          : { x: C.worldSize / 2, y: C.worldSize / 2 };
+          : this.valley
+            ? { x: this.valley.cx, y: this.valley.cy - this.valley.islandR + 80 }
+            : { x: C.worldSize / 2, y: C.worldSize / 2 };
     let bestD = -1;
     if (this.treasure) this.bankToggle = this.bankToggle === 1 ? -1 : 1;
     const spawnBank = this.bankToggle;
@@ -1174,6 +1197,8 @@ export class FlockWorld {
     }
     // «Острів скарбів»: нічого не з'являється у воді, на мосту й ближче shoreMargin до води
     if (this.treasure !== null) return treasureBlocked(this.treasure, x, y, C.treasure.shoreMargin + Math.max(0, margin - C.lava.clearMargin));
+    // «Морозная долина»: не внутри ёлки, домов и скал
+    if (this.valley !== null) return valleyBlocked(this.valley, x, y, Math.max(0, margin - C.lava.clearMargin) + 10);
     // «Зимовий мороз»: їжа, бонуси й точки появи не на катку
     if (this.ice !== null) return inIce(this.ice, x, y, Math.max(0, margin - C.lava.clearMargin));
     return this.lava !== null && lavaBlocked(this.lava, x, y, margin);
@@ -1569,8 +1594,15 @@ export class FlockWorld {
     const decay = Math.exp(-C.impulseFriction * dt);
     for (const c of p.cells) {
       const s = this.speedFor(p, c) * p.power;
-      c.x += (dx * s + c.vx) * dt;
-      c.y += (dy * s + c.vy) * dt;
+      let mx = dx * s;
+      let my = dy * s;
+      if (this.valley) {
+        // замороженная клетка стоит, а не катится по инерции
+        if (s === 0) c.gx = c.gy = 0;
+        else [mx, my] = valleyGlide(this.valley, c, mx, my, dt);
+      }
+      c.x += (mx + c.vx) * dt;
+      c.y += (my + c.vy) * dt;
       c.vx *= decay;
       c.vy *= decay;
       const r = radiusOf(c.mass);
@@ -1581,6 +1613,7 @@ export class FlockWorld {
       c.y = Math.min(C.worldSize - r * 0.3, Math.max(r * 0.3, c.y));
       this.clampArena(c, r);
       this.pushOutOfWall(c, r);
+      if (this.valley) valleyPushOut(this.valley, c, r);
     }
   }
 

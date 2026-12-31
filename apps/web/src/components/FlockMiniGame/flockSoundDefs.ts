@@ -233,6 +233,9 @@ export type SoundId =
   | "frostMelody"
   | "xmasMelody"
   | "bethlehemMelody"
+  // «Морозная долина»: шаги по снегу и скольжение по льду (синтез, файлов нет)
+  | "snowSteps"
+  | "iceSlide"
   // карта «Небо» (синтез у рушії, файлів нема: нічого не вантажиться)
   | "skyAmbient"
   | "skyEnter"
@@ -399,6 +402,8 @@ export const SOUNDS: Record<SoundId, SoundDef> = {
       return 0.65;
     },
   },
+  snowSteps: { gain: 0.16, ambient: true, synth: () => 0, loop: (e) => noiseLoop(e, "lowpass", 900, 0.8, 5, 650) },
+  iceSlide: { gain: 0.09, ambient: true, synth: () => 0, loop: (e) => noiseLoop(e, "bandpass", 2600, 2.2, 0.8, 500) },
   wind: {
     file: "/sounds/flock/wind",
     gain: 0.45,

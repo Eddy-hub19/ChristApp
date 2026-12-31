@@ -51,6 +51,7 @@ import lobby from "./FlockLobby.module.scss";
 import FlockSoundSettings, { FlockSoundButton } from "./FlockSoundSettings";
 import { installFlockSoundUnlock, playFlockSound, setFlockSoundPaused, setFlockSoundRunning } from "./flockSound";
 import { resetFlockSoundLoops, tickFlockSound } from "./flockSoundDirector";
+import { releaseValley } from "./flockValley";
 import FlockWhatsNew from "./FlockWhatsNew";
 import { createMatchTracker, questDifficulty, skinCategory, skinCurrency } from "./flockAnalytics";
 import { track } from "@/lib/analytics";
@@ -115,7 +116,7 @@ type Hud = {
 };
 
 /** Ключи названий карт (flock.mapNames) по номеру карты FLOCK_MAPS (индекс 11 свободен: карта «Затонулые руины» удалена). */
-const MAP_KEYS = ["meadow", "grove", "frost", "volcano", "lake", "night", "sky", "coliseum", "candy", "treasure", "terraces", "terraces", "swamp", "snowvillage", "bethlehem", "snowfight"] as const;
+const MAP_KEYS = ["meadow", "grove", "frost", "volcano", "lake", "night", "sky", "coliseum", "candy", "treasure", "terraces", "terraces", "swamp", "snowvillage", "bethlehem", "snowfight", "frostvalley"] as const;
 
 const EMPTY_HUD: Hud = { total: 0, rank: 0, alive: 0, top: [], friends: new Set(), streak: null, selfPid: 0, effects: [], arenaId: null, sprintSupported: false, sprintReady: false, sprintActive: false, circle: null, wind: null, pipeCalled: false, castle: null, coliseum: null, snow: null, race: null };
 const MINIMAP_SIZE = 96;
@@ -1399,6 +1400,7 @@ export default function FlockMiniGame({ open, userId, arenaId = null, onClose }:
     return () => {
       cancelAnimationFrame(raf);
       resetFlockSoundLoops();
+      releaseValley();
       ro.disconnect();
       clearInterval(hudTimer);
       clearInterval(sendTimer);
@@ -1783,6 +1785,7 @@ export default function FlockMiniGame({ open, userId, arenaId = null, onClose }:
               {mapToast === "candy" ? <small className={styles.mapToastSub}>{t("candy.mapSub")}</small> : null}
               {mapToast === "treasure" ? <small className={styles.mapToastSub}>{t("treasure.mapSub", { n: (me?.config.game?.treasure as { bridgeMaxMass?: number } | undefined)?.bridgeMaxMass ?? 1000 })}</small> : null}
               {mapToast === "bethlehem" ? <small className={styles.mapToastSub}>{t("bethlehem.mapSub")}</small> : null}
+              {mapToast === "frostvalley" ? <small className={styles.mapToastSub}>{t("frostvalley.mapSub")}</small> : null}
               {mapToast === "snowvillage" ? <small className={styles.mapToastSub}>{t("snowvillage.mapSub", { n: (me?.config.game?.snow as { carry?: number } | undefined)?.carry ?? 3 })}</small> : null}
               {mapToast === "coliseum" ? <small className={styles.mapToastSub}>{t("coliseum.mapSub", { n: (me?.config.game?.coliseum as { arrowHitsRequired?: number } | undefined)?.arrowHitsRequired ?? 3 })}</small> : null}
             </div>

@@ -16,6 +16,7 @@ import {
   type RaceWelcomeMsg,
 } from "./flockRaceNet";
 import { iceStep, type IceCfg } from "./flockIce";
+import { valleyGlide, valleyPushOut, type ValleyCfg } from "./flockValley";
 import { twBridgeAdjust, type TreasureCfg } from "./flockTreasure";
 import { SnowField, snowFactorOf, type SnowBall, type SnowFx, type SnowShot, type SnowWelcome } from "./flockSnow";
 import { candyFactorOf, riverDriftAt, riverExitDepthAt, type CandyCfg } from "./flockCandy";
@@ -80,6 +81,8 @@ export interface FlockCfg {
   thornStyle?: "bush" | "autumn" | "fir" | "charred" | "night" | "jelly" | "palm" | "cottage";
   /** «Снежная деревня»: сетка снега, снежки на земле, карман и дальность броска (welcome.snow); без поля - другая карта. Формула - flockSnow.ts (дзеркало сервера). */
   snow?: SnowWelcome;
+  /** «Морозная долина»: озеро со скольжением и препятствия (welcome.valley). Формулы - flockValley.ts (зеркало сервера). */
+  valley?: ValleyCfg;
   /** «Цукеркова країна»: зони карамелі (p - калюжі, s - липка карамель) і частка уповільнення; без поля - інша карта. Формула - candyFactorOf (дзеркало сервера). */
   candy?: CandyCfg;
   /** «Зимовий мороз»: каток і параметри тріщин (welcome.ice); без поля - інша карта. Формула - flockIce.ts (дзеркало сервера). */
@@ -207,6 +210,9 @@ export interface RCell {
   y1: number;
   vx: number;
   vy: number;
+  /** «Морозная долина»: скорость скольжения своей клетки. */
+  gx?: number;
+  gy?: number;
 }
 export interface RFood {
   id: number;
@@ -1324,12 +1330,17 @@ export class FlockModel {
             c.x = Math.min(world, Math.max(0, c.x + dx * v * dt));
             c.y = Math.min(world, Math.max(0, c.y + dy * v * dt));
           }
-        } else if (!frozen) {
+        } else if (frozen) {
+          c.gx = c.gy = 0;
+        } else {
           const v = this.speedOf(c.mass, boosted, startFactor, sprinting) * input.power * this.puddleFactor(c.x, c.y) * candyFactorOf(this.cfg.candy, c.x, c.y) * snowFactorOf(this.snow, c.x, c.y);
           // у руслі шоколадної ріки краю світу нема: можна зайти за межу (сервер віднесе клітину)
           const exit = riverExitDepthAt(this.cfg.candy, c.y);
-          c.x = Math.min(world + exit, Math.max(-exit, c.x + dx * v * dt));
-          c.y = Math.min(world, Math.max(0, c.y + dy * v * dt));
+          const valley = this.cfg.valley;
+          const [mx, my] = valley ? valleyGlide(valley, c, dx * v, dy * v, dt) : [dx * v, dy * v];
+          c.x = Math.min(world + exit, Math.max(-exit, c.x + mx * dt));
+          c.y = Math.min(world, Math.max(0, c.y + my * dt));
+          if (valley) valleyPushOut(valley, c, this.radiusOf(c.mass));
           // стіна «Арени»: те саме коло, що на сервері
           if (this.coliseum) [c.x, c.y] = clampToColiseum(this.coliseum, c.x, c.y, this.radiusOf(c.mass));
         }
