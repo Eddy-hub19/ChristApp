@@ -1,5 +1,5 @@
 /**
- * Карта «Морозная долина»: фиксированная геометрия (остров с ёлкой, замёрзшее озеро, мосты, препятствия),
+ * Карта «Рождественская история»: фиксированная геометрия (остров с ёлкой, замёрзшее озеро, мосты, препятствия),
  * скольжение по льду и доступность карты из админки. Клиент получает геометрию в welcome.valley и считает
  * движение той же формулой (web: FlockMiniGame/flockValley.ts); сервер авторитетен.
  */
@@ -7,7 +7,7 @@
 export const VALLEY_MAP_ID = 16;
 
 /** Что рисовать на месте препятствия (клиент). */
-export const VALLEY_OBSTACLE = { tree: 0, house: 1, peak: 2, rock: 3, fire: 4, sleigh: 5, snowman: 6 } as const;
+export const VALLEY_OBSTACLE = { tree: 0, houseBig: 1, waterfall: 2, rock: 3, fire: 4, sled: 5, snowman: 6, houseMid: 7, houseSmall: 8, cave: 9, tent: 10, sign: 11, gifts: 12 } as const;
 
 /** [x, y, радиус, вид] */
 export type ValleyObstacle = readonly [number, number, number, number];
@@ -18,7 +18,7 @@ export interface ValleyCfg {
   /** Радиус центрального острова (снег) и внешний берег озера. */
   islandR: number;
   lakeR: number;
-  /** Половина ширины четырёх мостов (крестом через озеро). */
+  /** Половина ширины четырёх мостов (по диагоналям через озеро). */
   bridgeHalf: number;
   /** Ширина плавного перехода снег ↔ лёд. */
   edge: number;
@@ -42,13 +42,19 @@ export interface GlideBody {
   gy?: number;
 }
 
+/** Внешний берег озера в направлении `a`: четыре лепестка по сторонам света. */
+export function valleyShoreR(v: Pick<ValleyCfg, "lakeR">, a: number): number {
+  return v.lakeR * (0.86 + 0.14 * Math.cos(4 * a));
+}
+
 /** 0 - снег или мост, 1 - открытый лёд; на кромке плавный переход. */
 export function valleyIciness(v: ValleyCfg, x: number, y: number): number {
   const dx = x - v.cx;
   const dy = y - v.cy;
   const d = Math.hypot(dx, dy);
-  const ring = Math.min(d - v.islandR, v.lakeR - d);
-  const bridge = Math.min(Math.abs(dx), Math.abs(dy)) - v.bridgeHalf;
+  const ring = Math.min(d - v.islandR, valleyShoreR(v, Math.atan2(dy, dx)) - d);
+  // мосты идут по диагоналям, там же озеро уже всего
+  const bridge = Math.min(Math.abs(dx - dy), Math.abs(dx + dy)) * Math.SQRT1_2 - v.bridgeHalf;
   return Math.max(0, Math.min(1, Math.min(ring, bridge) / v.edge));
 }
 

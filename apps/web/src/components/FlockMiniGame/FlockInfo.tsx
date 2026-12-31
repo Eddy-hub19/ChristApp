@@ -14,7 +14,7 @@ import FlockSheet from "./FlockSheet";
 import styles from "./FlockInfo.module.scss";
 import { paintValleyPreview } from "./flockValley";
 
-/** Карточка «Морозной долины»: настоящая картинка карты. */
+/** Карточка «Рождественской истории»: настоящая картинка карты. */
 function ValleyPicture({ label }: { label: string }) {
   return (
     <canvas

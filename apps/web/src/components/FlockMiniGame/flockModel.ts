@@ -81,7 +81,7 @@ export interface FlockCfg {
   thornStyle?: "bush" | "autumn" | "fir" | "charred" | "night" | "jelly" | "palm" | "cottage";
   /** «Снежная деревня»: сетка снега, снежки на земле, карман и дальность броска (welcome.snow); без поля - другая карта. Формула - flockSnow.ts (дзеркало сервера). */
   snow?: SnowWelcome;
-  /** «Морозная долина»: озеро со скольжением и препятствия (welcome.valley). Формулы - flockValley.ts (зеркало сервера). */
+  /** «Рождественская история»: озеро со скольжением и препятствия (welcome.valley). Формулы - flockValley.ts (зеркало сервера). */
   valley?: ValleyCfg;
   /** «Цукеркова країна»: зони карамелі (p - калюжі, s - липка карамель) і частка уповільнення; без поля - інша карта. Формула - candyFactorOf (дзеркало сервера). */
   candy?: CandyCfg;
@@ -210,7 +210,7 @@ export interface RCell {
   y1: number;
   vx: number;
   vy: number;
-  /** «Морозная долина»: скорость скольжения своей клетки. */
+  /** «Рождественская история»: скорость скольжения своей клетки. */
   gx?: number;
   gy?: number;
 }

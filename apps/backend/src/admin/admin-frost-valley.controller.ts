@@ -8,7 +8,7 @@ import { AdminAuditInterceptor } from './admin-audit.interceptor';
 import { AdminGuard } from './admin.guard';
 import { auditDetails } from './audit-context';
 
-/** Карта «Морозная долина»: вкл/выкл и период доступности. Начатые матчи не прерываются; зимний сезон королевства ни при чём. */
+/** Карта «Рождественская история»: вкл/выкл и период доступности. Начатые матчи не прерываются; зимний сезон королевства ни при чём. */
 @Controller('admin/flock/frost-valley')
 @UseGuards(JwtAuthGuard, AdminGuard)
 @UseInterceptors(AdminAuditInterceptor)

@@ -1716,7 +1716,7 @@ export interface JoinResult {
   treasure?: ReturnType<FlockWorld['treasureSnapshot']>;
   /** «Снежная деревня»: сетка снега ({ g, n, lv, ms, d }), снежки на земле, запас и дальность броска; без поля - другая карта. */
   snow?: ReturnType<FlockWorld['snowSnapshot']>;
-  /** «Морозная долина»: геометрия и лёд. */
+  /** «Рождественская история»: геометрия и лёд. */
   valley?: ValleyCfg;
   /** Зірки «Зорепаду», що вже падають або лежать (для того, хто зайшов посеред події). */
   stars?: { id: number; x: number; y: number; fall: number }[];
@@ -2012,7 +2012,7 @@ export class FlockManager {
 
   /** Арена прожила довше за rotateMs (або знята адміном): нових гравців вона не приймає, вони йдуть на нову карту. */
   private mapExpired(a: Arena) {
-    // отключённая в админке «Морозная долина»: новые игроки не попадают, начатая игра продолжается
+    // отключённая в админке «Рождественская история»: новые игроки не попадают, начатая игра продолжается
     if (a.mapId === VALLEY_MAP_ID && !valleyAvailable(this.now())) return true;
     return a.mode === 'normal' && (a.retired || this.now() - a.createdAt >= C.mapRotation.rotateMs);
   }

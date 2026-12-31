@@ -15,7 +15,7 @@ import { isBossSkin, MONSTER_SKIN } from "./flockSkins";
 import { drawPipeEffects, drawWindOverlay } from "./flockWeather";
 import { SNOW_FX_MS, drawCottageSmoke, drawSnowBalls, drawSnowField, drawSnowFx, drawSnowMinimap, drawSnowShots, drawSnowfall } from "./flockSnow";
 import { drawTreasureDecor, drawTreasureMinimap, drawTreasureWorld, drawSharkFin, drawWaterGlow, drawWaterWarning, twDistanceToWater, twInWater } from "./flockTreasure";
-import { drawValleyGround, drawValleyLive, drawValleyMinimap, drawValleySky, releaseValley, valleyFoodSprite } from "./flockValley";
+import { drawValleyGround, drawValleyLive, drawValleyMinimap, drawValleySky, releaseValley, valleyFoodSprite, drawValleyBush } from "./flockValley";
 import { drawIceMinimap, paintIceCracks, paintIceRink } from "./flockIce";
 import { CANDY_MAP_ID, JELLY_KINDS, drawCandyMinimap, drawRiverMinimap, paintChocolateTile, paintGiantCandy, paintCandyZone, paintCookie } from "./flockCandy";
 import { BONUS_WORLD_SIZE, BOSS_MARK_COLOR, THORN_SPRITE_FILL, bonusFullSprite, drawCreatureCached, drawDigits, nameSprite, pastureTile, sunlightPattern, prefersReducedMotion, phraseBubbleSprite, STAR_WORLD_R, lollipopSprite, starShadowSprite, starSprite, starTailSprite, thornSprite, type ThornKind } from "./flockSprites";
@@ -625,7 +625,7 @@ export function drawScene(ctx: CanvasRenderingContext2D, m: FlockModel, o: DrawO
     ctx.fillStyle = "#0c0f1e";
     ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
   }
-  // «Морозная долина»: вся статика (земля, озеро, дома, замок) из кешированных тайлов
+  // «Рождественская история»: вся статика (земля, озеро, дома, замок) из кешированных тайлов
   const valley = m.cfg.valley;
   if (valley) drawValleyGround(ctx, valley, world, { x0, y0, x1, y1 }, scale * dpr, Boolean(o.lowFx));
   else releaseValley();
@@ -687,9 +687,9 @@ export function drawScene(ctx: CanvasRenderingContext2D, m: FlockModel, o: DrawO
     const s = far ? fsz : fsz * (1 + Math.sin(o.time * 2 + f.id) * 0.06);
     // шерсть трохи більша за траву: це зрізана маса, її видно
     const sz = f.kind === 3 ? s * 1.5 : f.kind === 4 ? s * 1.7 : f.kind === 5 ? s * 2.2 : s;
-    // «Морозная долина»: праздничные угощения (6 видов), чуть крупнее - чтобы читались на снегу и льду
+    // «Рождественская история»: праздничные угощения (6 видов), чуть крупнее - чтобы читались на снегу и льду
     const festive = valley && f.kind < 3;
-    const size = festive ? sz * 1.3 : sz;
+    const size = festive ? sz * 1.9 : sz;
     ctx.drawImage(festive ? valleyFoodSprite(f.kind + 3 * (f.id & 1)) : (sprites[f.kind] ?? sprites[0]), f.x - size / 2, f.y - size / 2, size, size);
     if (o.stats) o.stats.foods++;
   }
@@ -840,6 +840,8 @@ export function drawScene(ctx: CanvasRenderingContext2D, m: FlockModel, o: DrawO
   for (const t of m.thorns) {
     const tr = m.radiusOf(t.mass);
     if (t.x < x0 - tr || t.x > x1 + tr || t.y < y0 - tr || t.y > y1 + tr) continue;
+    // «Рождественская история»: укрытия - ели из атласа карты
+    if (m.cfg.valley && drawValleyBush(ctx, t.x, t.y, tr, t.id)) continue;
     const sz = (tr / THORN_SPRITE_FILL) * 1.0;
     // мармеладні зарості: колір за id куща (детерміновано), решта карт - один вид на карту
     const kindOf: ThornKind = jelly ? JELLY_KINDS[t.id % JELLY_KINDS.length] : thornKind;

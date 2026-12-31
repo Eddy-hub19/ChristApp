@@ -266,13 +266,13 @@ export const FLOCK_CONFIG = {
     strength: 0.25,
     massHalf: 600,
   },
-  /** Карта «Морозная долина»: геометрия и лёд (формулы - flock.valley.ts, клиенту уходит в welcome.valley). */
+  /** Карта «Рождественская история»: геометрия и лёд (формулы - flock.valley.ts, клиенту уходит в welcome.valley). */
   valley: {
     cx: 1700,
     cy: 1700,
-    islandR: 380,
-    lakeR: 840,
-    bridgeHalf: 130,
+    islandR: 400,
+    lakeR: 940,
+    bridgeHalf: 110,
     edge: 70,
     snowRate: 16,
     iceAccel: 3.2,
@@ -280,25 +280,25 @@ export const FLOCK_CONFIG = {
     pushCap: 80,
     pushK: 0.7,
     obstacles: [
-      [1700, 1700, 120, 0],
+      [1700, 1700, 150, 0],
       // деревня (северо-запад)
-      [520, 520, 110, 1],
-      [900, 380, 100, 1],
-      [1300, 300, 100, 1],
-      [400, 930, 100, 1],
-      [860, 800, 105, 1],
-      // горы, пещера и водопад (северо-восток)
-      [3120, 280, 230, 2],
-      [2440, 330, 90, 3],
-      [2760, 640, 80, 3],
-      [3090, 900, 110, 3],
-      // уголок с костром (юго-запад)
-      [720, 2720, 55, 4],
-      [1230, 3060, 70, 5],
-      // снеговики
-      [990, 1110, 38, 6],
-      [2430, 2300, 38, 6],
-      [540, 2230, 38, 6],
+      [580, 620, 170, 1],
+      [1030, 340, 130, 7],
+      [330, 1010, 110, 8],
+      [770, 960, 45, 6],
+      // горы: водопад, пещера и скалы (северо-восток)
+      [2800, 300, 230, 2],
+      [3020, 830, 170, 9],
+      [2300, 260, 80, 3],
+      [3190, 1200, 90, 3],
+      // стоянка у костра (юго-запад)
+      [720, 2720, 90, 4],
+      [430, 2450, 140, 10],
+      // сани, вывеска, подарки, снеговик
+      [2780, 1150, 60, 5],
+      [2900, 2450, 55, 11],
+      [3130, 2640, 80, 12],
+      [2430, 2420, 45, 6],
     ],
     forest: { x: 2720, y: 2720, r: 560 },
   } as ValleyCfg,
@@ -1605,7 +1605,7 @@ export interface FlockMapDef {
   snow?: boolean;
   /** «Снежный Вифлеем»: ночь, огоньки, улочки, печера з яслями, пастухи-охоронці (FLOCK_CONFIG.bethlehem). */
   bethlehem?: boolean;
-  /** «Морозная долина»: озеро со скольжением, остров с ёлкой и препятствия (FLOCK_CONFIG.valley, flock.valley.ts). */
+  /** «Рождественская история»: озеро со скольжением, остров с ёлкой и препятствия (FLOCK_CONFIG.valley, flock.valley.ts). */
   valley?: boolean;
   /** Командна карта «Замків»: геометрія (flock.castles.ts castleMap(kind)); без поля - «Ліс і озеро» (річка). */
   castleKind?: 'river' | 'terraces' | 'swamp' | 'snow';
@@ -1644,7 +1644,7 @@ export const FLOCK_MAPS: readonly FlockMapDef[] = [
   { id: 13, name: 'snowvillage', layout: 'village', thornStyle: 'cottage', thorns: { min: 16, max: 20, minGap: 380, massMin: 600, massMax: 1600, centerClear: 0 }, weight: 1, snow: true },
   /** «Снежный Вифлеем»: ночь, улочки, печера з яслями й Зірка, огоньки замість їжі, пастухи (FLOCK_CONFIG.bethlehem); у випадковому виборі наравні з іншими. */
   { id: 14, name: 'bethlehem', layout: 'bethlehem', thornStyle: 'cottage', thorns: { min: 26, max: 32, minGap: 300, massMin: 500, massMax: 1300, centerClear: 380 }, weight: 1, bethlehem: true },
-  /** «Морозная долина»: рождественская деревня в горах, скользкое озеро (FLOCK_CONFIG.valley). Доступность и период - из админки (flock.valley.ts). */
+  /** «Рождественская история»: рождественская деревня в горах, скользкое озеро (FLOCK_CONFIG.valley). Доступность и период - из админки (flock.valley.ts). */
   { id: VALLEY_MAP_ID, name: 'frostvalley', layout: 'valley', thornStyle: 'fir', thorns: { min: 18, max: 22, minGap: 330, massMin: 500, massMax: 1300, centerClear: 0 }, weight: 1, valley: true },
   /** «Снежки»: командна карта режиму «Снежки» (FLOCK_CONFIG.snowFight): засніжене поле, крижані замки, ялинки-укриття; у випадковий вибір звичайних арен не входить (team). */
   { id: 15, name: 'snowfight', layout: 'scatter', thornStyle: 'fir', thorns: {}, weight: 0, team: true, castleKind: 'snow' },

@@ -192,7 +192,7 @@ export interface Cell {
   waterMs?: number;
   /** Останній берег ШІ-клітини на острові (-1 північний, 1 південний): повертаємо туди, якщо імпульс виніс у воду. */
   bank?: -1 | 1;
-  /** «Морозная долина»: скорость скольжения (flock.valley.ts). */
+  /** «Рождественская история»: скорость скольжения (flock.valley.ts). */
   gx?: number;
   gy?: number;
   /** Тріщини льоду під клітиною 0..1 (карта «Зимовий мороз», див. flock.ice.ts). */
@@ -506,7 +506,7 @@ export class FlockWorld {
   candy: CandyLayout | null = null;
   /** «Зимовий мороз»: каток по центру (null - інша карта). */
   ice: IceRink | null = null;
-  /** «Морозная долина»: геометрия и лёд (null - другая карта). */
+  /** «Рождественская история»: геометрия и лёд (null - другая карта). */
   valley: ValleyCfg | null = null;
   /** «Острів скарбів»: острів, річка й мости (null - інша карта). */
   treasure: TreasureLayout | null = null;
@@ -1197,7 +1197,7 @@ export class FlockWorld {
     }
     // «Острів скарбів»: нічого не з'являється у воді, на мосту й ближче shoreMargin до води
     if (this.treasure !== null) return treasureBlocked(this.treasure, x, y, C.treasure.shoreMargin + Math.max(0, margin - C.lava.clearMargin));
-    // «Морозная долина»: не внутри ёлки, домов и скал
+    // «Рождественская история»: не внутри ёлки, домов и скал
     if (this.valley !== null) return valleyBlocked(this.valley, x, y, Math.max(0, margin - C.lava.clearMargin) + 10);
     // «Зимовий мороз»: їжа, бонуси й точки появи не на катку
     if (this.ice !== null) return inIce(this.ice, x, y, Math.max(0, margin - C.lava.clearMargin));
