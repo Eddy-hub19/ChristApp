@@ -260,16 +260,17 @@ export class KingdomTesterService {
       case 'result': {
         if (typeof a.ok !== 'boolean') return false;
         const sc = await this.scenarioOf(code);
-        await this.prisma.kingdomTestResult.create({
-          data: {
-            userId: uid,
-            username: username.slice(0, 64),
-            chapter: room.chapter,
-            event: sc?.event ?? '',
-            ok: a.ok,
-            note: typeof a.note === 'string' ? a.note.trim().slice(0, 1000) : '',
-          },
-        });
+        const data = {
+          userId: uid,
+          username: username.slice(0, 64),
+          chapter: room.chapter,
+          event: sc?.event ?? '',
+          ok: a.ok,
+          note: typeof a.note === 'string' ? a.note.trim().slice(0, 1000) : '',
+        };
+        // повторные нажатия той же кнопки не плодят одинаковые строки
+        const repeat = await this.prisma.kingdomTestResult.findFirst({ where: { ...data, createdAt: { gt: new Date(Date.now() - 10 * 60_000) } }, select: { id: true } });
+        if (!repeat) await this.prisma.kingdomTestResult.create({ data });
         return true;
       }
       default:

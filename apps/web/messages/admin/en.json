@@ -145,6 +145,8 @@
     }
   },
   "testers": {
+    "clearResults": "Delete all",
+    "confirmClearResults": "Delete all check results?",
     "title": "Sheep Kingdom testers",
     "toggle": "Sheep Kingdom tester mode",
     "on": "on",
