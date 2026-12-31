@@ -1,4 +1,83 @@
 {
+  "feedback": {
+    "button": "Feedback",
+    "title": "Feedback",
+    "subtitle": "Help us make Christ App better",
+    "mine": "My feedback",
+    "write": "Write",
+    "close": "Close",
+    "rating": "Overall rating of the app",
+    "faces": {
+      "1": "Very bad",
+      "2": "Bad",
+      "3": "Okay",
+      "4": "Good",
+      "5": "Great"
+    },
+    "categories": {
+      "like": "What I like",
+      "dislike": "What I don't like",
+      "idea": "What I'd like to see",
+      "bug": "Bugs I found",
+      "other": "Other suggestions"
+    },
+    "placeholder": "Write here…",
+    "addItem": "Add item",
+    "removeItem": "Remove item",
+    "attach": "Screenshot",
+    "uploading": "Uploading…",
+    "screenshot": "Screenshot",
+    "removeScreenshot": "Remove screenshot",
+    "sectionLabel": "Which section",
+    "sectionAny": "Not selected",
+    "sections": {
+      "bible": "Bible",
+      "messenger": "Messenger",
+      "channels": "Channels",
+      "music": "Music",
+      "cinema": "Cinema",
+      "flock": "Flock",
+      "kingdom": "Sheep Kingdom",
+      "games": "Other games",
+      "interface": "App interface",
+      "other": "Other"
+    },
+    "privacy": "Only the developer sees your feedback. No chats or personal data are attached.",
+    "send": "Send to the developer",
+    "thanks": "Thank you! Your feedback helps Christ App grow ❤️",
+    "aboutUpdate": "Feedback on update {version}",
+    "loading": "Loading…",
+    "mineEmpty": "You haven't sent any feedback yet",
+    "reply": "Developer's reply:",
+    "statuses": {
+      "new": "New",
+      "reviewed": "Reviewed",
+      "accepted": "Accepted",
+      "in_progress": "In progress",
+      "done": "Done",
+      "rejected": "Declined"
+    },
+    "prompt": {
+      "scheduledTitle": "How do you like Christ App?",
+      "title": "How do you like the update?",
+      "text": "Tell us what you liked and what we should improve",
+      "leave": "Leave feedback",
+      "later": "Not now"
+    },
+    "errors": {
+      "failed": "Something went wrong. Try again",
+      "too_many_feedback": "Too many in a row. Try later",
+      "feedback_too_long": "The feedback is too long",
+      "feedback_too_many_files": "Too many screenshots",
+      "feedback_empty": "Write at least a line or pick a rating",
+      "file_too_large": "The file is too large",
+      "format_invalid": "An image is required",
+      "upload_failed": "The file could not be uploaded",
+      "too_many_uploads": "Too many uploads in a row",
+      "uploads_unavailable": "Uploads are unavailable right now",
+      "restricted": "Sending is restricted for you"
+    }
+  },
   "songs": {
     "typePost": "Post",
     "typeSong": "Song",

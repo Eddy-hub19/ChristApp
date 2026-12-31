@@ -6,6 +6,7 @@ import AppStatusGate from "@/components/AppStatusGate/AppStatusGate";
 import AdaptiveMain from "@/components/AdaptiveMain/AdaptiveMain";
 import CinemaProvider from "@/components/Cinema/CinemaProvider";
 import AppWhatsNew from "@/components/AppWhatsNew/AppWhatsNew";
+import FeedbackHost from "@/components/Feedback/FeedbackHost";
 import OtaraAnnouncement from "@/components/OtaraAnnouncement/OtaraAnnouncement";
 import OnboardingGate from "@/components/Onboarding/OnboardingGate";
 import AuthSessionSync from "@/components/AuthSessionSync/AuthSessionSync";
@@ -76,6 +77,7 @@ export default function AppShellLayout({
             <LiveEffectsLayer />
             <ThemeToggle />
             <OnboardingGate />
+            <FeedbackHost />
             <AdaptiveMain>
               <AppStatusGate>{children}</AppStatusGate>
             </AdaptiveMain>

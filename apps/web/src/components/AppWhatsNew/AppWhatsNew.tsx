@@ -13,6 +13,7 @@ import { useAfterFirstPaint } from "@/hooks/useAfterFirstPaint";
 import { useOnboardingBusy } from "@/components/Onboarding/onboardingBus";
 import UpdateIcon from "@/components/AppUpdates/UpdateIcon";
 import { APP_WHATS_NEW, APP_WHATS_NEW_TEXT, DEFAULT_ICON, MIGRATION_DATE, latestAppVersion, type AppWhatsNewLang } from "./appWhatsNewData";
+import { requestFeedbackPrompt, setUpdateWindowOpen } from "@/lib/feedback";
 import { markUpdatesOpened } from "@/components/AppUpdates/appUpdatesState";
 import styles from "./AppWhatsNew.module.scss";
 
@@ -75,7 +76,12 @@ export default function AppWhatsNew() {
     .slice(0, MAX_ENTRIES);
 
   // не перекрываем экран выбора ника; объявление «Отари» приоритетнее (не больше одного окна за запуск)
-  if (closed || !authed || popup.data !== true || entries.length === 0 || pathname === "/choose-nickname" || gate !== "none" || onboardingBusy) return null;
+  const visible = !(closed || !authed || popup.data !== true || entries.length === 0 || pathname === "/choose-nickname" || gate !== "none" || onboardingBusy);
+  useEffect(() => {
+    setUpdateWindowOpen(visible);
+    return () => setUpdateWindowOpen(false);
+  }, [visible]);
+  if (!visible) return null;
 
   const text = APP_WHATS_NEW_TEXT[lang];
 
@@ -87,6 +93,7 @@ export default function AppWhatsNew() {
       /* приватный режим */
     }
     setClosed(true);
+    requestFeedbackPrompt(latest);
   };
 
   return (

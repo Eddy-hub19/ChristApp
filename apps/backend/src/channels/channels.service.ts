@@ -784,8 +784,9 @@ export const postInclude = (userId: string) => ({
 });
 export type PostRow = Prisma.ChannelPostGetPayload<{ include: ReturnType<typeof postInclude> }>;
 
-function presentSong({ postId: _postId, searchText: _searchText, ...song }: NonNullable<PostRow['song']>) {
-  return song;
+function presentSong(row: NonNullable<PostRow['song']>) {
+  // служебные поля клиенту не нужны
+  return { ...row, postId: undefined, searchText: undefined };
 }
 
 function newToken() {
