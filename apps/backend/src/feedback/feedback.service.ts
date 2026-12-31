@@ -130,8 +130,10 @@ export class FeedbackService {
       total,
       page,
       pageSize: FEEDBACK_LIMITS.pageSize,
-      items: rows.map(({ clientId: _clientId, userId: _userId, attachments, ...f }) => ({
+      items: rows.map(({ attachments, ...f }) => ({
         ...f,
+        clientId: undefined,
+        userId: undefined,
         attachments: attachments.map((a) => ({ id: a.id, category: a.category, url: this.media.urlFor(a, adminId) })),
       })),
     };

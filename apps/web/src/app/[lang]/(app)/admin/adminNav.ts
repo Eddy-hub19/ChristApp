@@ -1,15 +1,15 @@
-import { Activity, BookOpen, Coins, Crown, Languages, MessageSquare, MessageSquareWarning, Radio, Snowflake, Flag, Bug, BarChart3, Bell, Castle, Clapperboard, Gamepad2, Gauge, Gem, HeartPulse, Puzzle, Rabbit, ScrollText, Settings, ShieldCheck, Star, Ticket, TriangleAlert, Users, type LucideIcon } from "lucide-react";
+import { Activity, BookOpen, Coins, Crown, Inbox, Languages, MessageSquare, MessageSquareWarning, Radio, Snowflake, Flag, Bug, BarChart3, Bell, Castle, Clapperboard, Gamepad2, Gauge, Gem, HeartPulse, Puzzle, Rabbit, ScrollText, Settings, ShieldCheck, Star, Ticket, TriangleAlert, Users, type LucideIcon } from "lucide-react";
 import type { Permission } from "@/lib/queries/adminAccess";
 
 /** Разделы админки. «Обзор» открывается по умолчанию; раздел живёт в адресе: /admin?tab=users. */
-export type AdminTab = "overview" | "analytics" | "users" | "roles" | "reports" | "premium" | "messenger" | "notifications" | "bible" | "cinema" | "radio" | "puzzles" | "decor" | "games" | "flock" | "bethlehem" | "kingdoms" | "kingdomBugs" | "kingdomEconomy" | "economy" | "promo" | "health" | "processes" | "errors" | "flags" | "localization" | "audit" | "settings";
+export type AdminTab = "overview" | "analytics" | "users" | "roles" | "reports" | "feedback" | "premium" | "messenger" | "notifications" | "bible" | "cinema" | "radio" | "puzzles" | "decor" | "games" | "flock" | "bethlehem" | "kingdoms" | "kingdomBugs" | "kingdomEconomy" | "economy" | "promo" | "health" | "processes" | "errors" | "flags" | "localization" | "audit" | "settings";
 
 export type AdminGroup = "main" | "people" | "app" | "games" | "infra" | "system";
 
 /** Группы сайдбара и их разделы в порядке показа. */
 export const ADMIN_GROUPS: ReadonlyArray<{ id: AdminGroup; tabs: readonly AdminTab[] }> = [
   { id: "main", tabs: ["overview", "analytics"] },
-  { id: "people", tabs: ["users", "roles", "reports", "premium"] },
+  { id: "people", tabs: ["users", "roles", "reports", "feedback", "premium"] },
   { id: "app", tabs: ["messenger", "notifications", "bible", "cinema", "radio", "puzzles", "decor"] },
   { id: "games", tabs: ["games", "flock", "kingdoms", "kingdomBugs", "kingdomEconomy", "bethlehem", "economy", "promo"] },
   { id: "infra", tabs: ["health", "processes", "errors"] },
@@ -26,6 +26,7 @@ export const ADMIN_TAB_ICONS: Record<AdminTab, LucideIcon> = {
   users: Users,
   roles: ShieldCheck,
   reports: MessageSquareWarning,
+  feedback: Inbox,
   premium: Crown,
   messenger: MessageSquare,
   bible: BookOpen,
@@ -58,6 +59,7 @@ export const ADMIN_TAB_PERMISSION: Record<AdminTab, Permission> = {
   users: "users.view",
   roles: "roles.view",
   reports: "chat.moderate",
+  feedback: "feedback.view",
   premium: "economy.view",
   messenger: "analytics.view",
   bible: "content.manage",

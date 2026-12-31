@@ -3,7 +3,7 @@
  * Ресурсы берёт только из мира (узлы, выработка построек, добыча на земле, склад) - из воздуха ничего не появляется.
  * Дорогие поиски (цель, путь) идут не каждый тик, а по таймеру и с кэшем маршрута.
  */
-import { KINGDOM, SITES, SOLID_RADIUS, STORE_BUILT, type Rect, type ResType } from './kingdom.config';
+import { SITES, SOLID_RADIUS, STORE_BUILT, type Rect, type ResType } from './kingdom.config';
 import { insideRects, nearestWalk, territoryAt, type MapNode, type NodeKind } from './kingdom.map';
 import { storeLinked } from './kingdom.funds';
 import { interiorAt } from './kingdom.interior';

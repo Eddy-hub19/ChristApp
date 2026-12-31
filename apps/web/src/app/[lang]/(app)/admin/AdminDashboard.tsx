@@ -22,6 +22,7 @@ const SECTIONS: Record<AdminTab, React.ComponentType> = {
   analytics: Section({ loader: () => import("./sections/AnalyticsSection") }),
   users: Section({ loader: () => import("./sections/UsersSection") }),
   roles: Section({ loader: () => import("./sections/RolesSection") }),
+  feedback: Section({ loader: () => import("./sections/FeedbackSection") }),
   audit: Section({ loader: () => import("./sections/AuditSection") }),
   notifications: Section({ loader: () => import("./sections/NotificationsSection") }),
   promo: Section({ loader: () => import("./sections/PromoSection") }),
@@ -100,6 +101,7 @@ function Shell() {
   });
   const [open, setOpen] = useState(false);
   const bugCount = useQuery({ queryKey: ["admin-hub", "bug-count"], queryFn: () => hubFetch<{ count: number }>("/admin/kingdom-bugs/new-count"), refetchInterval: 60_000, staleTime: 30_000, enabled: can("games.view") }).data?.count ?? 0;
+  const feedbackCount = useQuery({ queryKey: ["admin-hub", "feedback", "count"], queryFn: () => hubFetch<{ count: number }>("/admin/feedback/new-count"), refetchInterval: 60_000, staleTime: 30_000, enabled: can("feedback.view") }).data?.count ?? 0;
   const [dark, setDark] = useState(() => document.documentElement.getAttribute("data-theme") !== "light");
 
   const select = (next: AdminTab) => {
@@ -158,6 +160,7 @@ function Shell() {
                   <button key={id} type="button" className={`${s.item} ${active ? s.itemActive : ""}`} aria-current={active ? "page" : undefined} title={t(`nav.${id}`)} onClick={() => select(id)}>
                     <Icon size={16} aria-hidden />
                     <span className={s.itemLabel}>{t(`nav.${id}`)}</span>
+                    {id === "feedback" && feedbackCount > 0 ? <span className={s.navBadge}>{feedbackCount > 99 ? "99+" : feedbackCount}</span> : null}
                     {id === "kingdomBugs" && bugCount > 0 ? <span className={s.navBadge} aria-label={t("bugs.newCount", { n: bugCount })}>{bugCount > 99 ? "99+" : bugCount}</span> : null}
                   </button>
                 );
