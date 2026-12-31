@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
 import { ARTIFACT_IDS } from "@/components/FlockMiniGame/flockArtifacts";
-import { LEGENDARY_SKIN_IDS } from "@/lib/rubies";
+import { LEGENDARY_SKIN_IDS, WINTER_SKIN_IDS } from "@/lib/rubies";
 import RubyIcon from "@/components/RubyIcon/RubyIcon";
 import { EmeraldIcon } from "@/components/icons/game";
 import {
@@ -201,7 +201,7 @@ export default function AdminMemberRubies({ memberId, readOnly = false }: { memb
                 }}
               >
                 <select className={styles.field} value={skinGrantId} onChange={(e) => setSkinGrantId(Number(e.target.value))} aria-label={t("pickSkin")}>
-                  {LEGENDARY_SKIN_IDS.map((id) => (
+                  {[...WINTER_SKIN_IDS, ...LEGENDARY_SKIN_IDS].map((id) => (
                     <option key={id} value={id}>
                       {tf(`skins.${id}`)}
                     </option>

@@ -2426,6 +2426,7 @@
     "zoomOut": "Zoom out"
   },
   "flock": {
+    "skinDesc": {"83": "Red suit, hat, beard and a golden buckle", "84": "Little flippers, an orange beak and a red scarf", "85": "Fluffy white wool, round ears and a snowflake scarf", "86": "White and blue fur, pointed ears and a bushy tail", "87": "White feathers, eyes on the hood and wings", "88": "A pointed hat, a jagged collar and jingling bells", "89": "A blue coat, a kokoshnik and a braid", "90": "Red uniform, epaulettes, moustache and a tall hat", "91": "Fur hood, goggles and a travel backpack", "92": "Purple wool with festive sparks"},
     "title": "Flock",
     "tagline": "Graze, grow and don't get eaten",
     "play": "Play",
@@ -2756,6 +2757,16 @@
       "light": "Light"
     },
     "skins": {
+      "83": "Santa",
+      "84": "Penguin",
+      "85": "Polar bear",
+      "86": "Arctic fox",
+      "87": "Snowy owl",
+      "88": "Christmas elf",
+      "89": "Snow Maiden",
+      "90": "Nutcracker",
+      "91": "Polar explorer",
+      "92": "Firework",
       "0": "White sheep",
       "1": "Pink sheep",
       "2": "Blue sheep",
@@ -7453,6 +7464,7 @@
       "saver": "Power saving"
     },
     "shop": {
+      "winterSkins": "Winter Tale 2027",
       "unlock": "Unlock",
       "unlockNote": "Skins bought in Flock are unlocked in the kingdom for the difference.",
       "priceChanged": "The price has changed. Check the new one and try again.",

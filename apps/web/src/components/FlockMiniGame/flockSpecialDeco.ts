@@ -1,3 +1,4 @@
+import { isWinterDeco, winterExtent } from "./flockWinterSkins";
 import { festiveExtent, FESTIVE_DECOS, isFestiveDeco } from "./flockFestiveDeco";
 import type { Skin, SkinDeco } from "./flockSkins";
 
@@ -15,6 +16,7 @@ export const isSpecialDeco = (d: SkinDeco | undefined): boolean => !!d && (SPECI
 /** Половина сторони спрайта в радіусах тіла (виступи: кристали, капелюшок, антена, полум'я). */
 export function specialExtent(skin: Skin): number {
   if (isFestiveDeco(skin.deco)) return festiveExtent(skin);
+  if (isWinterDeco(skin.deco)) return winterExtent(skin);
   switch (skin.deco) {
     case "crystal":
       return 1.6;

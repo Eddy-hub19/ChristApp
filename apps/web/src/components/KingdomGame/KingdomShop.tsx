@@ -6,10 +6,11 @@ import { useTranslations } from "next-intl";
 import { X } from "lucide-react";
 import RubyIcon from "@/components/RubyIcon/RubyIcon";
 import { EmeraldIcon } from "@/components/icons/game";
-import { isLegendarySkin, isPremiumSkin, isSpecialSkin } from "@/lib/rubies";
+import { isLegendarySkin, isPremiumSkin, isSpecialSkin, isWinterSkin } from "@/lib/rubies";
 import { skinOf } from "../FlockMiniGame/flockSkins";
 import { WINGS } from "./kingdomMap";
 import KingdomSkinPreview from "./kingdomSkins";
+import KingdomWinterSkins from "./KingdomWinterSkins";
 import KingdomFunShop from "./KingdomFunShop";
 import { drawParrot } from "./kingdomParrot";
 import { BODY_SCALE } from "./kingdomSkins";
@@ -197,12 +198,22 @@ export default function KingdomShop({ skin, onClose, onChanged, onWallet, wingsO
 
           <KingdomFunShop s={s} skin={wear} busy={busy} run={run} onChanged={() => onChanged()} price={rubyAmount} />
 
+          <KingdomWinterSkins
+            skins={s.skins.filter((x) => isWinterSkin(x.id)).sort((a, b) => a.id - b.id)}
+            wear={wear}
+            rubies={s.rubies}
+            busy={busy}
+            price={rubyAmount}
+            onWear={put}
+            onBuy={(id, cost) => void run(() => buyKingdomSkin(id, cost), () => put(id))}
+          />
+
           <section className={styles.sec}>
             <h4>{t("skins")}</h4>
             {s.skins.some((k) => k.upgrade) ? <p className={styles.note}>{t("unlockNote")}</p> : null}
             <div className={styles.skins}>
               {/* «Премиум» и «Особенные» скрыты, как и в лобби «Отары»; купленные выбираются в ряду «Твоя овечка». */}
-              {s.skins.filter((k) => !isLegendarySkin(k.id) && !isPremiumSkin(k.id) && !isSpecialSkin(k.id) && !skinOf(k.id).anim).map((k) => {
+              {s.skins.filter((k) => !isLegendarySkin(k.id) && !isPremiumSkin(k.id) && !isSpecialSkin(k.id) && !isWinterSkin(k.id) && !skinOf(k.id).anim).map((k) => {
                 return (
                   <button
                     key={k.id}

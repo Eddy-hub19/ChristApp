@@ -57,8 +57,8 @@ describe("анімація преміум-скінів", () => {
 
 describe("«Святкові» скіни", () => {
   it("12 штук: 69 і 71-81 (70 - тигр «Арени»), по два ряди лобі", () => {
-    expect(FESTIVE_SKIN_IDS).toEqual([69, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81]);
-    expect(FESTIVE_SKIN_ROWS.map((r) => r.length)).toEqual([6, 6]);
+    expect(FESTIVE_SKIN_IDS).toEqual([69, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92]);
+    expect(FESTIVE_SKIN_ROWS.map((r) => r.length)).toEqual([6, 6, 5, 5]);
     expect(SKINS.length).toBe(TOTAL_SKINS);
     expect(TIGER_SKIN_ID).toBe(70);
     expect(isFestiveSkin(70)).toBe(false);
@@ -76,10 +76,12 @@ describe("«Святкові» скіни", () => {
   });
 
   it("кожен має свою прикрасу з малюнком, статичний (без анімації), вівця з чорною мордочкою", () => {
-    const decos = FESTIVE_SKIN_IDS.map((id) => skinOf(id).deco);
+    // «Зимняя сказка» (83-92) рисуется отдельным модулем
+    const classic = FESTIVE_SKIN_IDS.filter((id) => id < 83);
+    const decos = classic.map((id) => skinOf(id).deco);
     expect(new Set(decos).size).toBe(12);
     expect([...decos].sort()).toEqual([...FESTIVE_DECOS].sort());
-    for (const id of FESTIVE_SKIN_IDS) {
+    for (const id of classic) {
       const s = skinOf(id);
       expect(s.kind).toBe("sheep");
       expect(s.anim).toBeUndefined();

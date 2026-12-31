@@ -1,5 +1,6 @@
 import type { Skin } from "./flockSkins";
 import { drawFestiveBody, drawFestiveEars, isFestiveDeco } from "./flockFestiveDeco";
+import { applyWinterMarch, drawWinterBody, drawWinterEars, drawWinterFace, drawWinterParts, isWinterDeco } from "./flockWinterSkins";
 import { drawLegendaryBody, drawLegendaryEars, isLegendaryDeco } from "./flockLegendaryDeco";
 import { drawSpecialBehind, drawSpecialFront } from "./flockSpecialDeco";
 
@@ -1065,7 +1066,13 @@ export function drawCreature(
   const legendary = isLegendaryDeco(skin.deco);
   // «Святкові» скіни (flockFestiveDeco.ts) малюються так само: вовна з прикрасами - окремим модулем
   const festive = isFestiveDeco(skin.deco);
-  const legend = legendary || festive;
+  // «Зимняя сказка» (flockWinterSkins.ts): то же плюс подвижные части; `frame` для них - время в 1/30 с
+  const winter = isWinterDeco(skin.deco);
+  const legend = legendary || festive || winter;
+  if (winter && layers && !bodyOnly) {
+    applyWinterMarch(c, skin, r, phase, wobble);
+    drawWinterParts(c, skin, r, ang, false, frame / 30, phase, wobble, r);
+  }
   if (layerMask & LAYER_BEHIND) drawLayerRotated(c, skin, r, ang, frame, LAYER_BEHIND);
 
   if (skin.kind === "wolf" || skin.kind === "dog") {
@@ -1123,6 +1130,7 @@ export function drawCreature(
     drawSpecialBehind(c, skin, r, ang);
     if (legendary) drawLegendaryBody(c, skin, r, ang);
     else if (festive) drawFestiveBody(c, skin, r, ang);
+    else if (winter) drawWinterBody(c, skin, r, ang);
     if (!rainbowWool && !legend) {
       c.fillStyle = dark;
       circle(c, r * 0.05, r * 0.07, r * 0.98);
@@ -1169,6 +1177,7 @@ export function drawCreature(
     }
     if (legendary) drawLegendaryEars(c, skin, r, ang);
     else if (festive) drawFestiveEars(c, skin, r, ang);
+    else if (winter) drawWinterEars(c, skin, r, ang);
     // мордочка
     c.fillStyle = skin.face;
     c.beginPath();
@@ -1186,6 +1195,10 @@ export function drawCreature(
       }
       c.globalAlpha = 1;
     }
+  }
+  if (winter) {
+    drawWinterFace(c, skin, r, ang);
+    if (layers && !bodyOnly) drawWinterParts(c, skin, r, ang, true, frame / 30, phase, wobble, r);
   }
   if (skin.deco && skin.deco !== "wolfwool") {
     drawDeco(c, skin, r, ang);

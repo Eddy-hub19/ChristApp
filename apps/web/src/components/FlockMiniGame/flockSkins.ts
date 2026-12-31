@@ -27,7 +27,9 @@ export type SkinDeco = "wreath" | "bell" | "cloud" | "gold" | "wolfwool" | "star
   | "lgAngel" | "lgSky" | "lgGate" | "lgRays" | "lgPrism" | "lgLily"
   // «Святкові» (69, 71-81), статичні; малюються в flockFestiveDeco.ts
   | "fvTree" | "fvGinger" | "fvCandy" | "fvGift" | "fvIce" | "fvHolly"
-  | "fvDeer" | "fvStar" | "fvAngel" | "fvNight" | "fvWreath" | "fvSnow";
+  | "fvDeer" | "fvStar" | "fvAngel" | "fvNight" | "fvWreath" | "fvSnow"
+  // «Зимняя сказка 2027» (83-92), праздничные; рисуются в flockWinterSkins.ts
+  | "wtSanta" | "wtPenguin" | "wtBear" | "wtFox" | "wtOwl" | "wtElf" | "wtSnegurochka" | "wtNutcracker" | "wtExplorer" | "wtFirework";
 
 /** Легка анімація преміум-скіна: кілька готових кадрів шару-спрайта (без обчислень на кадр). */
 export interface SkinAnim {
@@ -152,6 +154,19 @@ export const SKINS: Skin[] = [
   { kind: "sheep", deco: "fvNight", fur: "#27337a", light: "#4350a8", face: "#17110f", accent: "#f6a6b8" },
   { kind: "sheep", deco: "fvWreath", fur: "#3c8f45", light: "#6cc072", face: "#17110f", accent: "#f6a6b8" },
   { kind: "sheep", deco: "fvSnow", fur: "#eaf3fb", light: "#ffffff", face: "#17110f", accent: "#f6a6b8" },
+  // 82 - «Пастух» (рисуется по SHEPHERD_DEF, здесь только место в нумерации)
+  { kind: "sheep", fur: "#8a5a34", light: "#b98152", face: "#2b1a10", accent: "#e8c07a" },
+  // --- «Зимняя сказка 2027» (83-92) ---
+  { kind: "sheep", deco: "wtSanta", fur: "#d92b30", light: "#ff6a5c", face: "#17110f", accent: "#f6a6b8" },
+  { kind: "sheep", deco: "wtPenguin", fur: "#232c52", light: "#4a5686", face: "#17110f", accent: "#f6a6b8" },
+  { kind: "sheep", deco: "wtBear", fur: "#f1f5fb", light: "#ffffff", face: "#17110f", accent: "#f6a6b8" },
+  { kind: "sheep", deco: "wtFox", fur: "#e8f2ff", light: "#ffffff", face: "#17110f", accent: "#f6a6b8" },
+  { kind: "sheep", deco: "wtOwl", fur: "#eef4fd", light: "#ffffff", face: "#17110f", accent: "#f6a6b8" },
+  { kind: "sheep", deco: "wtElf", fur: "#f4f1ea", light: "#ffffff", face: "#17110f", accent: "#f6a6b8" },
+  { kind: "sheep", deco: "wtSnegurochka", fur: "#eef7ff", light: "#ffffff", face: "#17110f", accent: "#f6a6b8" },
+  { kind: "sheep", deco: "wtNutcracker", fur: "#f6f3ee", light: "#ffffff", face: "#17110f", accent: "#f6a6b8" },
+  { kind: "sheep", deco: "wtExplorer", fur: "#efdcb8", light: "#fff6e3", face: "#17110f", accent: "#f6a6b8" },
+  { kind: "sheep", deco: "wtFirework", fur: "#b46af0", light: "#f3c4ff", face: "#17110f", accent: "#f6a6b8" },
 ];
 
 export const SKIN_COUNT = SKINS.length;

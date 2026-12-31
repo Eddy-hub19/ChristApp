@@ -44,7 +44,7 @@ export interface FlockMe {
   stats: FlockStats;
   /** «Арена»: засчитані перемоги над тигром, кроку до скіна (perSkin) і прогрес поточного кола. */
   coliseum?: { wins: number; perSkin: number; toSkin: number };
-  config: { skinPrice: number; premiumSkinPrice?: number; specialSkinPrice?: number; festiveSkinPrice?: number; festiveEmeraldPrice?: number; legendaryForSale?: boolean; legendaryEmeraldPrice?: number; legendaryEmeraldSale?: boolean; emeraldCap?: number; shieldPrice?: number; premiumCollectionReward?: number; artifactPrice?: number; freeSkinIds?: number[]; premiumSkinIds?: number[]; festiveSkinIds?: number[]; specialFrom?: number; hiddenSkins?: number[]; totalSkins: number; top1Reward: number; top1MassThreshold: number; game?: FlockGameConfig };
+  config: { skinPrice: number; premiumSkinPrice?: number; specialSkinPrice?: number; festiveSkinPrice?: number; festiveEmeraldPrice?: number; winterSkinPrices?: Record<number, number>; legendaryForSale?: boolean; legendaryEmeraldPrice?: number; legendaryEmeraldSale?: boolean; emeraldCap?: number; shieldPrice?: number; premiumCollectionReward?: number; artifactPrice?: number; freeSkinIds?: number[]; premiumSkinIds?: number[]; festiveSkinIds?: number[]; specialFrom?: number; hiddenSkins?: number[]; totalSkins: number; top1Reward: number; top1MassThreshold: number; game?: FlockGameConfig };
 }
 
 /** Помилка від сервера з машинним кодом (`not_enough`, `already_owned`, ...). */

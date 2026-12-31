@@ -25,7 +25,7 @@ describe('скіни: ціни й діапазони', () => {
     expect(FREE_SKINS).toBe(12);
     expect(PREMIUM_FROM).toBe(18);
     expect(SPECIAL_FROM).toBe(24);
-    expect(NUM_SKINS).toBe(82);
+    expect(NUM_SKINS).toBe(93);
     // «Легендарні» 57..68: платні, окрема ціна, продаж закрито
     expect(LEGENDARY_SKIN_IDS).toEqual([57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68]);
     for (const id of LEGENDARY_SKIN_IDS) {
@@ -84,8 +84,8 @@ describe('скіни: ціни й діапазони', () => {
   });
 
   it('«Святкові» 69, 71-81: 12 платних скінів: 100 рубінів або 5 смарагдів на вибір, 70 (тигр «Арени») не обирається й не продається', () => {
-    expect(FESTIVE_SKIN_IDS).toEqual([69, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81]);
-    expect(FESTIVE_SKIN_IDS).toHaveLength(12);
+    expect(FESTIVE_SKIN_IDS).toEqual([69, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92]);
+    expect(FESTIVE_SKIN_IDS).toHaveLength(22);
     expect(C.festive.rubyPrice).toBe(100);
     expect(C.festive.emeraldPrice).toBe(5);
     for (const id of FESTIVE_SKIN_IDS) {
@@ -96,7 +96,8 @@ describe('скіни: ціни й діапазони', () => {
       expect(isPremiumSkin(id)).toBe(false);
       expect(isSpecialSkin(id)).toBe(false);
       expect(isHiddenSkin(id)).toBe(false);
-      expect(skinPriceOf(id)).toBe(C.festive.rubyPrice);
+      // у «Зимней сказки» (83-92) свои цены
+      if (id < 83) expect(skinPriceOf(id)).toBe(C.festive.rubyPrice);
     }
     // номер тигра зарезервований: у категорію не входить, обрати чи купити його не можна
     expect(C.coliseum.tigerSkin).toBe(70);
