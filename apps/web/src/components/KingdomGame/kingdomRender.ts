@@ -335,6 +335,10 @@ export class KingdomRenderer {
     return { X: this.X, Y: this.Y };
   }
 
+  private wintry(L: Layer) {
+    return this.snowOn ? this.winter.structure(L) : L;
+  }
+
   private sprite(s: Sprite, x: number, y: number, scale = 1, alpha = 1) {
     const c = this.ctx;
     const { X, Y } = this.scr(x, y);
@@ -640,7 +644,7 @@ export class KingdomRenderer {
       if (!world.territoryOpen(t)) continue;
       const born = world.territoryAt.get(t);
       const alpha = born ? Math.min(1, (now - born) / 1400) : 1;
-      if (A.bridges[t]) this.layer(A.bridges[t]!, alpha);
+      if (A.bridges[t]) this.layer(this.wintry(A.bridges[t]!), alpha);
       const r = TERRITORIES[t].rect;
       const { X: left } = this.scr(r.x0, r.y1);
       const { X: right } = this.scr(r.x1, r.y0);
@@ -679,13 +683,13 @@ export class KingdomRenderer {
     drawRiverBanks(c, this.pointer, this.zoom, this.W, this.H, world, now, decorNow);
     for (const l of openLandings(world.chapter)) {
       if (A.islands[l.territory] && !A.islandRiver[l.territory]) continue;
-      this.layer((A.landings[l.id] ??= landingSprite(l.id)), 1);
+      this.layer(this.wintry((A.landings[l.id] ??= landingSprite(l.id))), 1);
     }
     const foxPier = world.territoryOpen(FOX_PIER.territory);
-    if (homePier) this.layer(A.piers[0], 1);
-    if (foxPier) this.layer(A.piers[1], 1);
+    if (homePier) this.layer(this.wintry(A.piers[0]), 1);
+    if (foxPier) this.layer(this.wintry(A.piers[1]), 1);
     if (world.sites[BIGPIER_SITE]?.built) {
-      this.layer(A.piers[2], 1);
+      this.layer(this.wintry(A.piers[2]), 1);
       this.layer((A.bayPier ??= bayPierDecor(A.seed)), 1);
       if (this.devGhostShip) this.layer((A.ghost ??= shipGhostLayer()), 1);
     }

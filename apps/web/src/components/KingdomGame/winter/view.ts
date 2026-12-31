@@ -46,6 +46,7 @@ export class WinterView {
   private icy = new WeakSet<Sprite>();
   private garlands = new WeakMap<Sprite, [number, number][]>();
   private valley: Layer | null = null;
+  private layers = new WeakMap<Layer, Layer>();
   private tree = new scene.TreeCache();
   private snowfall = new Snowfall();
   readonly tracks = new Tracks();
@@ -79,6 +80,13 @@ export class WinterView {
   /** Постройки: с сосульками. */
   buildings(list: Sprite[]) {
     for (const s of list) this.icy.add(s);
+  }
+
+  /** Мосты и причалы: заснеженная копия слоя (оригинал остаётся для лета). */
+  structure(L: Layer): Layer {
+    let out = this.layers.get(L);
+    if (!out) this.layers.set(L, (out = { ...L, cv: snowSprite({ cv: L.cv, ax: 0, ay: 0, k: 1 }).cv }));
+    return out;
   }
 
   island(L: Layer, territory: number) {
