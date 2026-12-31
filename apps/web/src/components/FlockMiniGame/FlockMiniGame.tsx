@@ -51,7 +51,7 @@ import lobby from "./FlockLobby.module.scss";
 import FlockSoundSettings, { FlockSoundButton } from "./FlockSoundSettings";
 import { installFlockSoundUnlock, playFlockSound, setFlockSoundPaused, setFlockSoundRunning } from "./flockSound";
 import { resetFlockSoundLoops, tickFlockSound } from "./flockSoundDirector";
-import { releaseValley } from "./flockValley";
+import { releaseValley } from "./flockValleyArt";
 import FlockWhatsNew from "./FlockWhatsNew";
 import { createMatchTracker, questDifficulty, skinCategory, skinCurrency } from "./flockAnalytics";
 import { track } from "@/lib/analytics";

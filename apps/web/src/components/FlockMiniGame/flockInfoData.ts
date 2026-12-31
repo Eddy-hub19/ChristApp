@@ -738,9 +738,9 @@ export const INFO_SECTIONS: InfoSection[] = [
         picture: "frostvalley",
         title: { ua: "Різдвяна історія", ru: "Рождественская история", en: "Christmas Story" },
         text: {
-          ua: "Різдвяна долина серед гір. Замерзле озеро ковзає: розганяйся й гальмуй заздалегідь, мостами - без ковзання. Ялинка, будиночки та скелі непрохідні, ялинки-кущі ховають. Замість трави - мандарини, пряники й цукерки.",
-          ru: "Рождественская долина среди гор. Замёрзшее озеро скользит: разгоняйся и тормози заранее, по мостам - без скольжения. Ёлка, домики и скалы непроходимы, ели-кусты прячут. Вместо травы - мандарины, пряники и конфеты.",
-          en: "A Christmas valley among the mountains. The frozen lake is slippery: speed up and brake early; bridges don't slide. The great tree, houses and rocks are solid, fir bushes hide you. Food: tangerines, gingerbread and sweets.",
+          ua: "Різдвяна долина серед засніженого лісу. Замерзле озеро ковзає: розганяйся й гальмуй заздалегідь, мостами - без ковзання. Ялинка, будиночки та скелі непрохідні, ялинки-кущі ховають. Замість трави - мандарини, пряники й цукерки.",
+          ru: "Рождественская долина среди заснеженного леса. Замёрзшее озеро скользит: разгоняйся и тормози заранее, по мостам - без скольжения. Ёлка, домики и скалы непроходимы, ели-кусты прячут. Вместо травы - мандарины, пряники и конфеты.",
+          en: "A Christmas valley in a snowy forest. The frozen lake is slippery: speed up and brake early; bridges don't slide. The great tree, houses and rocks are solid, fir bushes hide you. Food: tangerines, gingerbread and sweets.",
         },
         show: "maps.frostvalley",
       },
