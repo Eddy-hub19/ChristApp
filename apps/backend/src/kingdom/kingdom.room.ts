@@ -1644,7 +1644,7 @@ export class KingdomRoom {
         food: Math.max(0, Math.min(100, Number.isFinite(food) ? food : NEEDS.start)),
         water: Math.max(0, Math.min(100, Number.isFinite(water) ? water : NEEDS.start)),
         job: JOBS[job] && !k ? job | 0 : 0,
-        cell: cell >= 0 && cell <= 3 ? cell | 0 : 0,
+        cell: cell >= 0 && cell <= 4 ? cell | 0 : 0,
         shornUntil: shornLeft > 0 ? Math.round(shornLeft) : 0,
         boatId: Math.max(0, boatId | 0),
       };
@@ -2421,6 +2421,8 @@ export class KingdomRoom {
     this.stepLoot(T);
     this.stepEagle(dt, T);
     this.stepFishing(T);
+    // пленницы могли появиться после инициализации острова (налёт идёт, загрузка сохранения, смена главы)
+    if (this.chapter >= 19) this.assignCells();
     this.stepFoxes(dt, T);
     this.stepInterior(dt, T);
     this.stepBeast(dt, T);
@@ -6424,18 +6426,28 @@ export class KingdomRoom {
     return n;
   }
 
-  /** Назначает места содержания всем увезённым, у кого их нет (по кругу, в порядке id; крепость - каждый пятый). */
+  /**
+   * Назначает места содержания увезённым, у кого их нет (по кругу, в порядке id; крепость - каждый пятый).
+   * Клиент не рисует пленницу без места и не даёт открыть клетку, поэтому назначенное сразу отправляется событием `Rc` [id, место, ...].
+   */
   private assignCells() {
     if (this.chapter >= 24) {
       this.splitFort();
       return;
     }
+    const waiting = this.residents.filter((x) => x.st === RES_FOX && x.cell === 0).sort((a, b) => a.id - b.id);
+    if (!waiting.length) return;
     let n = this.residents.filter((r) => r.st === RES_FOX && r.cell > 0).length;
-    for (const r of [...this.residents].filter((x) => x.st === RES_FOX && x.cell === 0).sort((a, b) => a.id - b.id)) {
+    for (const r of waiting) {
       r.cell = FOX_ISLE.cells[n % FOX_ISLE.cells.length];
       n++;
-      this.dirty = true;
     }
+    this.sendCells(waiting);
+  }
+
+  private sendCells(list: Resident[]) {
+    this.dirty = true;
+    this.emit('Rc', ...list.flatMap((r) => [r.id, r.cell]));
   }
 
   /** Земли лисиц: остров лисиц, лес и крепость (территории 7-9). Новые территории (горный остров) к ним не относятся. */
@@ -8741,14 +8753,31 @@ export class KingdomRoom {
     return 'far';
   }
 
-  /** Глава 24: пленные крепости делятся на две части: внешние клетки (3) освобождаются после ворот, внутренние (4) - после короля. */
+  /**
+   * Глава 24: пленные крепости делятся на две части: внешние клетки (3) освобождаются после ворот, внутренние (4) - после короля.
+   * Уведённые после открытия внешних клеток попадают во внутренние, а после победы над королём сразу свободны: иначе открыть им было бы нечего.
+   */
   private splitFort() {
     const list = this.residents.filter((r) => r.st === RES_FOX && r.cell !== 3 && r.cell !== 4).sort((a, b) => a.id - b.id);
-    const outer = Math.ceil(list.length / 2);
-    list.forEach((r, i) => {
-      r.cell = i < outer ? 3 : 4;
+    if (this.beasts & 2) {
+      const stuck = this.residents.filter((r) => r.st === RES_FOX);
+      if (!stuck.length) return;
+      for (const r of stuck) {
+        r.st = RES_WAIT;
+        r.cell = 0;
+        r.until = 0;
+      }
+      this.stats.freed += stuck.length;
+      this.statsDirty = true;
       this.dirty = true;
-    });
+      this.digestNow = true;
+      this.emit('Fr', 4, ...stuck.map((r) => r.id));
+      return;
+    }
+    if (!list.length) return;
+    const outer = this.fort & FORT_BIT.cages ? 0 : Math.ceil(list.length / 2);
+    list.forEach((r, i) => (r.cell = i < outer ? 3 : 4));
+    this.sendCells(list);
   }
 
   /** Освободить клетки зоны: охрана побеждена, игрок у центра зоны. Все пленные зоны переходят в состояние «ждёт перевозки». */

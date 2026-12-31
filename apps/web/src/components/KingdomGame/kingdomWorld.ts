@@ -3831,6 +3831,14 @@ export class KingdomWorld {
         if (typeof e[2] === "number" && e[2] >= 0 && e[2] < EMOTE.count) this.emotes.set(e[1] as number, { id: e[2], until: now + EMOTE.showMs });
         break;
       }
+      case "Rc": {
+        for (let i = 1; i + 1 < e.length; i += 2) {
+          const r = this.residents.find((x) => x.id === e[i]);
+          if (r) r.cell = e[i + 1] as number;
+        }
+        this.residentsRev++;
+        break;
+      }
       case "Ns": {
         // сводка потребностей: [id, сытость, вода, здоровье, ...]
         for (let i = 1; i + 3 < e.length; i += 4) {
