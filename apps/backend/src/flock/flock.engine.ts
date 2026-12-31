@@ -12,7 +12,7 @@ import {
   treasureWelcome,
   type TreasureLayout,
 } from './flock.treasure';
-import { valleyAvailable, valleyBlocked, valleyGlide, valleyPushOut, type ValleyCfg } from './flock.valley';
+import { valleyAvailable, valleyBlocked, valleyCovered, valleyGlide, valleyPushOut, type ValleyCfg } from './flock.valley';
 import { SnowGrid, segmentCircleHit, segmentClosest } from './flock.snow';
 import { iceRinkAt, iceStep, inIce, type IceRink } from './flock.ice';
 import { candyFactor, candyWelcome, generateCandy, inAnyCandy, inCurrent, inRiverBand, inSticky, onCookie, type CandyLayout } from './flock.candy';
@@ -1216,6 +1216,13 @@ export class FlockWorld {
   }
 
   // ---------- спавн ----------
+  /** «Рождественская история»: еду не видно под крышей, кроной или кустом-ёлкой. */
+  private foodUnderDecor(x: number, y: number) {
+    const v = this.valley;
+    if (v === null) return false;
+    return valleyCovered(v, x, y, C.worldSize) || this.thorns.some((t) => Math.hypot(t.x - x, t.y - y) < radiusOf(t.mass) + C.foodRadius);
+  }
+
   private spawnFood() {
     if (this.foodById.size >= this.foodCap) return;
     const id = this.nextId(this.nextFoodId, (i) => this.foodById.has(i));
@@ -1235,11 +1242,13 @@ export class FlockWorld {
       [x, y] = pt;
     }
     // не в лаві й не впритул до неї (кілька спроб; лава - вузька смуга, тож майже завжди вистачає однієї)
-    for (let t = 0; t < 6 && this.lavaBlockedAt(x, y, C.lava.clearMargin + C.foodRadius); t++) {
+    const blocked = () => this.lavaBlockedAt(x, y, C.lava.clearMargin + C.foodRadius) || this.foodUnderDecor(x, y);
+    // на «Рождественской истории» декора много - попыток больше
+    for (let t = 0; t < (this.valley ? 14 : 6) && blocked(); t++) {
       x = this.rand(20, C.worldSize - 20);
       y = this.rand(20, C.worldSize - 20);
     }
-    if (this.lavaBlockedAt(x, y, C.lava.clearMargin + C.foodRadius)) return;
+    if (blocked()) return;
     const food: Food = { id, x, y, kind: Math.floor(this.rng() * 3) };
     this.foodById.set(id, food);
     const chunk = chunkIndexOf(food.x, food.y);

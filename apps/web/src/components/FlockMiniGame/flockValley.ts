@@ -1,29 +1,20 @@
 /**
- * «Рождественская история»: физика льда (зеркало backend/src/flock/flock.valley.ts) и вся графика карты.
- * Объекты - спрайты из атласа public/images/flock/valley (загружается только на этой карте). Статика (снег, озеро,
- * мосты, дома, скалы, ёлки) один раз рисуется в тайлы и кешируется; каждый кадр - только свет, дым, качающиеся ели,
- * следы и частицы в видимой области. Ничего из декора по сети не передаётся.
+ * «Рождественская история»: физика льда (зеркало backend/src/flock/flock.valley.ts) и сцена карты.
+ * Вся графика нарисована кодом: объекты - flockValleyArt.ts, земля - flockValleyGround.ts, картинок нет.
+ * Слои: земля (кеш тайлами) → следы и блики → еда → объекты позади овечек → овечки → объекты перед ними → снег.
+ * Декор по сети не синхронизируется: расклад приходит один раз в welcome.valley, анимации считает клиент.
  */
+
+import type { Ctx } from "../KingdomGame/kingdomBuild";
+import * as art from "./flockValleyArt";
+import { TAU, glow, oval, type Sprite } from "./flockValleyArt";
+import { BRIDGE_DIRS, bridgeArch, bridgeSpan, islandPath, paintGround, shorePath, stamp, valleyShoreR, type Box, type ValleyCfg } from "./flockValleyGround";
+
+export { valleyShoreR, type ValleyCfg };
 
 export const VALLEY_MAP_ID = 16;
 
 const OB = { tree: 0, houseBig: 1, waterfall: 2, rock: 3, fire: 4, sled: 5, snowman: 6, houseMid: 7, houseSmall: 8, cave: 9, tent: 10, sign: 11, gifts: 12 } as const;
-
-export interface ValleyCfg {
-  cx: number;
-  cy: number;
-  islandR: number;
-  lakeR: number;
-  bridgeHalf: number;
-  edge: number;
-  snowRate: number;
-  iceAccel: number;
-  iceBrake: number;
-  pushCap: number;
-  pushK: number;
-  obstacles: [number, number, number, number][];
-  forest: { x: number; y: number; r: number };
-}
 
 export interface GlideBody {
   x: number;
@@ -33,11 +24,6 @@ export interface GlideBody {
 }
 
 // ---------- физика (формулы сервера) ----------
-
-/** Внешний берег озера в направлении `a`: четыре лепестка по сторонам света. */
-export function valleyShoreR(v: Pick<ValleyCfg, "lakeR">, a: number): number {
-  return v.lakeR * (0.86 + 0.14 * Math.cos(4 * a));
-}
 
 export function valleyIciness(v: ValleyCfg, x: number, y: number): number {
   const dx = x - v.cx;
@@ -80,625 +66,168 @@ export function valleyPushOut(v: ValleyCfg, c: GlideBody, radius: number): void 
   }
 }
 
-// ---------- общие помощники рисования ----------
+// ---------- кеш спрайтов ----------
 
-const TAU = Math.PI * 2;
-type C2D = CanvasRenderingContext2D;
+const sprites = new Map<string, Sprite>();
 
-function seeded(seed: number): () => number {
-  let a = seed >>> 0;
-  return () => {
-    a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
+function cached(key: string, make: () => Sprite): Sprite {
+  let s = sprites.get(key);
+  if (!s) sprites.set(key, (s = make()));
+  return s;
 }
 
-function dot(c: C2D, x: number, y: number, r: number, fill: string) {
-  c.fillStyle = fill;
-  c.beginPath();
-  c.arc(x, y, r, 0, TAU);
-  c.fill();
-}
+// ---------- объекты сцены ----------
 
-function oval(c: C2D, x: number, y: number, rx: number, ry: number, fill: string) {
-  c.fillStyle = fill;
-  c.beginPath();
-  c.ellipse(x, y, rx, ry, 0, 0, TAU);
-  c.fill();
-}
-
-function glow(c: C2D, x: number, y: number, r: number, rgb: string, a: number) {
-  const g = c.createRadialGradient(x, y, 0, x, y, r);
-  g.addColorStop(0, `rgba(${rgb},${a})`);
-  g.addColorStop(1, `rgba(${rgb},0)`);
-  c.fillStyle = g;
-  c.fillRect(x - r, y - r, r * 2, r * 2);
-}
-
-function makeCanvas(w: number, h: number): HTMLCanvasElement {
-  const cv = document.createElement("canvas");
-  cv.width = w;
-  cv.height = h;
-  return cv;
-}
-
-// ---------- атлас спрайтов ----------
-
-const ASSETS = "/images/flock/valley";
-
-/** [x, y, ширина, высота] в atlas.webp. */
-const SPRITES = {
-  tree: [0, 0, 548, 634],
-  waterfall: [550, 0, 492, 476],
-  houseBig: [1044, 0, 500, 412],
-  fir3: [1546, 0, 274, 380],
-  fir4: [0, 636, 266, 344],
-  fir2: [268, 636, 268, 338],
-  bridgeSE: [538, 636, 438, 336],
-  fir5: [978, 636, 240, 334],
-  bridgeSW: [1220, 636, 434, 330],
-  cave: [0, 982, 406, 328],
-  fir1: [408, 982, 248, 320],
-  tent: [658, 982, 356, 320],
-  fence2: [1016, 982, 366, 320],
-  bridgeNE: [1384, 982, 420, 320],
-  cliff: [0, 1312, 256, 318],
-  banner: [258, 1312, 166, 314],
-  bridgeNW: [426, 1312, 414, 308],
-  houseMid: [842, 1312, 340, 302],
-  fence1: [1184, 1312, 256, 292],
-  sign: [1442, 1312, 204, 286],
-  campfire: [1648, 1312, 274, 248],
-  gifts: [0, 1632, 196, 244],
-  houseSmall: [198, 1632, 246, 238],
-  lantern: [446, 1632, 94, 220],
-  rock3: [542, 1632, 264, 218],
-  snowman: [808, 1632, 134, 208],
-  rock1: [944, 1632, 190, 176],
-  rock2: [1136, 1632, 220, 170],
-  cliffTop: [1358, 1632, 276, 168],
-  crystal2: [1636, 1632, 136, 168],
-  barrels: [1774, 1632, 154, 166],
-  crystal1: [0, 1878, 192, 158],
-  sled: [194, 1878, 196, 150],
-  logB: [392, 1878, 176, 144],
-  holly: [570, 1878, 180, 134],
-  ginger: [752, 1878, 128, 132],
-  berries: [882, 1878, 184, 132],
-  logA: [1068, 1878, 160, 130],
-  star: [1230, 1878, 134, 130],
-  cane: [1366, 1878, 98, 128],
-  mandarin: [1466, 1878, 138, 114],
-  stump: [1606, 1878, 130, 108],
-} as const;
-
-type SpriteName = keyof typeof SPRITES;
-
-/** Единиц мира на пиксель атласа. */
-const SCALE = 0.92;
-
-let atlas: HTMLImageElement | null = null;
-const waiting = new Set<() => void>();
-
-function loadImage(src: string): HTMLImageElement {
-  const img = new Image();
-  img.onload = () => {
-    // появилась картинка - тайлы, нарисованные без неё, перерисовываем
-    tiles.clear();
-    waiting.forEach((done) => done());
-  };
-  img.src = src;
-  return img;
-}
-
-function assetsReady(): boolean {
-  atlas ??= loadImage(`${ASSETS}/atlas.webp`);
-  return atlas.complete && atlas.naturalWidth > 0;
-}
-
-/** Спрайт с точкой опоры: (ax, ay) - доля ширины и высоты, попадающая в (x, y). */
-function draw(c: C2D, name: SpriteName, x: number, y: number, scale = 1, ax = 0.5, ay = 0.5, flip = false) {
-  if (!atlas?.complete || !atlas.naturalWidth) return;
-  const [sx, sy, sw, sh] = SPRITES[name];
-  const w = sw * SCALE * scale;
-  const h = sh * SCALE * scale;
-  if (!flip) {
-    c.drawImage(atlas, sx, sy, sw, sh, x - w * ax, y - h * ay, w, h);
-    return;
-  }
-  c.save();
-  c.translate(x, y);
-  c.scale(-1, 1);
-  c.drawImage(atlas, sx, sy, sw, sh, -w * ax, -h * ay, w, h);
-  c.restore();
-}
-
-/** Как спрайт стоит на препятствии: масштаб и точка опоры (основание объекта). */
-const PLACE: Record<number, { s: SpriteName; k: number; ax: number; ay: number }> = {
-  [OB.tree]: { s: "tree", k: 1.02, ax: 0.51, ay: 0.77 },
-  [OB.houseBig]: { s: "houseBig", k: 1.08, ax: 0.52, ay: 0.66 },
-  [OB.houseMid]: { s: "houseMid", k: 1.12, ax: 0.5, ay: 0.66 },
-  [OB.houseSmall]: { s: "houseSmall", k: 1.15, ax: 0.5, ay: 0.64 },
-  [OB.waterfall]: { s: "waterfall", k: 1.25, ax: 0.55, ay: 0.55 },
-  [OB.cave]: { s: "cave", k: 1.15, ax: 0.5, ay: 0.6 },
-  [OB.rock]: { s: "rock3", k: 0.9, ax: 0.5, ay: 0.62 },
-  [OB.fire]: { s: "campfire", k: 0.92, ax: 0.5, ay: 0.62 },
-  [OB.sled]: { s: "sled", k: 1.05, ax: 0.5, ay: 0.55 },
-  [OB.snowman]: { s: "snowman", k: 0.95, ax: 0.5, ay: 0.82 },
-  [OB.tent]: { s: "tent", k: 1.05, ax: 0.5, ay: 0.66 },
-  [OB.sign]: { s: "sign", k: 0.95, ax: 0.5, ay: 0.82 },
-  [OB.gifts]: { s: "gifts", k: 0.95, ax: 0.5, ay: 0.7 },
-};
-
-const FIRS: SpriteName[] = ["fir1", "fir2", "fir4", "fir5", "fir3"];
-
-// ---------- расклад декора (сид фиксирован) ----------
-
-interface Item {
-  s: SpriteName;
+interface Prop {
+  s: Sprite;
   x: number;
   y: number;
   k: number;
-  flip?: boolean;
+  /** По этой высоте объект сортируется с овечками; null - низкий, овечки всегда поверх. */
+  base: number | null;
+  sway: number;
+  seed: number;
+  type?: "fire" | "waterfall" | "crystal";
 }
 
-interface Decor {
-  /** Неподвижный декор, отсортирован по y основания. */
-  items: Item[];
-  /** Качающиеся ели. */
-  firs: (Item & { phase: number })[];
-  blobs: { x: number; y: number; rx: number; ry: number; light: boolean }[];
-}
+type Kind = { key: string; make: () => Sprite; k: number; base: number | null; sway?: number; type?: Prop["type"] };
 
-let decorFor: { cfg: ValleyCfg; world: number; decor: Decor } | null = null;
+const OBSTACLE_ART: Record<number, Kind> = {
+  [OB.tree]: { key: "tree", make: art.greatTreeSprite, k: 1, base: 60, sway: 0.006 },
+  [OB.houseBig]: { key: "house0", make: () => art.houseSprite(0), k: 0.95, base: 70 },
+  [OB.houseMid]: { key: "house1", make: () => art.houseSprite(1), k: 0.92, base: 55 },
+  [OB.houseSmall]: { key: "house2", make: () => art.houseSprite(2), k: 0.92, base: 45 },
+  [OB.waterfall]: { key: "waterfall", make: art.waterfallSprite, k: 1, base: 60, type: "waterfall" },
+  [OB.cave]: { key: "cave", make: art.caveSprite, k: 1, base: 70 },
+  [OB.rock]: { key: "rock0", make: () => art.rockSprite(0), k: 0.9, base: 30 },
+  [OB.fire]: { key: "fire", make: art.campfireSprite, k: 1.05, base: 30, type: "fire" },
+  [OB.sled]: { key: "sled", make: art.sledSprite, k: 1, base: 20 },
+  [OB.snowman]: { key: "snowman", make: art.snowmanSprite, k: 1, base: 20 },
+  [OB.tent]: { key: "tent", make: art.tentSprite, k: 1, base: 50 },
+  [OB.sign]: { key: "sign", make: art.signSprite, k: 1, base: 8 },
+  [OB.gifts]: { key: "gifts", make: art.giftsSprite, k: 1.2, base: 25 },
+};
 
-function decorOf(v: ValleyCfg, world: number): Decor {
-  if (decorFor && decorFor.cfg === v && decorFor.world === world) return decorFor.decor;
-  const rnd = seeded(1225);
-  const onDiagonal = (x: number, y: number) => Math.min(Math.abs(x - v.cx - (y - v.cy)), Math.abs(x - v.cx + (y - v.cy))) * Math.SQRT1_2 < v.bridgeHalf + 170;
-  const free = (x: number, y: number, pad: number) => {
-    const d = Math.hypot(x - v.cx, y - v.cy);
-    return d > valleyShoreR(v, Math.atan2(y - v.cy, x - v.cx)) + pad && !v.obstacles.some(([ox, oy, or]) => Math.hypot(x - ox, y - oy) < or + pad);
+/** Виды декора (индекс - третий элемент ValleyCfg.scenery, как VALLEY_SCENERY на сервере). */
+const SCENERY_ART: Kind[] = [
+  { key: "fir0", make: () => art.firSprite(0), k: 1, base: 0, sway: 0.014 },
+  { key: "fir1", make: () => art.firSprite(1), k: 1, base: 0, sway: 0.016 },
+  { key: "fir2", make: () => art.firSprite(2), k: 1, base: 0, sway: 0.012 },
+  { key: "rock1", make: () => art.rockSprite(1), k: 1, base: 30 },
+  { key: "lantern", make: art.lanternSprite, k: 1, base: 0 },
+  { key: "fence", make: () => art.fenceSprite(0), k: 1, base: 0 },
+  { key: "fenceUp", make: () => art.fenceSprite(1), k: 1, base: 0 },
+  { key: "fenceDown", make: () => art.fenceSprite(-1), k: 1, base: 0 },
+  { key: "banner", make: art.bannerSprite, k: 1, base: 0 },
+  { key: "barrels", make: art.barrelsSprite, k: 1, base: 10 },
+  { key: "log", make: () => art.logSprite(false), k: 1, base: null },
+  { key: "log2", make: () => art.logSprite(true), k: 1, base: null },
+  { key: "stump", make: art.stumpSprite, k: 1, base: null },
+  { key: "crystal", make: art.crystalSprite, k: 1, base: 10, type: "crystal" },
+  { key: "holly", make: art.hollySprite, k: 1, base: null },
+  { key: "gifts", make: art.giftsSprite, k: 1, base: 25 },
+];
+
+let sceneFor: { cfg: ValleyCfg; props: Prop[] } | null = null;
+
+/** Все стоящие объекты карты, отсортированные по основанию. */
+function sceneOf(v: ValleyCfg): Prop[] {
+  if (sceneFor?.cfg === v) return sceneFor.props;
+  const props: Prop[] = [];
+  const add = (kind: Kind, x: number, y: number, k: number) => {
+    const scale = kind.k * k;
+    props.push({ s: cached(kind.key, kind.make), x, y, k: scale, base: kind.base === null ? null : y + kind.base * scale, sway: kind.sway ?? 0, seed: props.length * 1.7, type: kind.type });
   };
-
-  const items: Item[] = [
-    // деревня: забор, фонари, бочки, знамя
-    { s: "fence1", x: 250, y: 1260, k: 1 },
-    { s: "banner", x: 150, y: 1390, k: 1.1 },
-    { s: "lantern", x: 1230, y: 420, k: 1.1 },
-    { s: "lantern", x: 990, y: 830, k: 1 },
-    { s: "barrels", x: 780, y: 640, k: 0.9 },
-    { s: "gifts", x: 300, y: 760, k: 0.75 },
-    { s: "holly", x: 620, y: 1330, k: 1 },
-    // стоянка у костра
-    { s: "logA", x: 930, y: 2640, k: 1 },
-    { s: "logB", x: 620, y: 2920, k: 1 },
-    { s: "stump", x: 940, y: 2880, k: 1 },
-    { s: "barrels", x: 650, y: 2500, k: 0.95 },
-    { s: "banner", x: 3240, y: 1420, k: 1.1, flip: true },
-    { s: "lantern", x: 2700, y: 980, k: 1 },
-    // ограды с юга и востока
-    { s: "fence2", x: 1420, y: 3240, k: 1 },
-    { s: "fence2", x: 2120, y: 3230, k: 1, flip: true },
-    { s: "fence1", x: 3050, y: 2300, k: 0.95 },
-    // кристаллы
-    { s: "crystal2", x: 1880, y: 170, k: 1.3 },
-    { s: "crystal1", x: 1010, y: 3280, k: 1.25 },
-    { s: "crystal1", x: 2560, y: 3270, k: 1.25 },
-    { s: "crystal2", x: 3280, y: 760, k: 1.2 },
-    { s: "crystal2", x: 2480, y: 560, k: 0.9 },
-    // остролист на площади вокруг озера
-    { s: "holly", x: 1700, y: 560, k: 0.9 },
-    { s: "holly", x: 2850, y: 1900, k: 0.9 },
-  ];
-
-  // горы по краю долины: скалы внахлёст, за ними лес
-  // только скалы с целым контуром (обрезанные краем рисунка дают прямые грани)
-  const rocks: SpriteName[] = ["rock1", "rock3", "cliffTop", "rock3", "rock1"];
-  let n = 0;
-  for (let t = -120; t < world + 200; t += 175) {
-    for (const [x, y] of [
-      [t, -40],
-      [t, world + 70],
-      [-60, t],
-      [world + 60, t],
-    ]) {
-      const s = rocks[n++ % rocks.length];
-      items.push({ s, x: x + (rnd() - 0.5) * 60, y: y + (rnd() - 0.5) * 60, k: 1.25 + rnd() * 0.45, flip: rnd() < 0.5 });
+  for (const [x, y, , id] of v.obstacles) if (OBSTACLE_ART[id]) add(OBSTACLE_ART[id], x, y, 1);
+  for (const [x, y, id, k] of v.scenery ?? []) if (SCENERY_ART[id]) add(SCENERY_ART[id], x, y, k);
+  // перила мостов - кусками, чтобы овечка шла между дальними и ближними
+  const [r0, r1] = bridgeSpan(v);
+  const half = v.bridgeHalf - 4;
+  const parts = 4;
+  for (const [sx, sy] of BRIDGE_DIRS) {
+    const ux = sx * Math.SQRT1_2;
+    const uy = sy * Math.SQRT1_2;
+    const step = (r1 - r0) / parts;
+    for (const side of [-1, 1]) {
+      for (let i = 0; i < parts; i++) {
+        const r = r0 + step * (i + 0.5);
+        const x = v.cx + ux * r - uy * side * half;
+        const y = v.cy + uy * r + ux * side * half;
+        const lamp = i === 0 ? -1 : i === parts - 1 ? 1 : 0;
+        // форма куска зависит только от направления и номера - кеш общий для обеих сторон
+        const s = cached(`rail:${sx}:${sy}:${i}:${Math.round(step)}`, () => art.railSprite(ux * step, uy * step, bridgeArch(i / parts), bridgeArch((i + 1) / parts), lamp));
+        props.push({ s, x, y, k: 1, base: y, sway: 0, seed: props.length * 1.7 });
+      }
     }
   }
-  for (let i = 0; i < 520; i++) {
-    const x = -640 + rnd() * (world + 1280);
-    const y = -600 + rnd() * (world + 1240);
-    if (x > -130 && x < world + 130 && y > -130 && y < world + 150) continue;
-    const rock = rnd() < 0.35;
-    items.push({ s: rock ? rocks[i % rocks.length] : FIRS[i % FIRS.length], x, y, k: (rock ? 1.3 : 0.95) + rnd() * 0.4, flip: rnd() < 0.5 });
-  }
-
-  const firs: Decor["firs"] = [];
-  const addFir = (x: number, y: number, k: number) => {
-    if (x < 40 || y < 120 || x > world - 40 || y > world - 40 || !free(x, y, 90)) return;
-    // у въездов на мосты елей нет
-    if (onDiagonal(x, y) && Math.hypot(x - v.cx, y - v.cy) < v.lakeR + 260) return;
-    if (firs.some((f) => Math.hypot(f.x - x, f.y - y) < 190) || items.some((f) => Math.hypot(f.x - x, f.y - y) < 170)) return;
-    firs.push({ s: FIRS[firs.length % FIRS.length], x, y, k, phase: rnd() * TAU });
-  };
-  // ели рощами: лес на юго-востоке густой, в остальных зонах - по несколько
-  for (let i = 0; i < 260; i++) {
-    const a = rnd() * TAU;
-    const d = Math.sqrt(rnd()) * v.forest.r * 1.15;
-    addFir(v.forest.x + Math.cos(a) * d, v.forest.y + Math.sin(a) * d, 0.8 + rnd() * 0.45);
-  }
-  for (const [x, y] of [
-    [180, 200],
-    [170, 640],
-    [1620, 180],
-    [2020, 300],
-    [2650, 520],
-    [3200, 1650],
-    [3230, 1880],
-    [180, 1750],
-    [200, 2150],
-    [240, 3180],
-    [1150, 2820],
-    [1500, 2900],
-    [2050, 2930],
-    [760, 180],
-  ]) {
-    addFir(x, y, 1 + rnd() * 0.2);
-    addFir(x + 170, y + 90, 0.75 + rnd() * 0.15);
-  }
-  firs.sort((a, b) => a.y - b.y);
-  items.sort((a, b) => a.y - b.y);
-
-  const blobs: Decor["blobs"] = [];
-  for (let i = 0; i < 420; i++) {
-    const light = rnd() < 0.55;
-    blobs.push({ x: rnd() * (world + 600) - 300, y: rnd() * (world + 600) - 300, rx: 50 + rnd() * 150, ry: 26 + rnd() * 70, light });
-  }
-  const decor = { items, firs, blobs };
-  decorFor = { cfg: v, world, decor };
-  return decor;
+  props.sort((a, b) => (a.base ?? a.y) - (b.base ?? b.y));
+  sceneFor = { cfg: v, props };
+  return props;
 }
 
-// ---------- еда ----------
+// ---------- еда и кусты ----------
 
-const FOOD_SPRITE: (SpriteName | null)[] = ["mandarin", "ginger", "cane", "berries", null, "star"];
-const foodCache = new Map<number, HTMLCanvasElement>();
+const food = new Map<number, HTMLCanvasElement>();
 
 /** Праздничная еда: мандарины, пряник, леденец, зимние ягоды, конфета, печенье-звезда. */
 export function valleyFoodSprite(variant: number): HTMLCanvasElement {
-  const hit = foodCache.get(variant);
-  if (hit) return hit;
-  const cv = makeCanvas(96, 96);
-  const c = cv.getContext("2d")!;
-  const ready = assetsReady();
-  const name = FOOD_SPRITE[variant];
-  glow(c, 48, 52, 44, "255,248,225", 0.7);
-  if (ready && name) {
-    const [sx, sy, sw, sh] = SPRITES[name];
-    const k = 88 / Math.max(sw, sh);
-    c.drawImage(atlas!, sx, sy, sw, sh, 48 - (sw * k) / 2, 48 - (sh * k) / 2, sw * k, sh * k);
-  } else {
-    // конфета в обёртке (на референсе её нет) и временная заглушка, пока атлас грузится
-    c.translate(48, 48);
-    c.strokeStyle = "#5a2a4a";
-    c.lineWidth = 4;
-    c.lineJoin = "round";
-    for (const side of [-1, 1]) {
-      c.fillStyle = "#ff6d8a";
-      c.beginPath();
-      c.moveTo(side * 18, 0);
-      c.lineTo(side * 40, -18);
-      c.lineTo(side * 40, 18);
-      c.closePath();
-      c.fill();
-      c.stroke();
-    }
-    const g = c.createRadialGradient(-7, -9, 2, 0, 0, 24);
-    g.addColorStop(0, "#ffd0da");
-    g.addColorStop(0.45, "#f04468");
-    g.addColorStop(1, "#b81f48");
-    c.fillStyle = g;
-    c.beginPath();
-    c.arc(0, 0, 22, 0, TAU);
-    c.fill();
-    c.stroke();
-    c.strokeStyle = "#fff";
-    c.lineWidth = 5;
-    c.beginPath();
-    c.arc(0, 0, 12, -0.7, 1.9);
-    c.stroke();
-  }
-  if (ready) foodCache.set(variant, cv);
+  let cv = food.get(variant);
+  if (!cv) food.set(variant, (cv = art.paintFood(variant)));
   return cv;
 }
 
-/** Ель-укрытие (кусты этой карты): крона радиуса `r` с центром в (x, y). false - атлас ещё не загружен. */
-export function drawValleyBush(ctx: C2D, x: number, y: number, r: number, id: number): boolean {
-  if (!assetsReady()) return false;
-  const name = FIRS[id % 3];
-  const [, , sw] = SPRITES[name];
-  draw(ctx, name, x, y, (r * 2.6) / (sw * SCALE), 0.5, 0.56);
-  return true;
+/** Ель-укрытие (кусты этой карты): крона радиуса `r` с центром в (x, y). */
+export function drawValleyBush(ctx: Ctx, x: number, y: number, r: number, id: number, time: number) {
+  const s = cached(`bush${id % 3}`, () => art.bushSprite(id % 3));
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.transform(1, 0, Math.sin(time * 1.3 + id) * 0.018, 1, 0, 0);
+  stamp(ctx, s, 0, 0, r / art.BUSH_R);
+  ctx.restore();
 }
 
-// ---------- статика (тайлы) ----------
+// ---------- земля (тайлы) ----------
 
 const TILE = 680;
 const MARGIN = 680;
-const MAX_TILES = 16;
 const tiles = new Map<string, HTMLCanvasElement>();
 let tilesFor: ValleyCfg | null = null;
 
 /** Освободить память карты (после матча / при уходе на другую карту). */
 export function releaseValley() {
   tiles.clear();
-  foodCache.clear();
-  // картинку отпускаем, только если карта рисовалась: её может ждать карточка в справке
-  if (tilesFor) atlas = null;
-  tilesFor = null;
-  decorFor = null;
+  sprites.clear();
+  food.clear();
   halos.clear();
+  tilesFor = null;
+  sceneFor = null;
   trails.clear();
   prints.length = 0;
   puffs.length = 0;
 }
 
-interface Box {
-  x0: number;
-  y0: number;
-  x1: number;
-  y1: number;
-}
+export type ValleyView = Box;
 
-const near = (b: Box, x: number, y: number, r: number) => x + r > b.x0 && x - r < b.x1 && y + r > b.y0 && y - r < b.y1;
-
-/** Контур берега: клевер с лёгкой неровностью. */
-function shorePath(c: C2D, v: ValleyCfg, grow: number) {
-  c.beginPath();
-  for (let i = 0; i <= 144; i++) {
-    const a = (i / 144) * TAU;
-    const r = valleyShoreR(v, a) + grow + Math.sin(a * 17) * 9 + Math.sin(a * 7 + 2) * 7;
-    const x = v.cx + Math.cos(a) * r;
-    const y = v.cy + Math.sin(a) * r;
-    if (i) c.lineTo(x, y);
-    else c.moveTo(x, y);
-  }
-  c.closePath();
-}
-
-function islandPath(c: C2D, v: ValleyCfg, grow: number) {
-  c.beginPath();
-  for (let i = 0; i <= 96; i++) {
-    const a = (i / 96) * TAU;
-    const r = v.islandR + grow + Math.sin(a * 9) * 12 + Math.sin(a * 4 + 1) * 8;
-    const x = v.cx + Math.cos(a) * r;
-    const y = v.cy + Math.sin(a) * r;
-    if (i) c.lineTo(x, y);
-    else c.moveTo(x, y);
-  }
-  c.closePath();
-}
-
-function paintSnow(c: C2D, v: ValleyCfg, world: number, d: Decor, b: Box) {
-  c.fillStyle = "#c3c8fa";
-  c.fillRect(b.x0 - 2, b.y0 - 2, b.x1 - b.x0 + 4, b.y1 - b.y0 + 4);
-  // мягкие голубые тени и светлые наносы
-  for (const s of d.blobs) {
-    if (!near(b, s.x, s.y, s.rx)) continue;
-    c.save();
-    c.translate(s.x, s.y);
-    c.scale(1, s.ry / s.rx);
-    glow(c, 0, 0, s.rx, s.light ? "226,228,255" : "150,154,226", s.light ? 0.75 : 0.34);
-    c.restore();
-  }
-  // естественные наносы: вытянутые гребни со светлым верхом и мягкой голубой тенью
-  const hill = seeded(311);
-  for (let i = 0; i < 70; i++) {
-    const x = hill() * world;
-    const y = hill() * world;
-    const rx = 90 + hill() * 130;
-    const tilt = (hill() - 0.5) * 0.5;
-    if (!near(b, x, y, rx * 1.3)) continue;
-    c.save();
-    c.translate(x, y);
-    c.rotate(tilt);
-    c.scale(1, 0.3);
-    glow(c, rx * 0.08, rx * 0.5, rx, "134,138,220", 0.42);
-    glow(c, -rx * 0.06, -rx * 0.14, rx * 0.86, "236,238,255", 0.85);
-    c.restore();
-  }
-  const rnd = seeded(99);
-  for (let i = 0; i < 1500; i++) {
-    const x = rnd() * world;
-    const y = rnd() * world;
-    const r = 1.2 + rnd() * 2.6;
-    if (near(b, x, y, r)) dot(c, x, y, r, "rgba(255,255,255,0.75)");
-  }
-}
-
-/** Лёд: глубина пятнами и сеть тонких светлых трещин, как на референсе (сид фиксирован - тайлы стыкуются). */
-function paintIce(c: C2D, v: ValleyCfg, b: Box) {
-  const rnd = seeded(53);
-  const step = 150;
-  const from = -v.lakeR - step;
-  const n = Math.ceil((v.lakeR * 2 + step * 2) / step);
-  const points: [number, number][][] = [];
-  for (let i = 0; i <= n; i++) {
-    points.push([]);
-    for (let j = 0; j <= n; j++) points[i].push([v.cx + from + i * step + (rnd() - 0.5) * 120, v.cy + from + j * step + (rnd() - 0.5) * 120]);
-  }
-  for (let i = 0; i < 70; i++) {
-    const x = v.cx + (rnd() - 0.5) * v.lakeR * 2;
-    const y = v.cy + (rnd() - 0.5) * v.lakeR * 2;
-    const r = 60 + rnd() * 130;
-    const light = rnd() < 0.5;
-    if (near(b, x, y, r)) glow(c, x, y, r, light ? "142,206,246" : "42,96,170", light ? 0.42 : 0.36);
-  }
-  c.lineCap = "round";
-  for (let i = 0; i < n; i++) {
-    for (let j = 0; j < n; j++) {
-      const [x, y] = points[i][j];
-      for (const [nx, ny] of [points[i + 1][j], points[i][j + 1]]) {
-        const keep = rnd();
-        const bend = rnd();
-        if (keep < 0.28 || !near(b, x, y, step * 1.6)) continue;
-        c.strokeStyle = `rgba(190,232,255,${0.16 + keep * 0.22})`;
-        c.lineWidth = 1.5 + bend * 2.5;
-        c.beginPath();
-        c.moveTo(x, y);
-        c.quadraticCurveTo((x + nx) / 2 + (bend - 0.5) * 50, (y + ny) / 2 + (keep - 0.6) * 50, nx, ny);
-        c.stroke();
-      }
+/** Земля и тёплые пятна света от окон и фонарей на снегу. */
+function paintStatic(c: Ctx, v: ValleyCfg, world: number, b: Box) {
+  paintGround(c, v, world, b, cached);
+  for (const p of sceneOf(v)) {
+    for (const [lx, ly, r] of p.s.lamps) {
+      const x = p.x + lx * p.k;
+      const y = p.y + ly * p.k + 70;
+      const size = r * p.k * 2.4;
+      if (x + size > b.x0 && x - size < b.x1 && y + size > b.y0 && y - size < b.y1) glow(c, x, y, size, p.type === "crystal" ? "140,226,255" : "255,196,120", 0.34);
     }
   }
 }
 
-/** Снежная льдинка-островок на озере. */
-function paintFloe(c: C2D, x: number, y: number, r: number) {
-  oval(c, x, y + r * 0.3, r * 1.1, r * 0.66, "rgba(30,62,130,0.35)");
-  oval(c, x, y + r * 0.14, r, r * 0.6, "#9397da");
-  oval(c, x, y, r, r * 0.58, "#dadcff");
-  oval(c, x - r * 0.15, y - r * 0.1, r * 0.65, r * 0.34, "#edeeff");
-}
-
-function paintLake(c: C2D, v: ValleyCfg, b: Box) {
-  if (!near(b, v.cx, v.cy, v.lakeR + 90)) return;
-  c.lineJoin = "round";
-  // снежный бортик вокруг озера, как на референсе
-  shorePath(c, v, 30);
-  c.fillStyle = "#dadcff";
-  c.fill();
-  c.save();
-  c.translate(0, 16);
-  shorePath(c, v, 6);
-  c.fillStyle = "#8f93d6";
-  c.fill();
-  c.restore();
-  shorePath(c, v, 0);
-  c.fillStyle = "#528dcb";
-  c.fill();
-  c.save();
-  shorePath(c, v, 0);
-  c.clip();
-  paintIce(c, v, b);
-  // тень под бортиком и свет в середине
-  c.strokeStyle = "rgba(24,52,128,0.34)";
-  c.lineWidth = 58;
-  shorePath(c, v, 0);
-  c.stroke();
-  c.strokeStyle = "rgba(196,232,255,0.7)";
-  c.lineWidth = 9;
-  shorePath(c, v, -20);
-  c.stroke();
-  glow(c, v.cx, v.cy, v.lakeR, "150,214,255", 0.22);
-  c.restore();
-  paintFloe(c, v.cx + v.lakeR * 0.76, v.cy + 40, 62);
-  paintFloe(c, v.cx - v.lakeR * 0.72, v.cy - 120, 40);
-  // остров
-  c.save();
-  c.translate(0, 26);
-  islandPath(c, v, 10);
-  c.fillStyle = "#3a67a8";
-  c.fill();
-  c.restore();
-  c.save();
-  c.translate(0, 12);
-  islandPath(c, v, 6);
-  c.fillStyle = "#9397da";
-  c.fill();
-  c.restore();
-  islandPath(c, v, 4);
-  c.fillStyle = "#dadcff";
-  c.fill();
-  islandPath(c, v, -30);
-  c.fillStyle = "#c6caf9";
-  c.fill();
-  glow(c, v.cx, v.cy + 40, v.islandR, "255,214,160", 0.6);
-}
-
-const BRIDGES: { s: SpriteName; dx: number; dy: number }[] = [
-  { s: "bridgeNW", dx: -1, dy: -1 },
-  { s: "bridgeNE", dx: 1, dy: -1 },
-  { s: "bridgeSW", dx: -1, dy: 1 },
-  { s: "bridgeSE", dx: 1, dy: 1 },
-];
-
-/** Расстояние от центра до середины моста по диагонали. */
-const bridgeMid = (v: ValleyCfg) => (v.islandR + valleyShoreR(v, Math.PI / 4)) / 2;
-
-function paintBridges(c: C2D, v: ValleyCfg, b: Box) {
-  const d = bridgeMid(v) * Math.SQRT1_2;
-  const length = valleyShoreR(v, Math.PI / 4) - v.islandR + 210;
-  for (const br of BRIDGES) {
-    const x = v.cx + br.dx * d;
-    const y = v.cy + br.dy * d;
-    if (!near(b, x, y, length)) continue;
-    const [, , sw, sh] = SPRITES[br.s];
-    draw(c, br.s, x, y - 18, length / (Math.hypot(sw, sh) * 0.86 * SCALE));
-  }
-}
-
-/** Свет фонарей и окон, впечатанный в снег. */
-const LIT: Partial<Record<SpriteName, number>> = { lantern: 200, fence2: 180, houseBig: 420, houseMid: 300, houseSmall: 240, cave: 300, tent: 260, campfire: 420, bridgeNW: 260, bridgeNE: 260, bridgeSW: 260, bridgeSE: 260, crystal1: 180, crystal2: 180 };
-
-function warmLight(c: C2D, name: SpriteName, x: number, y: number) {
-  const r = LIT[name];
-  if (r) glow(c, x, y, r, name.startsWith("crystal") ? "150,230,255" : "255,200,130", name.startsWith("crystal") ? 0.55 : 0.5);
-}
-
-/** Вся неподвижная часть карты внутри прямоугольника `b` (мировые координаты). */
-function paintStatic(c: C2D, v: ValleyCfg, world: number, b: Box) {
-  const d = decorOf(v, world);
-  c.imageSmoothingQuality = "high";
-  paintSnow(c, v, world, d, b);
-  paintLake(c, v, b);
-  for (const [x, y, , kind] of v.obstacles) {
-    const p = PLACE[kind];
-    if (p && kind !== OB.tree && near(b, x, y, 420)) warmLight(c, p.s, x, y + 60);
-  }
-  for (const item of d.items) if (near(b, item.x, item.y, 420)) warmLight(c, item.s, item.x, item.y + 30);
-  paintBridges(c, v, b);
-  const items: (Item & { ax?: number; ay?: number })[] = [
-    ...d.items,
-    ...v.obstacles.flatMap(([x, y, , kind]) => {
-      const p = PLACE[kind];
-      return p ? [{ ...p, x, y }] : [];
-    }),
-  ].sort((a, b2) => a.y - b2.y);
-  for (const item of items) {
-    if (!near(b, item.x, item.y, 520)) continue;
-    const ay = item.ay ?? 0.7;
-    // мягкая тень под объектом
-    const [, , sw] = SPRITES[item.s];
-    const w = sw * SCALE * item.k;
-    oval(c, item.x + w * 0.04, item.y + w * 0.08, w * 0.4, w * 0.13, "rgba(86,88,170,0.2)");
-    draw(c, item.s, item.x, item.y, item.k, item.ax ?? 0.5, ay, item.flip);
-  }
-}
-
-export interface ValleyView {
-  x0: number;
-  y0: number;
-  x1: number;
-  y1: number;
-}
-
-/** Кешированная статика под едой и овечками. `px` - пикселей канвы на единицу мира. */
-export function drawValleyGround(ctx: C2D, v: ValleyCfg, world: number, view: ValleyView, px: number, lowFx: boolean) {
+/** Кешированная земля под едой и овечками. `px` - пикселей канвы на единицу мира. */
+export function drawValleyGround(ctx: Ctx, v: ValleyCfg, world: number, view: ValleyView, px: number, lowFx: boolean) {
   if (tilesFor !== v) {
     tiles.clear();
     tilesFor = v;
   }
-  if (!assetsReady()) {
-    ctx.fillStyle = "#c3c8fa";
-    ctx.fillRect(view.x0, view.y0, view.x1 - view.x0, view.y1 - view.y0);
-    return;
-  }
-  const steps = lowFx ? [0.4, 0.6] : [0.5, 0.75, 1, 1.25];
+  const steps = lowFx ? [0.5, 0.75] : [0.5, 0.75, 1, 1.5, 2];
   const res = steps.find((s) => s >= px) ?? steps[steps.length - 1];
   const first = (n: number) => Math.floor((Math.max(-MARGIN, n) + MARGIN) / TILE);
   const last = (n: number) => Math.floor((Math.min(world + MARGIN - 1, n) + MARGIN) / TILE);
@@ -712,7 +241,8 @@ export function drawValleyGround(ctx: C2D, v: ValleyCfg, world: number, view: Va
       let tile = tiles.get(key);
       if (tile) tiles.delete(key);
       else {
-        tile = makeCanvas(size, size);
+        tile = document.createElement("canvas");
+        tile.width = tile.height = size;
         const c = tile.getContext("2d")!;
         c.scale(size / TILE, size / TILE);
         c.translate(-x, -y);
@@ -724,7 +254,8 @@ export function drawValleyGround(ctx: C2D, v: ValleyCfg, world: number, view: Va
       ctx.drawImage(tile, x, y, TILE + 1, TILE + 1);
     }
   }
-  const limit = Math.max(MAX_TILES, shown);
+  // крупные тайлы тяжелее - держим их меньше
+  const limit = Math.max(res > 1 ? 9 : 16, shown);
   for (const key of tiles.keys()) {
     if (tiles.size <= limit) break;
     tiles.delete(key);
@@ -798,7 +329,7 @@ function trackCells(v: ValleyCfg, cells: Iterable<ValleyCell>, radiusOf: RadiusO
   }
 }
 
-function drawTrails(ctx: C2D, now: number) {
+function drawTrails(ctx: Ctx, now: number) {
   while (prints.length && now - prints[0].at > PRINT_MS) prints.shift();
   while (puffs.length && now - puffs[0].at > PUFF_MS) puffs.shift();
   ctx.lineCap = "round";
@@ -826,122 +357,204 @@ function drawTrails(ctx: C2D, now: number) {
   for (const p of puffs) {
     const k = (now - p.at) / PUFF_MS;
     ctx.globalAlpha = 1 - k;
-    dot(ctx, p.x + (p.vx * k * PUFF_MS) / 1000, p.y + (p.vy * k * PUFF_MS) / 1000, 3 + k * 4, "#f4f7ff");
+    oval(ctx, p.x + (p.vx * k * PUFF_MS) / 1000, p.y + (p.vy * k * PUFF_MS) / 1000, 3 + k * 4, 3 + k * 4, "#f4f7ff");
   }
   ctx.globalAlpha = 1;
 }
 
-// ---------- живые эффекты (под овечками) ----------
+// ---------- живые эффекты на земле (под едой и овечками) ----------
 
-/** Мягкое свечение спрайтом: вместо градиента на каждом кадре. */
+/** Мягкое свечение из кеша: без градиента на каждом кадре. */
 const halos = new Map<string, HTMLCanvasElement>();
 
-function drawHalo(c: C2D, x: number, y: number, r: number, rgb: string, a: number) {
-  let halo = halos.get(rgb);
-  if (!halo) {
-    halo = makeCanvas(64, 64);
-    glow(halo.getContext("2d")!, 32, 32, 32, rgb, 1);
-    halos.set(rgb, halo);
+function halo(c: Ctx, x: number, y: number, r: number, rgb: string, a: number) {
+  if (a <= 0.02) return;
+  let cv = halos.get(rgb);
+  if (!cv) {
+    cv = document.createElement("canvas");
+    cv.width = cv.height = 64;
+    glow(cv.getContext("2d")!, 32, 32, 32, rgb, 1);
+    halos.set(rgb, cv);
   }
-  c.globalAlpha = a;
-  c.drawImage(halo, x - r, y - r, r * 2, r * 2);
-  c.globalAlpha = 1;
+  const alpha = c.globalAlpha;
+  c.globalAlpha = alpha * a;
+  c.drawImage(cv, x - r, y - r, r * 2, r * 2);
+  c.globalAlpha = alpha;
 }
 
-/** Точка спрайта (доли ширины и высоты) в мире - для огоньков поверх нарисованных ламп. */
-function spot(name: SpriteName, x: number, y: number, k: number, ax: number, ay: number, fx: number, fy: number): [number, number] {
-  const [, , sw, sh] = SPRITES[name];
-  return [x + (fx - ax) * sw * SCALE * k, y + (fy - ay) * sh * SCALE * k];
-}
-
-/** Гирлянды и звезда большой ёлки - в долях спрайта. */
-const TREE_LIGHTS: [number, number][] = [
-  [0.43, 0.2], [0.51, 0.23], [0.6, 0.2], [0.33, 0.33], [0.43, 0.38], [0.55, 0.37], [0.66, 0.32],
-  [0.27, 0.48], [0.37, 0.54], [0.49, 0.55], [0.62, 0.52], [0.73, 0.46], [0.22, 0.62], [0.34, 0.69], [0.46, 0.72], [0.59, 0.71], [0.72, 0.65],
-];
-
-/** `time` - секунды, `now` - мс. */
-export function drawValleyLive(ctx: C2D, v: ValleyCfg, world: number, view: ValleyView, cells: Iterable<ValleyCell>, radiusOf: RadiusOf, time: number, now: number, lowFx: boolean, reduce: boolean) {
-  const d = decorOf(v, world);
-  const b = view;
-  const t = reduce ? 0 : time;
+/** Следы овечек и блики на льду. `time` - секунды, `now` - мс. */
+export function drawValleyLive(ctx: Ctx, v: ValleyCfg, view: ValleyView, cells: Iterable<ValleyCell>, radiusOf: RadiusOf, time: number, now: number, lowFx: boolean, reduce: boolean) {
   trackCells(v, cells, radiusOf, view, now, lowFx);
   drawTrails(ctx, now);
-  if (!assetsReady()) return;
+  if (reduce) return;
+  const count = lowFx ? 14 : 36;
+  ctx.strokeStyle = "#f2fcff";
+  ctx.lineCap = "round";
+  ctx.lineWidth = 3;
+  for (let i = 0; i < count; i++) {
+    // постоянные точки по кругу озера, каждая вспыхивает в своё время
+    const a = i * 2.39996;
+    const x = v.cx + Math.cos(a) * (v.islandR + 60 + ((i * 97) % 100) * 0.01 * (valleyShoreR(v, a) - v.islandR - 100));
+    const y = v.cy + Math.sin(a) * (v.islandR + 60 + ((i * 97) % 100) * 0.01 * (valleyShoreR(v, a) - v.islandR - 100));
+    if (x < view.x0 || x > view.x1 || y < view.y0 || y > view.y1 || valleyIciness(v, x, y) < 0.5) continue;
+    const k = Math.sin(time * 1.4 + i * 2.1);
+    if (k <= 0.3) continue;
+    const r = 16 * (k - 0.3);
+    ctx.globalAlpha = k;
+    ctx.beginPath();
+    ctx.moveTo(x - r, y);
+    ctx.lineTo(x + r, y);
+    ctx.moveTo(x, y - r);
+    ctx.lineTo(x, y + r);
+    ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+}
 
-  // ели качаются
-  for (const f of d.firs) {
-    if (!near(b, f.x, f.y, 260)) continue;
+// ---------- объекты (сортируются по глубине с овечками) ----------
+
+let flamePath: Path2D | null = null;
+
+/** Язык пламени высотой 100 с основанием в (0, 0). */
+function flame(): Path2D {
+  if (flamePath) return flamePath;
+  const p = new Path2D();
+  p.moveTo(0, 6);
+  p.bezierCurveTo(-44, 4, -42, -38, -18, -56);
+  p.bezierCurveTo(-18, -36, -8, -36, -6, -48);
+  p.bezierCurveTo(-8, -70, 4, -86, 12, -100);
+  p.bezierCurveTo(10, -74, 28, -66, 30, -46);
+  p.bezierCurveTo(38, -50, 36, -60, 34, -66);
+  p.bezierCurveTo(52, -36, 40, 4, 0, 6);
+  p.closePath();
+  flamePath = p;
+  return p;
+}
+
+function fire(ctx: Ctx, time: number) {
+  const layers: [string, number, number, number][] = [
+    ["#ff6a1f", 1, -10, 7.3],
+    ["#ffa52b", 0.74, 8, 9.1],
+    ["#ffe77a", 0.46, -2, 11.7],
+  ];
+  for (const [color, k, dx, speed] of layers) {
     ctx.save();
-    ctx.translate(f.x, f.y);
-    oval(ctx, 8, 14, 90 * f.k, 30 * f.k, "rgba(86,88,170,0.22)");
-    ctx.rotate(Math.sin(t * 1.1 + f.phase) * 0.018);
-    draw(ctx, f.s, 0, 0, f.k, 0.5, 0.9);
+    ctx.translate(dx, 8);
+    ctx.transform(1, 0, Math.sin(time * speed * 0.7 + dx) * 0.14, 1, 0, 0);
+    ctx.scale(k * (1 + Math.sin(time * speed) * 0.07), k * (1 + Math.sin(time * speed * 1.3 + 1) * 0.15));
+    ctx.fillStyle = color;
+    ctx.fill(flame());
     ctx.restore();
   }
+  for (let n = 0; n < 6; n++) {
+    const k = (time * 0.55 + n / 6) % 1;
+    const alpha = ctx.globalAlpha;
+    ctx.globalAlpha = alpha * (1 - k);
+    oval(ctx, Math.sin(n * 3 + time * 2) * 34 * (0.4 + k), -40 - k * 130, 3.5, 3.5, "#ffd45e");
+    ctx.globalAlpha = alpha;
+  }
+}
 
-  v.obstacles.forEach(([x, y, , kind], i) => {
-    const p = PLACE[kind];
-    if (!p || !near(b, x, y, 460)) return;
-    const at = (fx: number, fy: number) => spot(p.s, x, y, p.k, p.ax, p.ay, fx, fy);
-    if (kind === OB.tree) {
-      const [sx, sy] = at(0.51, 0.06);
-      drawHalo(ctx, sx, sy, 90, "255,225,130", 0.5 + 0.22 * Math.sin(t * 1.6));
-      TREE_LIGHTS.forEach(([fx, fy], n) => {
-        const [lx, ly] = at(fx, fy);
-        drawHalo(ctx, lx, ly, 26, "255,214,120", Math.max(0, 0.35 + 0.55 * Math.sin(t * 2.4 + n * 1.7)));
-      });
-    } else if (kind === OB.houseBig || kind === OB.houseMid || kind === OB.houseSmall) {
-      const [wx, wy] = at(kind === OB.houseBig ? 0.62 : 0.6, 0.66);
-      drawHalo(ctx, wx, wy, 80, "255,196,100", 0.28 + 0.1 * Math.sin(t * 1.3 + i));
-      if (kind !== OB.houseBig || lowFx) return;
-      // дым из трубы
-      const [cx, cy] = at(0.31, 0.06);
-      for (let n = 0; n < 4; n++) {
-        const k = (t * 0.22 + n / 4) % 1;
-        ctx.globalAlpha = (1 - k) * 0.6;
-        dot(ctx, cx + Math.sin(k * 5) * 16 + k * 40, cy - k * 150, 12 + k * 26, "#eef0ff");
-      }
-      ctx.globalAlpha = 1;
-    } else if (kind === OB.fire) {
-      const [fx, fy] = at(0.5, 0.36);
-      drawHalo(ctx, fx, fy, 200, "255,170,70", 0.34 + 0.12 * Math.sin(t * 9) * Math.sin(t * 5.3));
-      drawHalo(ctx, fx + Math.sin(t * 7) * 6, fy - 10, 70, "255,230,140", 0.45 + 0.25 * Math.sin(t * 11));
-      for (let n = 0; n < 5; n++) {
-        const k = (t * 0.6 + n / 5) % 1;
-        ctx.globalAlpha = 1 - k;
-        dot(ctx, fx + Math.sin(n * 3 + t * 2) * 40, fy - k * 130, 4, "#ffd45e");
-      }
-      ctx.globalAlpha = 1;
-    } else if (kind === OB.waterfall) {
-      for (let n = 0; n < 8; n++) {
-        const [lx, ly] = at(0.52 + Math.sin(n * 4.7) * 0.09, 0.08 + n * 0.08);
-        drawHalo(ctx, lx, ly, 30, "235,252,255", Math.max(0, Math.sin(t * 2.3 + n * 2.1)) * 0.8);
-      }
-    } else if (kind === OB.cave) {
-      for (const fx of [0.23, 0.69]) {
-        const [lx, ly] = at(fx, 0.56);
-        drawHalo(ctx, lx, ly, 60, "255,200,110", 0.4 + 0.15 * Math.sin(t * 3 + fx * 9));
-      }
+/** Один объект: кеш плюс живое - мерцание, свет, дым, пламя, струи. Ели покачиваются наклоном от основания. */
+function drawProp(ctx: Ctx, p: Prop, time: number, alpha: number, lowFx: boolean, reduce: boolean) {
+  const { s } = p;
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.translate(p.x, p.y);
+  if (p.sway && !reduce) ctx.transform(1, 0, Math.sin(time * 1.1 + p.seed) * p.sway, 1, 0, 0);
+  ctx.scale(p.k, p.k);
+  ctx.drawImage(s.cv, -s.ax, -s.ay, s.w, s.h);
+  const t = reduce ? 0 : time;
+  s.lamps.forEach(([x, y, r], i) => halo(ctx, x, y, r, p.type === "crystal" ? "150,235,255" : "255,200,110", 0.2 + 0.12 * Math.sin(t * 2.1 + p.seed + i)));
+  if (!lowFx) s.bulbs.forEach(([x, y, r], i) => halo(ctx, x, y, r, "255,235,160", Math.sin(t * 2.6 + i * 1.7 + p.seed) * 0.85));
+  if (s.star) halo(ctx, s.star[0], s.star[1], 110, "255,230,140", 0.4 + 0.25 * Math.sin(t * 1.7));
+  if (p.type === "fire") fire(ctx, t);
+  else if (p.type === "waterfall") {
+    ctx.strokeStyle = "rgba(255,255,255,0.75)";
+    ctx.lineCap = "round";
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    for (let n = 0; n < (lowFx ? 6 : 14); n++) {
+      const k = (t * 0.8 + n * 0.377) % 1;
+      const x = ((n * 37) % 112) - 56;
+      const y = -220 + k * 240;
+      ctx.moveTo(x, y);
+      ctx.lineTo(x * 1.03, y + 28);
     }
-  });
+    ctx.stroke();
+    for (let n = 0; n < 6; n++) {
+      const k = (t * 0.6 + n / 6) % 1;
+      ctx.globalAlpha = alpha * (1 - k) * 0.8;
+      oval(ctx, -80 + n * 32, 52 - k * 24, 8 + k * 16, 6 + k * 10, "#ffffff");
+    }
+    ctx.globalAlpha = alpha;
+  }
+  if (s.smoke && !lowFx) {
+    for (let n = 0; n < 4; n++) {
+      const k = (t * 0.2 + n / 4 + p.seed) % 1;
+      ctx.globalAlpha = alpha * Math.min(1, k * 5) * (1 - k) * 0.75;
+      const x = s.smoke[0] + Math.sin(k * 5 + p.seed) * 16 + k * 46;
+      const y = s.smoke[1] - k * 160;
+      const r = 12 + k * 26;
+      oval(ctx, x, y, r, r * 0.86, "#eef0ff");
+      oval(ctx, x - r * 0.25, y - r * 0.25, r * 0.55, r * 0.48, "#ffffff");
+    }
+  }
+  ctx.restore();
+}
 
-  // фонари мостов
-  const bm = bridgeMid(v) * Math.SQRT1_2;
-  BRIDGES.forEach((br, i) => {
-    const x = v.cx + br.dx * bm;
-    const y = v.cy + br.dy * bm;
-    if (near(b, x, y, 260)) drawHalo(ctx, x, y - 30, 170, "255,205,130", 0.14 + 0.05 * Math.sin(t * 1.8 + i));
-  });
-  for (const item of d.items) {
-    if (!item.s.startsWith("crystal") || !near(b, item.x, item.y, 200)) continue;
-    drawHalo(ctx, item.x, item.y - 40, 90, "150,235,255", Math.max(0, Math.sin(t * 1.5 + item.x)) * 0.6);
+/** Объекты текущего кадра, которые должны закрыть овечек (заполняет проход «позади»). */
+const front: { p: Prop; alpha: number }[] = [];
+
+const bounds = (p: Prop) => ({
+  x0: p.x - (p.s.ax - p.s.w * 0.16) * p.k,
+  x1: p.x + (p.s.w * 0.84 - p.s.ax) * p.k,
+  y0: p.y - (p.s.ay - p.s.h * 0.16) * p.k,
+  y1: p.y + (p.s.h * 0.84 - p.s.ay) * p.k,
+});
+
+/**
+ * Два прохода за кадр. `over = false` (до овечек) рисует всё, что стоит позади них, и откладывает остальное;
+ * `over = true` (после овечек) дорисовывает отложенное. Заслоняющий овечку объект становится полупрозрачным.
+ */
+export function drawValleyObjects(ctx: Ctx, v: ValleyCfg, view: ValleyView, cells: readonly ValleyCell[], radiusOf: RadiusOf, time: number, over: boolean, lowFx: boolean, reduce: boolean) {
+  if (over) {
+    for (const { p, alpha } of front) drawProp(ctx, p, time, alpha, lowFx, reduce);
+    return;
+  }
+  front.length = 0;
+  const raised: ReturnType<typeof bounds>[] = [];
+  for (const p of sceneOf(v)) {
+    const b = bounds(p);
+    if (b.x1 < view.x0 - 150 || b.x0 > view.x1 + 150 || b.y1 < view.y0 - 150 || b.y0 > view.y1 + 150) continue;
+    let covers = false;
+    let alpha = 1;
+    if (p.base !== null) {
+      for (const c of cells) {
+        if (c.y >= p.base) continue;
+        const r = radiusOf(c.mass);
+        const dx = c.x - Math.max(b.x0, Math.min(b.x1, c.x));
+        const dy = c.y - Math.max(b.y0, Math.min(b.y1, c.y));
+        if (dx * dx + dy * dy >= r * r * 0.8) continue;
+        covers = true;
+        if (dx === 0 && dy === 0) {
+          alpha = 0.5;
+          break;
+        }
+      }
+      // стоящий перед уже поднятым объектом тоже рисуется после овечек, иначе нарушится порядок
+      covers ||= raised.some((o) => o.x0 < b.x1 && o.x1 > b.x0 && o.y0 < b.y1 && o.y1 > b.y0);
+    }
+    if (covers) {
+      front.push({ p, alpha });
+      raised.push(b);
+    } else drawProp(ctx, p, time, 1, lowFx, reduce);
   }
 }
 
 // ---------- снегопад (в координатах экрана) ----------
 
-export function drawValleySky(ctx: C2D, W: number, H: number, time: number, lowFx: boolean, reduce: boolean) {
+export function drawValleySky(ctx: Ctx, W: number, H: number, time: number, lowFx: boolean, reduce: boolean) {
   if (reduce) return;
   const count = Math.min(lowFx ? 35 : 90, Math.round((W * H) / 9000));
   ctx.fillStyle = "rgba(255,255,255,0.9)";
@@ -959,7 +572,7 @@ export function drawValleySky(ctx: C2D, W: number, H: number, time: number, lowF
 
 // ---------- миникарта и картинка для карточки ----------
 
-export function drawValleyMinimap(ctx: C2D, v: ValleyCfg, size: number, world: number) {
+export function drawValleyMinimap(ctx: Ctx, v: ValleyCfg, size: number, world: number) {
   const k = size / world;
   ctx.save();
   ctx.scale(k, k);
@@ -973,16 +586,17 @@ export function drawValleyMinimap(ctx: C2D, v: ValleyCfg, size: number, world: n
   ctx.lineWidth = v.bridgeHalf * 1.4;
   const from = v.islandR * Math.SQRT1_2;
   const to = valleyShoreR(v, Math.PI / 4) * Math.SQRT1_2;
-  for (const br of BRIDGES) {
+  for (const [sx, sy] of BRIDGE_DIRS) {
     ctx.beginPath();
-    ctx.moveTo(v.cx + br.dx * from, v.cy + br.dy * from);
-    ctx.lineTo(v.cx + br.dx * to, v.cy + br.dy * to);
+    ctx.moveTo(v.cx + sx * from, v.cy + sy * from);
+    ctx.lineTo(v.cx + sx * to, v.cy + sy * to);
     ctx.stroke();
   }
   ctx.restore();
   for (const [x, y, r, kind] of v.obstacles) {
     const color = kind === OB.tree ? "#2f7560" : kind === OB.fire ? "#ff9a40" : kind === OB.houseBig || kind === OB.houseMid || kind === OB.houseSmall || kind === OB.tent ? "#c5566e" : "#59619c";
-    dot(ctx, x * k, y * k, Math.max(1.5, r * k), color);
+    const size2 = Math.max(1.5, r * k);
+    oval(ctx, x * k, y * k, size2, size2, color);
   }
 }
 
@@ -1016,30 +630,32 @@ export const VALLEY_PREVIEW: ValleyCfg = {
     [3130, 2640, 80, 12],
     [2430, 2420, 45, 6],
   ],
+  scenery: [
+    [1900, 150, 13, 1.3], [760, 170, 0, 1.17], [1620, 180, 0, 1.06], [2650, 190, 3, 0.8], [180, 200, 1, 1.07], [1795, 275, 1, 0.78],
+    [355, 295, 2, 0.83], [2020, 300, 2, 1.02], [1250, 430, 4, 1.1], [2480, 560, 13, 0.9], [1700, 580, 14, 0.95], [2150, 620, 1, 1.07],
+    [3300, 620, 13, 1.15], [800, 640, 9, 0.9], [1300, 640, 0, 1.06], [2325, 715, 2, 0.81], [250, 720, 15, 0.8], [1000, 830, 4, 1],
+    [2720, 990, 4, 1], [520, 1150, 4, 0.95], [240, 1270, 7, 1], [430, 1330, 7, 1], [630, 1340, 14, 1], [150, 1420, 8, 1.1],
+    [3250, 1430, 8, 1.1], [3260, 1620, 3, 0.85], [2320, 1750, 4, 0.9], [560, 1760, 14, 0.85], [355, 1845, 1, 0.88], [130, 1900, 13, 1],
+    [2860, 1900, 14, 0.9], [3220, 1900, 0, 1.11], [2583, 2099, 1, 1.18], [210, 2150, 2, 1.13], [3050, 2280, 7, 0.95], [2792, 2286, 1, 0.82],
+    [3230, 2350, 7, 0.95], [610, 2460, 9, 0.95], [2621, 2514, 0, 1.18], [2240, 2595, 0, 0.92], [930, 2640, 10, 1], [2926, 2673, 2, 0.88],
+    [2629, 2798, 2, 0.94], [2396, 2823, 2, 1.11], [1150, 2830, 2, 1.14], [1700, 2860, 14, 0.9], [3174, 2890, 1, 0.93], [170, 2900, 3, 0.9],
+    [950, 2900, 12, 1], [1325, 2925, 0, 0.79], [620, 2930, 11, 1], [2050, 2930, 1, 1.08], [2505, 3022, 0, 0.85], [2225, 3025, 2, 0.83],
+    [2875, 3085, 2, 1.13], [1350, 3120, 3, 0.6], [250, 3180, 0, 1.12], [3109, 3198, 0, 0.92], [1330, 3240, 6, 1], [1700, 3240, 4, 1],
+    [2250, 3240, 7, 1], [1520, 3250, 5, 1], [2060, 3250, 5, 1], [425, 3275, 1, 0.86], [2580, 3280, 13, 1.2], [1010, 3290, 13, 1.2],
+    [2892, 3326, 1, 1.21],
+  ],
   forest: { x: 2720, y: 2720, r: 560 },
 };
 
-/** Настоящая картинка карты (тем же рисовальщиком, что и в игре). Дорисуется, когда загрузится атлас. */
+/** Настоящая картинка карты (тем же рисовальщиком, что и в игре). */
 export function paintValleyPreview(canvas: HTMLCanvasElement) {
   const c = canvas.getContext("2d");
   if (!c) return;
   const v = VALLEY_PREVIEW;
   const world = 3400;
-  const paint = () => {
-    const scale = Math.max(canvas.width, canvas.height) / (world + 200);
-    c.setTransform(scale, 0, 0, scale, (canvas.width - world * scale) / 2, (canvas.height - world * scale) / 2);
-    paintStatic(c, v, world, { x0: -300, y0: -300, x1: world + 300, y1: world + 300 });
-    for (const f of decorOf(v, world).firs) draw(c, f.s, f.x, f.y, f.k, 0.5, 0.9);
-    c.setTransform(1, 0, 0, 1, 0, 0);
-  };
-  if (assetsReady()) {
-    paint();
-    return;
-  }
-  const done = () => {
-    if (!assetsReady()) return;
-    waiting.delete(done);
-    paint();
-  };
-  waiting.add(done);
+  const scale = Math.max(canvas.width, canvas.height) / (world + 200);
+  c.setTransform(scale, 0, 0, scale, (canvas.width - world * scale) / 2, (canvas.height - world * scale) / 2);
+  paintStatic(c, v, world, { x0: -300, y0: -300, x1: world + 300, y1: world + 300 });
+  for (const p of sceneOf(v)) drawProp(c, p, 0, 1, false, true);
+  c.setTransform(1, 0, 0, 1, 0, 0);
 }

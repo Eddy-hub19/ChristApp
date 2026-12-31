@@ -30,6 +30,8 @@ export interface ValleyCfg {
   pushCap: number;
   pushK: number;
   obstacles: readonly ValleyObstacle[];
+  /** Декор без столкновений: [x, y, вид (VALLEY_SCENERY), масштаб]. Рисует клиент, под ним не появляется еда. */
+  scenery: readonly (readonly [number, number, number, number])[];
   /** Заснеженный лес: половина кустов-ёлок растёт здесь. */
   forest: { x: number; y: number; r: number };
 }
@@ -94,6 +96,35 @@ export function valleyPushOut(v: ValleyCfg, c: GlideBody, radius: number): void 
 /** Точка занята препятствием (с запасом margin): там не появляются еда, бонусы, овечки и кусты. */
 export function valleyBlocked(v: ValleyCfg, x: number, y: number, margin: number): boolean {
   return v.obstacles.some(([ox, oy, or]) => Math.hypot(x - ox, y - oy) < or + margin);
+}
+
+// ---------- что закрывает декор (там не кладём еду) ----------
+
+/** Круг [dx, dy, r] картинки относительно точки объекта. Индекс - вид препятствия (VALLEY_OBSTACLE). */
+const OBSTACLE_COVER: readonly (readonly [number, number, number])[] = [
+  [0, -110, 250], [0, -80, 240], [0, -60, 290], [0, -30, 140], [0, -20, 130], [0, 0, 100], [0, -50, 90],
+  [0, -60, 190], [0, -50, 160], [0, -50, 230], [0, -50, 190], [0, -50, 90], [0, -20, 120],
+];
+
+/** Виды декора: 0-2 ели, скала, фонарь, 5-7 забор, знамя, бочки, 10-11 брёвна, пень, кристалл, остролист, подарки. */
+export const VALLEY_SCENERY: readonly (readonly [number, number, number])[] = [
+  [0, -90, 110], [0, -70, 100], [0, -120, 125], [0, -20, 110], [0, -80, 60], [0, -30, 100], [0, -30, 100], [0, -30, 100],
+  [0, -80, 75], [0, -20, 70], [0, 0, 70], [0, 0, 70], [0, 0, 45], [0, -40, 75], [0, 0, 55], [0, -20, 80],
+];
+
+/** Еда здесь окажется под крышей, кроной, перилами или в горах у края поля. */
+export function valleyCovered(v: ValleyCfg, x: number, y: number, world: number): boolean {
+  if (x < 130 || y < 130 || x > world - 130 || y > world - 130) return true;
+  const under = (ox: number, oy: number, cover: readonly [number, number, number] | undefined, k: number) =>
+    cover !== undefined && Math.hypot(x - ox - cover[0] * k, y - oy - cover[1] * k) < cover[2] * k + 20;
+  if (v.obstacles.some(([ox, oy, , kind]) => under(ox, oy, OBSTACLE_COVER[kind], 1))) return true;
+  if (v.scenery.some(([ox, oy, kind, k]) => under(ox, oy, VALLEY_SCENERY[kind], k))) return true;
+  // полосы перил четырёх мостов
+  const dx = x - v.cx;
+  const dy = y - v.cy;
+  const d = Math.hypot(dx, dy);
+  const rail = Math.abs(Math.min(Math.abs(dx - dy), Math.abs(dx + dy)) * Math.SQRT1_2 - v.bridgeHalf);
+  return rail < 40 && d > v.islandR - 70 && d < valleyShoreR(v, Math.PI / 4) + 80;
 }
 
 // ---------- доступность карты (админка, AppSetting `flockFrostValley`) ----------

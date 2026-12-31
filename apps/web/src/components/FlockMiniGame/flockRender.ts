@@ -15,7 +15,7 @@ import { isBossSkin, MONSTER_SKIN } from "./flockSkins";
 import { drawPipeEffects, drawWindOverlay } from "./flockWeather";
 import { SNOW_FX_MS, drawCottageSmoke, drawSnowBalls, drawSnowField, drawSnowFx, drawSnowMinimap, drawSnowShots, drawSnowfall } from "./flockSnow";
 import { drawTreasureDecor, drawTreasureMinimap, drawTreasureWorld, drawSharkFin, drawWaterGlow, drawWaterWarning, twDistanceToWater, twInWater } from "./flockTreasure";
-import { drawValleyGround, drawValleyLive, drawValleyMinimap, drawValleySky, releaseValley, valleyFoodSprite, drawValleyBush } from "./flockValley";
+import { drawValleyGround, drawValleyLive, drawValleyMinimap, drawValleySky, releaseValley, valleyFoodSprite, drawValleyBush, drawValleyObjects } from "./flockValley";
 import { drawIceMinimap, paintIceCracks, paintIceRink } from "./flockIce";
 import { CANDY_MAP_ID, JELLY_KINDS, drawCandyMinimap, drawRiverMinimap, paintChocolateTile, paintGiantCandy, paintCandyZone, paintCookie } from "./flockCandy";
 import { BONUS_WORLD_SIZE, BOSS_MARK_COLOR, THORN_SPRITE_FILL, bonusFullSprite, drawCreatureCached, drawDigits, nameSprite, pastureTile, sunlightPattern, prefersReducedMotion, phraseBubbleSprite, STAR_WORLD_R, lollipopSprite, starShadowSprite, starSprite, starTailSprite, thornSprite, type ThornKind } from "./flockSprites";
@@ -669,7 +669,7 @@ export function drawScene(ctx: CanvasRenderingContext2D, m: FlockModel, o: DrawO
   if (m.snow) drawSnowField(ctx, m.snow, x0, x1, y0, y1, scale);
   // «Снежный Вифлеем»: улочки и пещера с яслями лежат на земле под огоньками и клетками
   if (m.cfg.map === BETHLEHEM_MAP_ID) drawBethlehemGround(ctx, world, x0, x1, y0, y1);
-  if (valley) drawValleyLive(ctx, valley, world, { x0, y0, x1, y1 }, m.cells.values(), (mass) => m.radiusOf(mass), o.time, m.localNow, Boolean(o.lowFx), prefersReducedMotion());
+  if (valley) drawValleyLive(ctx, valley, { x0, y0, x1, y1 }, m.cells.values(), (mass) => m.radiusOf(mass), o.time, m.localNow, Boolean(o.lowFx), prefersReducedMotion());
   // калюжі «Дощу» лежать на землі під їжею й клітинами
   drawPuddles(ctx, m, x0, x1, y0, y1);
   drawCircleZone(ctx, m, world, scale, o.time);
@@ -831,6 +831,8 @@ export function drawScene(ctx: CanvasRenderingContext2D, m: FlockModel, o: DrawO
   const drawnUnder: boolean[] = [];
   if (castleMode) drawTeamRings(ctx, m, VISIBLE, scale);
   const myTeam = m.myTeam();
+  // «Рождественская история»: декор позади овечек (стоящий перед ними - после)
+  if (valley) drawValleyObjects(ctx, valley, { x0, y0, x1, y1 }, VISIBLE, (mass) => m.radiusOf(mass), o.time, false, Boolean(o.lowFx), prefersReducedMotion());
   for (let i = 0; i < VISIBLE.length; i++) {
     // у «Замках» свої й союзники малюються поверх кущів (від ворогів ховає сервер)
     drawnUnder[i] = hidden(VISIBLE[i]) && !(castleMode && m.teams.get(VISIBLE[i].pid) === myTeam);
@@ -841,7 +843,10 @@ export function drawScene(ctx: CanvasRenderingContext2D, m: FlockModel, o: DrawO
     const tr = m.radiusOf(t.mass);
     if (t.x < x0 - tr || t.x > x1 + tr || t.y < y0 - tr || t.y > y1 + tr) continue;
     // «Рождественская история»: укрытия - ели из атласа карты
-    if (m.cfg.valley && drawValleyBush(ctx, t.x, t.y, tr, t.id)) continue;
+    if (m.cfg.valley) {
+      drawValleyBush(ctx, t.x, t.y, tr, t.id, prefersReducedMotion() ? 0 : o.time);
+      continue;
+    }
     const sz = (tr / THORN_SPRITE_FILL) * 1.0;
     // мармеладні зарості: колір за id куща (детерміновано), решта карт - один вид на карту
     const kindOf: ThornKind = jelly ? JELLY_KINDS[t.id % JELLY_KINDS.length] : thornKind;
@@ -857,6 +862,7 @@ export function drawScene(ctx: CanvasRenderingContext2D, m: FlockModel, o: DrawO
     ctx.restore();
   }
   for (let i = 0; i < VISIBLE.length; i++) if (!drawnUnder[i]) drawCell(ctx, m, VISIBLE[i], o, scale);
+  if (valley) drawValleyObjects(ctx, valley, { x0, y0, x1, y1 }, VISIBLE, (mass) => m.radiusOf(mass), o.time, true, Boolean(o.lowFx), prefersReducedMotion());
   // «Снежная деревня»: дымок из труб, снежки в полёте и брызги попаданий поверх клеток
   if (m.cfg.castle?.fight) {
     drawSnowShots(ctx, m.snowShots.values(), m.localNow, SNOW_BALL_R);
