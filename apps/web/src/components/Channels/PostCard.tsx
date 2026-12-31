@@ -4,6 +4,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Bookmark, Eye, Flag, Lock, MessageCircle, Music, Pause, Pencil, Pin, PinOff, Play, SmilePlus, Trash2, Users } from "lucide-react";
 import { channelKeys, channelsFetch, mediaUrl, REACTIONS, type Attachment, type ChannelPost } from "@/lib/channels/api";
 import { useChannelAudio } from "@/lib/channels/hooks";
+import ImageViewer from "@/components/ImageViewer/ImageViewer";
 import SongCard from "@/components/Songs/SongCard";
 import Comments from "./Comments";
 import ChannelShare from "./ChannelShare";
@@ -39,6 +40,7 @@ export default function PostCard({ post, channelTitle, username, channelId, memb
   const [picking, setPicking] = useState(false);
   const [talking, setTalking] = useState(false);
   const [showReactors, setShowReactors] = useState(false);
+  const [viewing, setViewing] = useState<number | null>(null);
   const save = useMutation({
     mutationFn: () => channelsFetch(`/posts/${post.id}/save`, "POST", { saved: !post.saved }),
     onSettled: () => queryClient.invalidateQueries({ queryKey: channelKeys.all }),
@@ -113,13 +115,21 @@ export default function PostCard({ post, channelTitle, username, channelId, memb
           ) : null}
           {gallery.length ? (
             <div className={s.gallery} data-count={Math.min(gallery.length, 4)}>
-              {gallery.map((a) => (
-                <a key={a.assetId} href={mediaUrl(a.url)} target="_blank" rel="noreferrer">
+              {gallery.map((a, i) => (
+                <button key={a.assetId} type="button" onClick={() => setViewing(i)} aria-label={t("openPhoto", { n: i + 1 })}>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={mediaUrl(a.url)} alt="" loading="lazy" />
-                </a>
+                </button>
               ))}
             </div>
+          ) : null}
+          {viewing !== null ? (
+            <ImageViewer
+              images={gallery.map((a) => ({ id: a.assetId, src: mediaUrl(a.url)!, fileName: `christapp-${a.assetId}.jpg` }))}
+              index={viewing}
+              onIndexChange={setViewing}
+              onClose={() => setViewing(null)}
+            />
           ) : null}
           {extraTracks.map((a) => {
             const playing = audio.isPlaying(a.assetId);
