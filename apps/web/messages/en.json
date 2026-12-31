@@ -2662,7 +2662,11 @@
     "snowvillage": {
       "mapSub": "Snow slows you, trails stay. Throw snowballs: up to {n} in your pocket, F"
     },
+    "frostvalley": {
+      "mapSub": "The lake is slippery - brake early, bridges are safer"
+    },
     "mapNames": {
+      "frostvalley": "Frost Valley",
       "meadow": "Summer meadow",
       "grove": "Autumn grove",
       "frost": "Winter frost",

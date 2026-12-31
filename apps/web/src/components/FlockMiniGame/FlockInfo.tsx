@@ -12,6 +12,23 @@ import { WHATS_NEW } from "./flockWhatsNewData";
 import { latestVersion } from "./flockWhatsNewLogic";
 import FlockSheet from "./FlockSheet";
 import styles from "./FlockInfo.module.scss";
+import { paintValleyPreview } from "./flockValley";
+
+/** Карточка «Морозной долины»: настоящая картинка карты. */
+function ValleyPicture({ label }: { label: string }) {
+  return (
+    <canvas
+      ref={(canvas) => {
+        if (canvas) paintValleyPreview(canvas);
+      }}
+      width={640}
+      height={420}
+      role="img"
+      aria-label={label}
+      style={{ width: "100%", height: "auto", borderRadius: 12, margin: "6px 0" }}
+    />
+  );
+}
 
 type Props = {
   game?: FlockGameConfig;
@@ -89,6 +106,7 @@ export default function FlockInfo({ game, coliseum, seenBefore, onUpdatesViewed,
         <span className={styles.entryText}>
           {tag ? <span className={styles.tag}>{tag}</span> : null}
           <strong>{v.title}</strong>
+          {e.picture === "frostvalley" ? <ValleyPicture label={v.title} /> : null}
           <span>{v.text}</span>
           {e.id === "coliseum" && coliseum ? <strong>{t("coliseum.progress", { n: coliseum.toSkin, per: coliseum.perSkin })}</strong> : null}
         </span>

@@ -12,7 +12,7 @@ import { track } from "@/lib/analytics";
 
 const PREFIX = "christapp:flock:sound";
 const MAX_VOICES = 8;
-const MAX_LOOPS = 3;
+const MAX_LOOPS = 4;
 const NOISE_SECONDS = 2;
 
 export interface FlockSoundSettings {

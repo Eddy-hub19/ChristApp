@@ -32,6 +32,8 @@ export interface InfoEntry {
   params?: Record<string, InfoParam>;
   /** Показывать запись, только если этот флаг из config.game строго true (карта/событие/режим сейчас есть в игре); пока конфиг не загружен - скрыта. */
   show?: string;
+  /** Настоящая картинка карты в карточке (рисуется тем же кодом, что и игра). */
+  picture?: "frostvalley";
   /** Показывать запись, только если это число/флаг из config.game не равен false (пока профиль не загружен - показываем). Нужно, чтобы выключенная в конфиге карта или бонус не описывались. */
   when?: string;
 }
@@ -729,6 +731,18 @@ export const INFO_SECTIONS: InfoSection[] = [
         },
         params: { n: { path: "bethlehem.shepherds" } },
         show: "maps.bethlehem",
+      },
+      {
+        id: "frostvalley",
+        icon: "leaf",
+        picture: "frostvalley",
+        title: { ua: "Морозна долина", ru: "Морозная долина", en: "Frost Valley" },
+        text: {
+          ua: "Різдвяне село в горах під північним сяйвом. Замерзле озеро ковзає: розганяйся й гальмуй заздалегідь, мостами - без ковзання. Ялинка, будиночки та скелі непрохідні, ялинки-кущі ховають. Замість трави - мандарини, пряники й цукерки.",
+          ru: "Рождественская деревня в горах под северным сиянием. Замёрзшее озеро скользит: разгоняйся и тормози заранее, по мостам - без скольжения. Ёлка, домики и скалы непроходимы, ели-кусты прячут. Вместо травы - мандарины, пряники и конфеты.",
+          en: "A Christmas village in the mountains under the northern lights. The frozen lake is slippery: speed up and brake early; bridges don't slide. The great tree, houses and rocks are solid, fir bushes hide you. Food: tangerines, gingerbread and sweets.",
+        },
+        show: "maps.frostvalley",
       },
       {
         id: "snowvillage",

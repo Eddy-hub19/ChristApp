@@ -40,10 +40,13 @@ const SNOWVILLAGE: Partial<Theme> = { bg: "#e6eff9", bgOut: "#9fb6cf", grid: "rg
 const BETHLEHEM: Partial<Theme> = { bg: "#dfe9f6", bgOut: "#0a1228", grid: "rgba(110,150,210,0.08)", tuft: "rgba(255,255,255,0.65)" };
 // «Снежки»: белый снег с голубой тенью (ледяные замки и сугробы рисует flockSnowFight.ts)
 const SNOWFIGHT: Partial<Theme> = { bg: "#eaf3fc", bgOut: "#9db8d4", grid: "rgba(120,160,205,0.12)", tuft: "rgba(255,255,255,0.75)" };
+// «Морозная долина»: ночной снег, холодный синий с фиолетовым (всю карту рисует flockValley.ts)
+const VALLEY: Partial<Theme> = { bg: "#c3d0f4", bgOut: "#2b3270", grid: "rgba(110,120,200,0.08)", tuft: "rgba(255,255,255,0.6)" };
 const VOLCANO: Partial<Theme> = { bg: "#2b2124", bgOut: "#1d1415", grid: "rgba(255,120,50,0.07)", tuft: "rgba(255,150,60,0.2)" };
 
 /** Для карт 1-3 палитра одна на обидві теми застосунку: вигляд карти не залежить від світлої/темної теми. */
 export const MAP_PALETTES: Record<number, { light: Partial<Theme>; dark: Partial<Theme> }> = {
+  16: { light: VALLEY, dark: VALLEY },
   // 1: осінній гай: тепла бура земля, опале листя (кущі купками)
   1: { light: AUTUMN, dark: AUTUMN },
   // 2: засніжене поле

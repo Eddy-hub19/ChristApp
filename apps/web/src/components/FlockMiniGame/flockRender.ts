@@ -15,6 +15,7 @@ import { isBossSkin, MONSTER_SKIN } from "./flockSkins";
 import { drawPipeEffects, drawWindOverlay } from "./flockWeather";
 import { SNOW_FX_MS, drawCottageSmoke, drawSnowBalls, drawSnowField, drawSnowFx, drawSnowMinimap, drawSnowShots, drawSnowfall } from "./flockSnow";
 import { drawTreasureDecor, drawTreasureMinimap, drawTreasureWorld, drawSharkFin, drawWaterGlow, drawWaterWarning, twDistanceToWater, twInWater } from "./flockTreasure";
+import { drawValleyGround, drawValleyLive, drawValleyMinimap, drawValleySky, releaseValley, valleyFoodSprite } from "./flockValley";
 import { drawIceMinimap, paintIceCracks, paintIceRink } from "./flockIce";
 import { CANDY_MAP_ID, JELLY_KINDS, drawCandyMinimap, drawRiverMinimap, paintChocolateTile, paintGiantCandy, paintCandyZone, paintCookie } from "./flockCandy";
 import { BONUS_WORLD_SIZE, BOSS_MARK_COLOR, THORN_SPRITE_FILL, bonusFullSprite, drawCreatureCached, drawDigits, nameSprite, pastureTile, sunlightPattern, prefersReducedMotion, phraseBubbleSprite, STAR_WORLD_R, lollipopSprite, starShadowSprite, starSprite, starTailSprite, thornSprite, type ThornKind } from "./flockSprites";
@@ -624,7 +625,11 @@ export function drawScene(ctx: CanvasRenderingContext2D, m: FlockModel, o: DrawO
     ctx.fillStyle = "#0c0f1e";
     ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
   }
-  if (!sky && !col && !terraces && !maze && !raceWait) {
+  // «Морозная долина»: вся статика (земля, озеро, дома, замок) из кешированных тайлов
+  const valley = m.cfg.valley;
+  if (valley) drawValleyGround(ctx, valley, world, { x0, y0, x1, y1 }, scale * dpr, Boolean(o.lowFx));
+  else releaseValley();
+  if (!sky && !col && !terraces && !maze && !raceWait && !valley) {
     ctx.fillStyle = pastureTile(ctx, theme, scale * dpr, groundOf(m.cfg.map)) ?? theme.bg;
     ctx.fillRect(0, 0, world, world);
   }
@@ -641,7 +646,7 @@ export function drawScene(ctx: CanvasRenderingContext2D, m: FlockModel, o: DrawO
   // межа світу (на «Небі» - хмарний бордюр)
   if (!sky && !col) ctx.strokeStyle = theme.dark ? "rgba(200,255,200,0.35)" : "rgba(60,100,40,0.55)";
   ctx.lineWidth = 6 / scale;
-  if (!sky && !col && !m.cfg.treasure && !terraces && !maze && !raceWait) ctx.strokeRect(0, 0, world, world);
+  if (!sky && !col && !m.cfg.treasure && !terraces && !maze && !raceWait && !valley) ctx.strokeRect(0, 0, world, world);
   // лава: річка з кешованих тайлів (одна фаза мерехтіння), береги й мости
   if (m.cfg.lava) drawLava(ctx, m.cfg.lava, x0, x1, y0, y1, o.time, scale * dpr, world);
   // «Замки»: ріка з мостами, декор, зони баз і замки
@@ -650,7 +655,7 @@ export function drawScene(ctx: CanvasRenderingContext2D, m: FlockModel, o: DrawO
   if (maze) drawMazeWorld(ctx, maze, x0, x1, y0, y1, scale * dpr, o.time);
   // загорожа за межею поля (кешований тайл, лише видима частина)
   if (sky) drawCloudBorder(ctx, world, x0, x1, y0, y1, scale * dpr);
-  else if (!col && !m.cfg.treasure && !terraces && !maze && !raceWait) drawFence(ctx, fenceStyleOf(m.cfg.map), world, x0, x1, y0, y1, scale * dpr, m.cfg.candy?.river);
+  else if (!col && !m.cfg.treasure && !terraces && !maze && !raceWait && !valley) drawFence(ctx, fenceStyleOf(m.cfg.map), world, x0, x1, y0, y1, scale * dpr, m.cfg.candy?.river);
   // «Цукеркова країна»: карамельні калюжі й липка карамель лежать на землі під їжею й клітинами
   // «Острів скарбів»: вода, береги, річка, мости й декор на піску (загорожі нема: межу задає вода)
   if (m.cfg.treasure) {
@@ -664,6 +669,7 @@ export function drawScene(ctx: CanvasRenderingContext2D, m: FlockModel, o: DrawO
   if (m.snow) drawSnowField(ctx, m.snow, x0, x1, y0, y1, scale);
   // «Снежный Вифлеем»: улочки и пещера с яслями лежат на земле под огоньками и клетками
   if (m.cfg.map === BETHLEHEM_MAP_ID) drawBethlehemGround(ctx, world, x0, x1, y0, y1);
+  if (valley) drawValleyLive(ctx, valley, world, { x0, y0, x1, y1 }, m.cells.values(), (mass) => m.radiusOf(mass), o.time, m.localNow, Boolean(o.lowFx), prefersReducedMotion());
   // калюжі «Дощу» лежать на землі під їжею й клітинами
   drawPuddles(ctx, m, x0, x1, y0, y1);
   drawCircleZone(ctx, m, world, scale, o.time);
@@ -681,7 +687,10 @@ export function drawScene(ctx: CanvasRenderingContext2D, m: FlockModel, o: DrawO
     const s = far ? fsz : fsz * (1 + Math.sin(o.time * 2 + f.id) * 0.06);
     // шерсть трохи більша за траву: це зрізана маса, її видно
     const sz = f.kind === 3 ? s * 1.5 : f.kind === 4 ? s * 1.7 : f.kind === 5 ? s * 2.2 : s;
-    ctx.drawImage(sprites[f.kind] ?? sprites[0], f.x - sz / 2, f.y - sz / 2, sz, sz);
+    // «Морозная долина»: праздничные угощения (6 видов), чуть крупнее - чтобы читались на снегу и льду
+    const festive = valley && f.kind < 3;
+    const size = festive ? sz * 1.3 : sz;
+    ctx.drawImage(festive ? valleyFoodSprite(f.kind + 3 * (f.id & 1)) : (sprites[f.kind] ?? sprites[0]), f.x - size / 2, f.y - size / 2, size, size);
     if (o.stats) o.stats.foods++;
   }
   // «Снежная деревня»: снежки на земле (подбираются касанием)
@@ -955,6 +964,7 @@ export function drawScene(ctx: CanvasRenderingContext2D, m: FlockModel, o: DrawO
   if (m.friendPings.size && !maze) drawFriendArrows(ctx, m, W, H, scale, o.time);
   if (castleMode) drawCastleScreenArrows(ctx, m, W, H, scale, o.time);
   if (maze) drawMazeFinishArrow(ctx, maze, W, H, scale, m.camX, m.camY, o.time);
+  if (valley) drawValleySky(ctx, W, H, o.time, Boolean(o.lowFx), prefersReducedMotion());
   if (!o.lowFx) {
     drawRainOverlay(ctx, m, W, H, o.time, prefersReducedMotion());
     drawWindOverlay(ctx, m, W, H, o.time, prefersReducedMotion());
@@ -1182,6 +1192,7 @@ export function drawMinimap(ctx: CanvasRenderingContext2D, m: FlockModel, size: 
   if (m.coliseum) drawColiseumMinimap(ctx, m.coliseum, m.cfg.world, size);
   const k = size / 256;
   if (m.cfg.ice) drawIceMinimap(ctx, m.cfg.ice, size, m.cfg.world);
+  if (m.cfg.valley) drawValleyMinimap(ctx, m.cfg.valley, size, m.cfg.world);
   if (m.cfg.treasure) drawTreasureMinimap(ctx, m.cfg.treasure, size, m.cfg.world);
   if (m.cfg.map === BETHLEHEM_MAP_ID) drawBethlehemMinimap(ctx, size, m.cfg.world);
   if (m.snow) drawSnowMinimap(ctx, m.thorns, (mass) => m.radiusOf(mass), size, m.cfg.world);
