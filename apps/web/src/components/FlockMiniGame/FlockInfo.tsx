@@ -22,7 +22,7 @@ function ValleyPicture({ label }: { label: string }) {
         if (canvas) paintValleyPreview(canvas);
       }}
       width={640}
-      height={420}
+      height={660}
       role="img"
       aria-label={label}
       style={{ width: "100%", height: "auto", borderRadius: 12, margin: "6px 0" }}
