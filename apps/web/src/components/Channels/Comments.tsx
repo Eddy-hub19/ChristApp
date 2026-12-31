@@ -6,6 +6,8 @@ import { channelKeys, channelsFetch, type Comment, type CommentThread } from "@/
 import { useChannelError } from "@/lib/channels/hooks";
 import { resolvePublicAvatarUrl } from "@/lib/avatarUrl";
 import s from "./Channels.module.scss";
+import PresenceDot from "@/components/Presence/PresenceDot";
+import presence from "@/components/Presence/PresenceDot.module.scss";
 
 type Page = { nextCursor: string | null; comments: CommentThread[] };
 
@@ -42,6 +44,7 @@ export default function Comments({ postId, member }: { postId: string; member: b
     const avatar = resolvePublicAvatarUrl(c.author.avatarUrl);
     return (
       <div className={s.comment}>
+        <span className={presence.wrap} data-avatar>
         <span className={s.commentAvatar}>
           {avatar ? (
             // eslint-disable-next-line @next/next/no-img-element
@@ -49,6 +52,8 @@ export default function Comments({ postId, member }: { postId: string; member: b
           ) : (
             name.slice(0, 1).toUpperCase()
           )}
+        </span>
+          <PresenceDot userId={c.author.id} />
         </span>
         <div>
           <strong>{name}</strong> <time dateTime={c.createdAt}>{date.format(new Date(c.createdAt))}</time>

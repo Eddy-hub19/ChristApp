@@ -12,7 +12,7 @@ import {
 } from "@/types/message";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import createSocket from "socket.io-client";
+import type createSocket from "socket.io-client";
 import { useParams } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { useRouter } from "@/i18n/navigation";
@@ -24,10 +24,8 @@ import { ensureAccessToken } from "@/lib/authSession";
 import { dispatchChatUnreadChangedEvent } from "@/lib/chatUnreadEvents";
 import { dismissRoomNotificationsLocally } from "@/lib/chatRoomNotifications";
 import { clearServerViewState } from "@/lib/viewStateBeacon";
-import { attachPresenceReporter } from "@/lib/presenceReporter";
-import { applyDelta, applySnapshot, type OnlineState } from "@/lib/onlineDelta";
 import { usePresenceSocket } from "@/components/PresenceSocket/PresenceSocket";
-import { useChatSplit } from "@/hooks/useChatSplit";
+import { useLastSeenMap, useOnlineIds } from "@/lib/presenceStore";
 import { useEnsureUsers } from "@/hooks/useEnsureUsers";
 import { useUserSearch } from "@/hooks/useUserSearch";
 import { useUsersTotal } from "@/hooks/useUsersTotal";
@@ -110,7 +108,7 @@ import {
   classifyAttachment,
   voiceFileName,
 } from "@/lib/chatMedia";
-import { getDirectApiOrigin, getHttpApiBase, getSocketPath } from "@/lib/apiBase";
+import { getHttpApiBase } from "@/lib/apiBase";
 import { checkBackendHealth } from "@/lib/backendHealth";
 import {
   HISTORY_REQUEST_TIMEOUT_MS,
@@ -169,9 +167,8 @@ const PuzzleMiniGame = dynamic(
   { ssr: false },
 );
 import { useAdminAccess } from "@/lib/queries/adminAccess";
-import { attachBubbleStyleListener, canUseBubbleStyles } from "@/lib/bubbleStyles";
+import { canUseBubbleStyles } from "@/lib/bubbleStyles";
 
-const CHAT_SOCKET_URL = getDirectApiOrigin();
 const CHAT_HTTP_API = getHttpApiBase();
 const LAST_SENT_PREVIEW_STORAGE_KEY = "chat:last-sent-previews";
 const MAX_REPLY_PREVIEW_LENGTH = 180;
@@ -245,17 +242,6 @@ type RoomHistoryPayload = {
   readStates?: Array<{ userId?: string; lastReadAt?: string | Date }>;
   /** Закреплённые сообщения чата. */
   pins?: RoomPin[];
-};
-
-type OnlineUsersPayload = {
-  userIds: string[];
-  count?: number;
-};
-
-type UserPresencePayload = {
-  userId: string;
-  isOnline: boolean;
-  lastSeenAt?: string | null;
 };
 
 type MessageDeletedSocketEvent = {
@@ -378,18 +364,6 @@ function parseMessageWithReply(rawContent: string) {
         } satisfies MessageReply)
       : (undefined as MessageReply | undefined),
   };
-}
-
-function areSetsEqual<T>(left: Set<T>, right: Set<T>) {
-  if (left.size !== right.size) return false;
-
-  for (const value of left) {
-    if (!right.has(value)) {
-      return false;
-    }
-  }
-
-  return true;
 }
 
 function shouldShowBrowserNotification(isOwnMessage: boolean) {
@@ -596,9 +570,7 @@ export default function ChatPageDetails() {
   const queryClient = useQueryClient();
   // Двухколоночный режим: сокет уже открыт провайдером присутствия (список слева) — берём его, а не открываем второй.
   const { socket: presenceSocket } = usePresenceSocket();
-  const chatSplit = useChatSplit();
   /** База дельт «кто в сети» (снимок + seq): см. lib/onlineDelta. */
-  const onlineStateRef = useRef<OnlineState>({ ids: new Set(), seq: null });
   // Runtime refs потрібні для socket callbacks, щоб уникнути stale state усередині listeners.
   const socketRef = useRef<AppSocket | null>(null);
   const usersRef = useRef(users);
@@ -649,13 +621,9 @@ export default function ChatPageDetails() {
   const [imageDraft, setImageDraft] = useState<File[] | null>(null);
   const [isParticipantsDrawerOpen, setIsParticipantsDrawerOpen] =
     useState(false);
-  const [onlineCount, setOnlineCount] = useState(0);
-  const [onlineUserIds, setOnlineUserIds] = useState<Set<string>>(new Set());
   /** Все, кто сейчас в сети (не только друзья): для общего чата. */
-  const [globalOnlineIds, setGlobalOnlineIds] = useState<Set<string>>(new Set());
-  const [lastSeenByUserId, setLastSeenByUserId] = useState<Map<string, string>>(
-    () => new Map(),
-  );
+  const globalOnlineIds = useOnlineIds();
+  const lastSeenByUserId = useLastSeenMap();
   const [nowTs, setNowTs] = useState(() => Date.now());
   const [typingUsers, setTypingUsers] = useState<
     Map<string, { username: string; activity: "text" | "voice" }>
@@ -1386,7 +1354,6 @@ export default function ChatPageDetails() {
     setPeerLastReadAt(null);
     setPins([]);
     setSystemNotes([]);
-    setLastSeenByUserId(new Map());
     setRoomReadStatesByUserId(new Map());
     setIsAvatarPreviewOpen(false);
     setIsUserProfileOpen(false);
@@ -1433,30 +1400,13 @@ export default function ChatPageDetails() {
       return;
     }
 
-    // Split-режим: одно соединение на вкладку. Сокет принадлежит PresenceSocketProvider (он же держит присутствие,
-    // стили пузырей и друзей, закрывает сокет), страница только подписывается на события и входит в комнату.
-    if (chatSplit && !presenceSocket) return; // провайдер ещё подключается — эффект перезапустится, когда сокет появится
-    const sharedSocket = chatSplit ? presenceSocket : null;
-    const socket =
-      sharedSocket ??
-      createSocket(CHAT_SOCKET_URL, {
-        path: getSocketPath(),
-        auth: { token, onlineDeltas: true },
-        transports: ["websocket"],
-        reconnection: true,
-        reconnectionAttempts: Infinity,
-        reconnectionDelay: 400,
-        reconnectionDelayMax: 4000,
-        randomizationFactor: 0.35,
-      });
+    // Одно соединение на вкладку: сокет принадлежит PresenceSocketProvider (присутствие, стили пузырей, друзья),
+    // страница только подписывается на события и входит в комнату.
+    if (!presenceSocket) return; // провайдер ещё подключается - эффект перезапустится, когда сокет появится
+    const socket = presenceSocket;
 
     socketRef.current = socket;
-    onlineStateRef.current = { ids: new Set(), seq: null };
-    // «Онлайн» = застосунок видно, а не «сокет підключений» — див. presenceReporter (у общем сокете это делает провайдер).
-    const detachPresence = sharedSocket ? () => undefined : attachPresenceReporter(socket);
-
     const onConnect = () => {
-      onlineStateRef.current = { ids: onlineStateRef.current.ids, seq: null }; // новый снимок пришлёт сервер при подключении
       setIsSocketConnected(true);
       setAuthError(null);
       setSendNotice(null);
@@ -1498,19 +1448,11 @@ export default function ChatPageDetails() {
     };
     socket.on("connect", onConnect);
     // Общий сокет к этому моменту уже подключён и `connect` не повторит — выполняем инициализацию сами.
-    if (sharedSocket?.connected) {
-      onConnect();
-      // Снимок присутствия при подключении сервер отправил ДО нашей подписки — запрашиваем заново (иначе дельты без базы).
-      socket.emit("getOnlineUsers");
-    }
+    if (socket.connected) onConnect();
 
     const onDisconnect = () => {
       setIsSocketConnected(false);
       setIsHistoryLoading((prev) => awaitingRoomHistoryRef.current || prev);
-      setOnlineCount(0);
-      onlineStateRef.current = { ids: onlineStateRef.current.ids, seq: null };
-      setOnlineUserIds(new Set());
-      setLastSeenByUserId(new Map());
       // roomReadStatesByUserId при обрыве связи не стираем: прочитанное только растёт, после переподключения оно обновится.
       setTypingUsers(new Map());
       typingTextEmitRef.current = false;
@@ -1893,75 +1835,6 @@ export default function ChatPageDetails() {
     };
     socket.on("directRoomOpened", onDirectRoomOpened);
 
-    const onOnlineCount = (count: number) => {
-      if (typeof count === "number") {
-        setOnlineCount((prev) => (prev === count ? prev : count));
-      }
-    };
-    socket.on("onlineCount", onOnlineCount);
-
-    const onOnlineUsers = (payload: OnlineUsersPayload) => {
-      const nextUserIds = Array.isArray(payload?.userIds)
-        ? payload.userIds
-        : [];
-      const nextUserIdsSet = new Set(nextUserIds);
-      setOnlineUserIds((prev) =>
-        areSetsEqual(prev, nextUserIdsSet) ? prev : nextUserIdsSet,
-      );
-
-      if (typeof payload?.count === "number") {
-        const nextCount = payload.count;
-        setOnlineCount((prev) => (prev === nextCount ? prev : nextCount));
-      }
-    };
-    socket.on("onlineUsers", onOnlineUsers);
-
-    const onGlobalOnlineIds = (payload: { ids?: unknown; seq?: unknown }) => {
-      // Полный снимок: при (пере)подключении, по запросу и для серверов без дельт. Задаёт базу для дельт.
-      onlineStateRef.current = applySnapshot(payload);
-      const next = onlineStateRef.current.ids;
-      setGlobalOnlineIds((prev) => (areSetsEqual(prev, next) ? prev : next));
-    };
-    socket.on("globalOnlineIds", onGlobalOnlineIds);
-    const onGlobalOnlineDelta = (payload: { seq?: unknown; added?: unknown; removed?: unknown }) => {
-      const { state, resync } = applyDelta(onlineStateRef.current, payload);
-      onlineStateRef.current = state;
-      if (resync) {
-        socket.emit("getOnlineUsers"); // пропущена дельта — просим полный снимок
-        return;
-      }
-      setGlobalOnlineIds((prev) => (areSetsEqual(prev, state.ids) ? prev : state.ids));
-    };
-    socket.on("globalOnlineDelta", onGlobalOnlineDelta);
-
-    const onUserPresenceChanged = (payload: UserPresencePayload) => {
-      if (!payload?.userId) return;
-
-      setOnlineUserIds((prev) => {
-        const alreadyOnline = prev.has(payload.userId);
-        if (alreadyOnline === payload.isOnline) {
-          return prev;
-        }
-
-        const next = new Set(prev);
-        if (payload.isOnline) {
-          next.add(payload.userId);
-        } else {
-          next.delete(payload.userId);
-        }
-        return next;
-      });
-
-      if (!payload.isOnline && payload.lastSeenAt) {
-        setLastSeenByUserId((prev) => {
-          const next = new Map(prev);
-          next.set(payload.userId, payload.lastSeenAt as string);
-          return next;
-        });
-      }
-    };
-    socket.on("userPresenceChanged", onUserPresenceChanged);
-    const detachBubbleStyles = sharedSocket ? () => undefined : attachBubbleStyleListener(socket, queryClient);
 
     const onUserTyping = (payload: {
       roomId?: string;
@@ -2252,12 +2125,6 @@ export default function ChatPageDetails() {
       socket.off("myRooms", onMyRooms);
       socket.off("directRoomOpened", onDirectRoomOpened);
       socket.off("userInvitedToRoom", onInvitedToRoom);
-      socket.off("onlineCount", onOnlineCount);
-      socket.off("onlineUsers", onOnlineUsers);
-      socket.off("globalOnlineIds", onGlobalOnlineIds);
-      socket.off("globalOnlineDelta", onGlobalOnlineDelta);
-      socket.off("userPresenceChanged", onUserPresenceChanged);
-      detachBubbleStyles();
       socket.off("userTyping", onUserTyping);
       socket.off("userJoinedRoom", onUserJoinedRoom);
       socket.off("roomReadUpdated", onRoomReadUpdated);
@@ -2273,13 +2140,9 @@ export default function ChatPageDetails() {
       socket.off("doodle-state-updated", onDoodleStateUpdated);
       socket.off("doodle-reward", onDoodleReward);
       leaveCurrentRoom(socket);
-      detachPresence();
-      // Общий сокет закрывает провайдер присутствия, свой — страница.
-      if (!sharedSocket) socket.disconnect();
       socketRef.current = null;
     };
   }, [
-    chatSplit,
     presenceSocket,
     applyServerHistory,
     outgoing,
@@ -2619,10 +2482,7 @@ export default function ChatPageDetails() {
       return source.map((item) => ({
         ...item,
         // общий чат: в сети все, кто онлайн (не только друзья); сам я - всегда в сети, пока страница открыта
-        isOnline:
-          onlineUserIds.has(item.id) ||
-          globalOnlineIds.has(item.id) ||
-          item.id === user?.id,
+        isOnline: globalOnlineIds.has(item.id) || item.id === user?.id,
         lastSeenAt: laterIso(item.lastSeenAt, lastSeenByUserId.get(item.id)),
       }));
     }
@@ -2639,10 +2499,10 @@ export default function ChatPageDetails() {
 
     return list.map((item) => ({
       ...item,
-      isOnline: onlineUserIds.has(item.id) || globalOnlineIds.has(item.id),
+      isOnline: globalOnlineIds.has(item.id),
       lastSeenAt: laterIso(item.lastSeenAt, lastSeenByUserId.get(item.id)),
     }));
-  }, [directChatTargetUser, globalOnlineIds, lastSeenByUserId, onlineUserIds, participantSearchState.hasQuery, participantSearchState.isSearching, participantSearchState.results, roomId, user, users]);
+  }, [directChatTargetUser, globalOnlineIds, lastSeenByUserId, participantSearchState.hasQuery, participantSearchState.isSearching, participantSearchState.results, roomId, user, users]);
   const headerAvatarSrc = useMemo(() => {
     if (isShareWithJesusView) {
       return "/jesus-say.svg";
@@ -2740,20 +2600,18 @@ export default function ChatPageDetails() {
     Boolean(profileModalUser?.id) &&
     profileModalUser?.id === directChatTargetUserId;
 
-  // В чате показываем «в сети» для любого собеседника (не только друга); точное «был(а)» - только друзьям и админу.
+  // «В сети» и точное «был(а)» видны всем авторизованным.
   const isDirectTargetOnline = Boolean(
     directChatTargetUserId &&
-      (onlineUserIds.has(directChatTargetUserId) ||
-        globalOnlineIds.has(directChatTargetUserId)),
+      globalOnlineIds.has(directChatTargetUserId),
   );
   // «1/120 в сети»: онлайн из всех участников общего чата (без тестовых аккаунтов, как в списке участников)
   // общее число приходит с сервера: в каталоге на клиенте только первая страница
   const globalMembersTotal = usersTotal ?? users.filter((u) => !isTesterUsername(u.username)).length;
-  const globalOnlineCount = Math.max(onlineCount, globalOnlineIds.size);
+  // один источник с точками в списке: тестовые аккаунты сервер в него не включает
+  const globalOnlineCount = globalOnlineIds.size;
   const directTargetLastSeenAt = directChatTargetUserId
-    ? (lastSeenByUserId.get(directChatTargetUserId) ??
-      directChatTargetUser?.lastSeenAt ??
-      undefined)
+    ? (laterIso(directChatTargetUser?.lastSeenAt, lastSeenByUserId.get(directChatTargetUserId)) ?? undefined)
     : undefined;
   useEffect(() => {
     if (!directTargetLastSeenAt && !showUserProfileModal) return;

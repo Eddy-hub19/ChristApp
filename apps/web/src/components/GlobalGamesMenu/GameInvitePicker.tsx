@@ -12,7 +12,8 @@ import { resolvePublicAvatarUrl } from "@/lib/avatarUrl";
 import { buildGameInviteMessage, type PairGameId } from "@/lib/gameInviteMessage";
 import { openQuickInvite, type QuickInviteClient } from "@/lib/quickInvite";
 import { formatLastSeenRelative } from "@/lib/chatLastSeenFormat";
-import { sortByActivity, activitySectionOf } from "@/lib/memberActivity";
+import { sortByActivity, activitySectionOf, laterIso } from "@/lib/memberActivity";
+import { usePresenceOnline } from "@/hooks/usePresenceOnline";
 import { useSettledOrder } from "@/hooks/useSettledOrder";
 import { getInitials } from "@/lib/utils";
 import styles from "./GlobalGamesMenu.module.scss";
@@ -143,13 +144,17 @@ export default function GameInvitePicker({
     onClose();
   };
 
+  // статус - из общего хранилища присутствия, что бы ни передал вызывающий экран
+  const { onlineIds, lastSeenById } = usePresenceOnline();
   const sortedPeople = useMemo(
     () =>
       sortByActivity(
-        participants.filter((p) => p.id !== currentUserId),
+        participants
+          .filter((p) => p.id !== currentUserId)
+          .map((p) => ({ ...p, isOnline: onlineIds.has(p.id), lastSeenAt: laterIso(p.lastSeenAt, lastSeenById.get(p.id)) })),
         (p) => ({ name: peerName(p), isOnline: p.isOnline, lastSeenAt: p.lastSeenAt }),
       ),
-    [participants, currentUserId],
+    [participants, currentUserId, onlineIds, lastSeenById],
   );
 
   // Порядок за активністю, але без «стрибків» під пальцем: пересортування з затримкою і не під час скролу.

@@ -10,7 +10,7 @@ import { isTesterUsername } from "@/lib/testerUsers";
 import { AnimatePresence, motion, useReducedMotion, type PanInfo } from "framer-motion";
 import { Search, X } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
-import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, memo, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import styles from "./OnlineUsersDrawer.module.scss";
 
@@ -56,6 +56,32 @@ const SECTION_LABEL_KEY = {
 function displayName(participant: DrawerUser) {
   return participant.nickname?.trim() || participant.username;
 }
+
+/** Содержимое строки: при смене статуса одного человека остальные строки не перерисовываются. */
+const DrawerRowContent = memo(function DrawerRowContent({ id, name, avatarUrl, isOnline, status }: { id: string; name: string; avatarUrl?: string | null; isOnline: boolean; status: string }) {
+  return (
+    <>
+      <span className={styles.avatar}>
+        <AvatarWithFallback
+          src={resolvePublicAvatarUrl(avatarUrl)}
+          initials={getInitials(name)}
+          colorSeed={id}
+          width={36}
+          height={36}
+          imageClassName={styles.avatarImg}
+          fallbackClassName={styles.avatarFallback}
+          fallbackTag="span"
+          fallbackTint="always"
+        />
+        <span className={`${styles.statusDot} ${isOnline ? styles.statusDotOnline : styles.statusDotOffline}`} aria-hidden />
+      </span>
+      <span className={styles.text}>
+        <span className={styles.name}>{name}</span>
+        {status ? <span className={`${styles.status} ${isOnline ? styles.statusOnline : ""}`}>{status}</span> : null}
+      </span>
+    </>
+  );
+});
 
 export default function OnlineUsersDrawer({
   variant = "overlay",
@@ -214,35 +240,7 @@ export default function OnlineUsersDrawer({
           const name = displayName(participant);
           const status = statusText(participant);
           const content = (
-            <>
-              <span className={styles.avatar}>
-                <AvatarWithFallback
-                  src={resolvePublicAvatarUrl(participant.avatarUrl)}
-                  initials={getInitials(name)}
-                  colorSeed={participant.id}
-                  width={36}
-                  height={36}
-                  imageClassName={styles.avatarImg}
-                  fallbackClassName={styles.avatarFallback}
-                  fallbackTag="span"
-                  fallbackTint="always"
-                />
-                <span
-                  className={`${styles.statusDot} ${participant.isOnline ? styles.statusDotOnline : styles.statusDotOffline}`}
-                  aria-hidden
-                />
-              </span>
-              <span className={styles.text}>
-                <span className={styles.name}>{name}</span>
-                {status ? (
-                  <span
-                    className={`${styles.status} ${participant.isOnline ? styles.statusOnline : ""}`}
-                  >
-                    {status}
-                  </span>
-                ) : null}
-              </span>
-            </>
+            <DrawerRowContent id={participant.id} name={name} avatarUrl={participant.avatarUrl} isOnline={participant.isOnline} status={status} />
           );
           return (
             <Fragment key={participant.id}>
