@@ -145,6 +145,8 @@
     }
   },
   "testers": {
+    "clearResults": "Видалити всі",
+    "confirmClearResults": "Видалити всі результати перевірок?",
     "title": "Тестувальники Sheep Kingdom",
     "toggle": "Режим тестувальника Sheep Kingdom",
     "on": "увімкнено",

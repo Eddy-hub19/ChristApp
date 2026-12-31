@@ -67,6 +67,21 @@ export class AdminKingdomTestersController {
     return { ok: true };
   }
 
+  @RequirePermission('games.manage')
+  @Delete('results')
+  async clearResults() {
+    const done = await this.prisma.kingdomTestResult.deleteMany({});
+    return { removed: done.count };
+  }
+
+  @RequirePermission('games.manage')
+  @Delete('results/:id')
+  async removeResult(@Param('id') id: string) {
+    const done = await this.prisma.kingdomTestResult.deleteMany({ where: { id } });
+    if (!done.count) throw new NotFoundException();
+    return { ok: true };
+  }
+
   /** Воспроизвести баг: тестовое королевство администратора с состоянием из отчёта. */
   @RequirePermission('games.manage')
   @Post('reproduce/:bugId')
