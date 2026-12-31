@@ -12,17 +12,21 @@ export function funHud(w: KingdomWorld, now: number, solo: boolean) {
   const me = w.me;
   const c = w.carpet;
   const mine = !!c && (c.owner === w.you || c.guest === w.you);
+  // свободное второе место: кнопка «сесть», пока ковёр стоит рядом
+  const free = !!c && !mine && c.phase === 1 && c.guest < 0 && !!me && Math.hypot(me.x - c.x, me.y - c.y) <= 170;
   return {
     own: me?.own ?? 0,
     act: me?.act?.k ?? 0,
     tune: me?.act?.tune ?? 0,
     swing: w.swingActions(),
-    premium: !solo && !!me?.premium,
+    premium: !!me?.premium,
     cd: Math.max(0, Math.ceil((w.carpetReadyAt - now) / 1000)),
-    carpet: c && mine
+    carpetBusy: !!c,
+    carpet: c && (mine || free)
       ? {
           phase: c.phase,
-          invited: c.phase === 1 && c.guest === w.you,
+          free,
+          second: c.guest >= 0 && !solo,
           pilot: c.pilot === w.you,
           ask: c.ask,
           left: Math.max(0, Math.ceil((c.left - (c.phase === 4 || c.phase === 5 ? 0 : now - c.at)) / 1000)),
@@ -59,7 +63,7 @@ export function FunMenu({ fun, client, world, mark, close }: Props & { close: ()
       {hasFun(fun.own, "dance") ? item("💃", t(fun.act === ACT.dance ? "danceStop" : "dance"), act(ACT.dance)) : null}
       {hasFun(fun.own, "guitar") ? item("🎸", t(fun.act === ACT.guitar ? "stop" : "guitar"), act(ACT.guitar)) : null}
       {hasFun(fun.own, "flute") ? item("🎶", t(fun.act === ACT.flute ? "stop" : "flute"), act(ACT.flute)) : null}
-      {fun.premium && !fun.carpet ? item("🧞", fun.cd ? t("carpetWait", { n: fun.cd }) : t("carpet"), () => client.current?.carpet("call"), fun.cd > 0) : null}
+      {fun.premium && !fun.carpetBusy ? item("🧞", fun.cd ? t("carpetWait", { n: fun.cd }) : t("carpet"), () => client.current?.carpet("call"), fun.cd > 0) : null}
     </>
   );
 }
@@ -77,26 +81,21 @@ export function FunActions({ fun, client, world, mark }: Props) {
   return (
     <>
       {c ? (
-        c.phase === 1 ? (
-          c.invited ? (
-            <>
-              <span className={styles.act} role="status">{t("invite")}</span>
-              {btn(t("join"), () => client.current?.carpet("join"))}
-              {btn(t("decline"), () => client.current?.carpet("decline"))}
-            </>
-          ) : (
-            <>
-              <span className={styles.act} role="status">{t("waiting")}</span>
-              {btn(t("cancel"), () => client.current?.carpet("decline"))}
-            </>
-          )
+        c.free ? (
+          btn(t("join"), () => client.current?.carpet("join"))
+        ) : c.phase === 1 ? (
+          <>
+            {c.pilot ? btn(t("takeoff"), () => client.current?.carpet("takeoff")) : <span className={styles.act} role="status">{t("waiting")}</span>}
+            {c.second ? btn(t("swap"), () => client.current?.carpet("swap")) : null}
+            {btn(t("off"), () => client.current?.carpet("off"))}
+          </>
         ) : (
           <>
             <span className={styles.act} role="status">
               🧞 {c.phase >= 4 ? t("landing") : c.left <= 10 ? t("soon", { n: c.left }) : t("left", { n: c.left })}
             </span>
             {c.phase < 4 ? btn(t("land"), () => client.current?.carpet("land")) : null}
-            {c.phase === 3 && c.pilot && !c.ask ? btn(t("pass"), () => client.current?.carpet("pass")) : null}
+            {c.phase === 3 && c.pilot && !c.ask && c.second ? btn(t("pass"), () => client.current?.carpet("pass")) : null}
             {c.phase === 3 && c.ask && !c.pilot ? (
               <>
                 {btn(t("take"), () => client.current?.carpet("accept"))}

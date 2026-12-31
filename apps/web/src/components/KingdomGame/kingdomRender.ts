@@ -339,7 +339,8 @@ export class KingdomRenderer {
     const c = this.ctx;
     const { X, Y } = this.scr(x, y);
     if (X < -160 || Y < -200 || X > this.W + 160 || Y > this.H + 160) return;
-    if (this.snowOn) s = this.winter.snowy(s);
+    // снег только под открытым небом
+    if (this.snowOn && (this.cw?.myZone ?? -1) < 0) s = this.winter.snowy(s);
     const k = s.k * this.zoom * scale;
     if (alpha < 1) c.globalAlpha = alpha;
     // ax/ay - в экранных единицах спрайта, а k переводит пиксели канвы (SS раз больше): якорь = ax * zoom * scale
@@ -1362,7 +1363,7 @@ export class KingdomRenderer {
         const k = Math.min(1, (now - rug.since) / 1500);
         const lift = (rug.phase === 2 ? k : rug.phase === 5 ? 1 - k : rug.phase > 1 ? 1 : 0) * 42 * z;
         drawCarpet(this.ctx, X, Y, z, this.screenAngle(rug.ang), lift, now, rug.phase > 1);
-        if (rug.phase > 1) for (const slot of [rug.owner, rug.guest]) {
+        for (const slot of [rug.owner, rug.guest]) {
           const p = world.players[slot];
           if (p?.online) this.sheep(A, p, slot === world.you, now, world, lift / z + 4, p.x, p.y, rug.ang);
         }

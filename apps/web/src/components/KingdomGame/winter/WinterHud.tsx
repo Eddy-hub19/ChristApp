@@ -7,7 +7,7 @@ import styles from "../KingdomGame.module.scss";
 import type { KingdomClient } from "../kingdomClient";
 import type { KingdomWorld } from "../kingdomWorld";
 import { WinterAmbience, snowStep, winterSound } from "./audio";
-import { TREE } from "./config";
+import { TREE, winterBit } from "./config";
 import { ornamentColor } from "./scene";
 import type { WinterActions } from "./state";
 import { LIGHT_UP_MS, SHOW_MS } from "./view";
@@ -22,6 +22,12 @@ export function snowfallOn() {
     return true;
   }
 }
+
+const saveSnow = (on: boolean) => {
+  try {
+    localStorage.setItem(SNOW_KEY, on ? "1" : "0");
+  } catch { /* storage unavailable */ }
+};
 
 const SHAPES = ["●", "★", "🔔", "♥"];
 const DECOR = ["garland", "wreath", "fir", "gifts", "lantern"] as const;
@@ -187,15 +193,16 @@ export default function WinterHud({ client, world, onSnow }: Props) {
         <>
           {DECOR.map((id, i) => btn(t("place", { name: t(`decor.${id}`), n: a.decorCost[i] }), () => send("deco", i), id))}
           {btn(t("remove"), () => send("undeco"))}
-          {btn(t(snow ? "snowfallOff" : "snowfallOn"), () => {
-            try {
-              localStorage.setItem(SNOW_KEY, snow ? "0" : "1");
-            } catch { /* storage unavailable */ }
-            setSnow(!snow);
-            onSnow(!snow);
-          }, "snowfall")}
         </>
       ) : null}
+      {/* местная настройка снегопада: в меню украшений, а если украшения выключены - всегда под рукой */}
+      {(decorating || !a.decorOn) && hud.flags & winterBit("snowfall")
+        ? btn(t(snow ? "snowfallOff" : "snowfallOn"), () => {
+            saveSnow(!snow);
+            setSnow(!snow);
+            onSnow(!snow);
+          }, "snowfall")
+        : null}
     </>
   );
 }

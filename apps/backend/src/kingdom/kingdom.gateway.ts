@@ -1,6 +1,6 @@
 import { sharedActivity } from 'src/activity/shared-activity.registry';
 import { flags } from 'src/flags/flag-registry';
-import { Logger, type OnModuleDestroy } from '@nestjs/common';
+import { Logger, Optional, type OnModuleDestroy } from '@nestjs/common';
 import { funMask } from './kingdom.fun';
 import { JwtService } from '@nestjs/jwt';
 import {
@@ -63,7 +63,7 @@ export class KingdomGateway implements OnGatewayInit, OnGatewayDisconnect, OnMod
     testStore: PrismaKingdomTestStore,
     private readonly tester: KingdomTesterService,
     economy: KingdomEconomyService,
-    private readonly season?: KingdomSeasonService,
+    @Optional() private readonly season?: KingdomSeasonService,
   ) {
     const seasonFlags = () => this.season?.flags() ?? 0;
     const nameOf = async (userId: string) => {

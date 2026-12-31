@@ -2473,7 +2473,7 @@ export class KingdomWorld {
       // сошли с ковра: ставим своих там, где сервер
       const c = this.carpet;
       this.carpet = null;
-      if (c && c.phase > 1) for (const slot of [c.owner, c.guest]) {
+      if (c) for (const slot of [c.owner, c.guest]) {
         const p = this.players[slot];
         if (p) { p.x = p.tx; p.y = p.ty; }
       }
@@ -2481,6 +2481,11 @@ export class KingdomWorld {
     }
     const [owner, guest, pilot, x, y, deg, phase, left, ask] = row;
     const old = this.carpet;
+    // пассажир сошёл, а ковёр остался: ставим его там, где сервер
+    if (old && old.guest >= 0 && old.guest !== guest) {
+      const p = this.players[old.guest];
+      if (p) { p.x = p.tx; p.y = p.ty; }
+    }
     this.carpet = {
       owner, guest, pilot, tx: x, ty: y, x: old && old.phase > 1 ? old.x : x, y: old && old.phase > 1 ? old.y : y, ang: (deg * Math.PI) / 180, phase, left, at: now,
       since: old && old.phase === phase ? old.since : now, ask: !!ask,
@@ -2490,7 +2495,7 @@ export class KingdomWorld {
   /** Пассажир ковра (после взлёта): двигается только вместе с ковром. */
   riding(slot: number) {
     const c = this.carpet;
-    return !!c && c.phase > 1 && (c.owner === slot || c.guest === slot);
+    return !!c && c.phase > 0 && (c.owner === slot || c.guest === slot);
   }
 
   /** Что сейчас можно сделать с качелями. */
