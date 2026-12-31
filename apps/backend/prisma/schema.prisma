@@ -1086,6 +1086,13 @@ model KingdomTutorial {
 }
 
 /// Правки администратора к ценам и наградам «Королевства» (значения по умолчанию - economy.defaults.ts).
+/// Настройки сезонного события королевства (зима и следующие).
+model KingdomSeason {
+  id        String   @id @db.VarChar(16)
+  settings  Json
+  updatedAt DateTime @updatedAt
+}
+
 model KingdomPrice {
   key       String   @id @db.VarChar(32)
   value     Int

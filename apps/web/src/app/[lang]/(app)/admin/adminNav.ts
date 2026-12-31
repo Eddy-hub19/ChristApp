@@ -2,7 +2,7 @@ import { Activity, BookOpen, Coins, Crown, Inbox, Languages, MessageSquare, Mess
 import type { Permission } from "@/lib/queries/adminAccess";
 
 /** Разделы админки. «Обзор» открывается по умолчанию; раздел живёт в адресе: /admin?tab=users. */
-export type AdminTab = "overview" | "analytics" | "users" | "roles" | "reports" | "feedback" | "newYear" | "premium" | "messenger" | "notifications" | "bible" | "cinema" | "radio" | "puzzles" | "decor" | "games" | "flock" | "bethlehem" | "kingdoms" | "kingdomBugs" | "kingdomEconomy" | "economy" | "promo" | "health" | "processes" | "errors" | "flags" | "localization" | "audit" | "settings";
+export type AdminTab = "overview" | "analytics" | "users" | "roles" | "reports" | "feedback" | "newYear" | "premium" | "messenger" | "notifications" | "bible" | "cinema" | "radio" | "puzzles" | "decor" | "games" | "flock" | "bethlehem" | "kingdoms" | "kingdomBugs" | "kingdomEconomy" | "kingdomSeasons" | "economy" | "promo" | "health" | "processes" | "errors" | "flags" | "localization" | "audit" | "settings";
 
 export type AdminGroup = "main" | "people" | "app" | "games" | "infra" | "system";
 
@@ -11,7 +11,7 @@ export const ADMIN_GROUPS: ReadonlyArray<{ id: AdminGroup; tabs: readonly AdminT
   { id: "main", tabs: ["overview", "analytics"] },
   { id: "people", tabs: ["users", "roles", "reports", "feedback", "newYear", "premium"] },
   { id: "app", tabs: ["messenger", "notifications", "bible", "cinema", "radio", "puzzles", "decor"] },
-  { id: "games", tabs: ["games", "flock", "kingdoms", "kingdomBugs", "kingdomEconomy", "bethlehem", "economy", "promo"] },
+  { id: "games", tabs: ["games", "flock", "kingdoms", "kingdomBugs", "kingdomEconomy", "kingdomSeasons", "bethlehem", "economy", "promo"] },
   { id: "infra", tabs: ["health", "processes", "errors"] },
   { id: "system", tabs: ["flags", "localization", "audit", "settings"] },
 ];
@@ -46,6 +46,7 @@ export const ADMIN_TAB_ICONS: Record<AdminTab, LucideIcon> = {
   kingdoms: Castle,
   kingdomBugs: Bug,
   kingdomEconomy: Gem,
+  kingdomSeasons: Snowflake,
   processes: Activity,
   health: HeartPulse,
   errors: TriangleAlert,
@@ -79,6 +80,7 @@ export const ADMIN_TAB_PERMISSION: Record<AdminTab, Permission> = {
   kingdoms: "games.view",
   kingdomBugs: "games.view",
   kingdomEconomy: "economy.view",
+  kingdomSeasons: "games.view",
   processes: "system.view",
   health: "system.view",
   errors: "system.view",

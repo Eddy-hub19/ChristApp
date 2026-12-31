@@ -71,6 +71,8 @@ export interface KingdomDeps {
   /** Главы, за которые пользователь уже получил награду (история наград не зависит от удаления королевств). */
   /** Записать на аккаунт, когда ковёр снова сможет взлететь. */
   carpetReady?: (userId: string, readyAt: number) => Promise<unknown>;
+  /** Действующие возможности сезона; без них сезона нет. */
+  seasonFlags?: () => number;
   claimed: (userId: string) => Promise<number[]>;
   /** Отображаемое имя пользователя (для списка королевств). */
   nameOf: (userId: string) => Promise<string | null>;
@@ -404,6 +406,7 @@ export class KingdomManager {
       hzAt: this.now(),
       hzSteps: 0,
     };
+    live.room.setSeason(this.d.seasonFlags?.() ?? 0);
     this.rooms.set(row.id, live);
     return live;
   }
@@ -459,6 +462,16 @@ export class KingdomManager {
   act(connKey: string, kind: unknown, tune: unknown): UseResult {
     const c = this.byConn.get(connKey);
     return c ? c.live.room.act(c.uid, kind, tune) : 'bad';
+  }
+
+  winter(connKey: string, op: unknown, arg: unknown) {
+    const c = this.byConn.get(connKey);
+    return c ? c.live.room.winterAct(c.uid, op, arg) : 'bad';
+  }
+
+  applySeason() {
+    const flags = this.d.seasonFlags?.() ?? 0;
+    for (const live of this.rooms.values()) live.room.setSeason(flags);
   }
 
   carpet(connKey: string, op: unknown): UseResult {
@@ -763,6 +776,7 @@ export class KingdomManager {
     if (!this.d.sandbox || !live || live.closed) return false;
     const members = [...new Set([...[...live.conns.keys()].filter((u) => !u.startsWith(WATCH)), ...state.players.map((p) => p.uid)])];
     const room = KingdomRoom.restore({ ...state, seed: live.room.seed, mode: live.room.mode }, this.rand, this.campaignOpts(members));
+    room.setSeason(this.d.seasonFlags?.() ?? 0);
     for (const uid of live.conns.keys()) {
       const old = live.room.players[live.room.slotOf(uid)];
       if (!old || room.addPlayer(uid, old.name, old.skin) < 0) continue;
@@ -1091,6 +1105,8 @@ export class KingdomManager {
 
   private async housekeeping() {
     const t = this.now();
+    // сезон по расписанию: начинается и заканчивается без действий администратора
+    this.applySeason();
     for (const live of [...this.rooms.values()]) {
       if (live.room.onlineCount > 0) {
         // вышло обновление (дата публикации или контент): блок открывается без перезапуска комнаты

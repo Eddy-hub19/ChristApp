@@ -1,4 +1,5 @@
 import { KingdomWeather, type SavedWeather, type WeatherKind } from './kingdom.weather';
+import { VALLEY, Winter, inValley, type PersistedWinter, type WinterHost, type WinterResult } from './kingdom.winter';
 import { ACT, CARPET, MUSIC, SWING, SWING_SIT, funBit, type CarpetPhase, type FunId, type Swing } from './kingdom.fun';
 import { chapterStatsOf, cleanDates, cleanRuns, totalPlayOf, type ChapterDates, type ChapterRun, type ChapterStats } from './kingdom.playtime';
 import { SEA, CAMP, POT_CODE, RECIPES, type RecipeDef } from './kingdom.config';
@@ -777,6 +778,7 @@ export interface PersistedRoom {
   bellLeft?: number;
   benches?: Bench[];
   swings?: Swing[];
+  winter?: PersistedWinter;
   camps?: (number | string)[][];
   beds?: [number, number, number, number][];
   gtools?: number;
@@ -1205,6 +1207,75 @@ export class KingdomRoom {
   /** Область ходьби: открытые территории и причал (когда построен). */
   private refreshWalk() {
     this.walk = walkRects(this.chapter, !!this.sites[DOCK_SITE]?.built, (this.fort & FORT_BIT.gate) !== 0, this.zones, !!this.sites[BIGPIER_SITE]?.built, this.shipOnSlip(), this.shipDeckMode());
+    if (this.winter?.on('valley')) {
+      const B = KINGDOM.player.border;
+      const r = VALLEY.rect;
+      this.walk.push({ x0: r.x0 + B, y0: r.y0 + B, x1: r.x1 - B, y1: r.y1 - B }, { ...VALLEY.bridge });
+    }
+  }
+
+  // ---------------------------------------------------------------- зимний сезон
+
+  private winterHost(): WinterHost {
+    return {
+      time: () => this.time,
+      wallNow: () => this.wallNow(),
+      count: () => this.players.length,
+      player: (slot) => {
+        const p = this.players[slot];
+        if (!p) return undefined;
+        const room = this;
+        // живое представление игрока: модуль читает позицию и ввод, пишет только направление
+        return {
+          uid: p.uid,
+          get x() { return p.x; },
+          get y() { return p.y; },
+          get ang() { return p.ang; },
+          set ang(v: number) { p.ang = v; },
+          get pw() { return p.pw; },
+          get online() { return p.online; },
+          get speedMul() { return p.speedMul; },
+          get free() {
+            return p.deadUntil <= 0 && p.flyUntil <= 0 && !p.boat && !p.cart && !p.deck && !p.sit && !p.chest && !p.fish && room.time >= p.stunUntil && interiorAt(p.x, p.y) < 0;
+          },
+        };
+      },
+      move: (slot, x, y) => {
+        const p = this.players[slot];
+        if (!p) return;
+        p.x = x;
+        p.y = y;
+        this.posDirty = true;
+      },
+      emit: (...e) => this.emit(...e),
+      dirty: () => {
+        this.dirty = true;
+      },
+      available: (slot, code) => {
+        const p = this.players[slot];
+        return p ? p.carry.filter((c) => c === code).length + (this.storeFor(p)[code] ?? 0) : 0;
+      },
+      spend: (slot, cost) => !!this.players[slot] && this.spend(this.players[slot], cost),
+      spotOk: (x, y) => this.benchSpotOk(x, y),
+      walkChanged: () => this.refreshWalk(),
+    };
+  }
+
+  /** Действующие возможности сезона (маска из `seasonFlags`). */
+  setSeason(flags: number) {
+    this.winter.apply(flags);
+  }
+
+  winterAct(uid: string, op: unknown, arg?: unknown): WinterResult {
+    const slot = this.slotOf(uid);
+    const p = this.players[slot];
+    if (!p || !p.online) return 'bad';
+    const r = this.winter.act(slot, op, arg);
+    if (r === 'ok') {
+      p.guard = false;
+      this.stopAct(p);
+    }
+    return r;
   }
 
   /** Корпус корабля стоит на стапеле (непроходим). */
@@ -1837,6 +1908,7 @@ export class KingdomRoom {
       if (insideRects(x, y, room.walk) && interiorAt(x, y) < 0) room.swings.push(row.slice() as Swing);
     }
     room.nextSwingId = Math.max(0, ...room.swings.map(b => b[0])) + 1;
+    room.winter.load(p.winter);
     room.spotRand = rng(p.seed ^ 0x5eed ^ Math.round(room.totalMs));
     room.settleNodes(saved);
     return room;
@@ -1912,6 +1984,7 @@ export class KingdomRoom {
       bellLeft: Math.max(0, this.bellReadyAt - this.time) || undefined,
       benches: this.benches.length ? this.benches.map(b => b.slice() as Bench) : undefined,
       swings: this.swings.length ? this.swings.map(b => b.slice() as Swing) : undefined,
+      winter: this.winter.serialize(),
       camps: this.camps.length ? this.camps.map((c) => [c.id, Math.round(c.x), Math.round(c.y), Math.round(c.fuel), c.lit ? 1 : 0, c.pot ? 1 : 0, c.cook ? c.cook.recipe : -1, c.cook ? Math.round(c.cook.ms) : 0, c.ready.join(''), c.cook ? c.cook.spent.join('') : '']) : undefined,
       fort: this.fort || undefined,
       beds: this.beds.some((b) => b.soil || b.c) ? this.beds.map((b) => [b.c, b.soil, Math.round(b.g), Math.max(0, Math.round(b.w - this.time))]) : undefined,
@@ -2019,7 +2092,7 @@ export class KingdomRoom {
         this.dirty = true;
       }
     }
-    this.pullIn(p);
+    if (!inValley(p.x, p.y)) this.pullIn(p);
   }
 
   private built(id: number): boolean {
@@ -2304,6 +2377,7 @@ export class KingdomRoom {
     const i = this.slotOf(uid);
     if (i < 0) return false;
     this.carpetLeave(this.players[i], true);
+    this.winter.onOffline(i);
     this.clearTyping(i);
     this.dropSeat(this.players[i]);
     this.leaveCart(this.players[i]);
@@ -2334,6 +2408,7 @@ export class KingdomRoom {
       if (p.sit < 0) this.standUp(p);
       this.clearTyping(this.slotIndex(p));
       this.stopAct(p);
+      this.winter.onOffline(this.slotIndex(p));
       this.carpetLeave(p, false);
       this.endFlight(p, this.time);
       this.dropSeat(p);
@@ -2413,10 +2488,13 @@ export class KingdomRoom {
     this.regrow(T);
     this.stepTyping();
     this.stepFun(dt, T);
+    this.winter.step(dt);
     this.stepCart(dt, T);
     if (this.sites[HELPER_SITE]?.built) this.helper.step(dt);
     for (const p of this.players) if (p.online) this.stepPlayer(p, dt, T);
     this.stepWolves(dt, T);
+    // долина - место отдыха: волки за мост не заходят
+    if (this.winter.on('valley')) for (const w of this.wolves) if (inValley(w.x, w.y)) w.x = VALLEY.bridge.x1;
     this.stepGuards(dt, T);
     this.spawnWolves(T);
     this.spawnBoss(T);
@@ -2624,6 +2702,7 @@ export class KingdomRoom {
       return;
     }
     if (this.riding(p)) return; // пассажиров ковра двигает stepCarpet
+    if (this.winter.holds(this.slotIndex(p))) return; // лестница и сани: позицию ведёт зимний модуль
     if (p.flyUntil > 0) {
       this.stepFlight(p, dt, T);
       return;
@@ -2645,7 +2724,15 @@ export class KingdomRoom {
     }
     if (!insideRects(p.x, p.y, this.walk)) this.pullIn(p);
     if (this.fallFromTempleBridge(p, p.x, p.y, T)) return;
-    if (!stunned && p.pw > 0) {
+    const slot = this.slotIndex(p);
+    if (!stunned && this.winter.skiing(slot)) {
+      // на лыжах есть накат: двигаемся и без нажатия
+      const [nx, ny] = this.winter.skiStep(slot, C.speed * p.speedMul, dt);
+      if (nx !== p.x || ny !== p.y) {
+        [p.x, p.y] = moveWithin(this.walk, p.x, p.y, nx, ny);
+        this.posDirty = true;
+      }
+    } else if (!stunned && p.pw > 0) {
       const sp = C.speed * p.speedMul * p.pw * (p.guard ? SHIELD.speedMul : 1) * (dt / 1000);
       const nx = p.x + Math.cos(p.ang) * sp;
       const ny = p.y + Math.sin(p.ang) * sp;
@@ -4591,7 +4678,7 @@ export class KingdomRoom {
 
   /** Может ли орёл пикировать на овечку игрока: под открытым небом и на своих ногах. */
   private catchable(p: Player): boolean {
-    return p.online && !p.deadUntil && !this.airborne(p) && !p.boat && !p.deck && p.flyUntil <= 0 && !this.riding(p) && interiorAt(p.x, p.y) < 0 && !this.castleGuards(p.x, p.y);
+    return p.online && !p.deadUntil && !this.airborne(p) && !p.boat && !p.deck && p.flyUntil <= 0 && !this.riding(p) && !inValley(p.x, p.y) && !this.winter.holds(this.slotIndex(p)) && interiorAt(p.x, p.y) < 0 && !this.castleGuards(p.x, p.y);
   }
 
   /** Новый вылет: малыш на улице или овечка игрока, примерно поровну; если одной из целей нет - берём другую. */
@@ -6675,7 +6762,7 @@ export class KingdomRoom {
 
   /** Урон игроку не от волка (лисы): та же жизнь, оглушение, отбрасывание и смерть. */
   private hurtPlayer(p: Player, dmg: number, T: number, fx: number, fy: number, special = false, stunMs: number = KINGDOM.player.biteStunMs) {
-    if (p.deadUntil > 0 || T < p.invulnUntil || this.god.has(p.uid) || this.riding(p) || this.airborne(p)) return;
+    if (p.deadUntil > 0 || T < p.invulnUntil || this.god.has(p.uid) || this.riding(p) || this.airborne(p) || this.winter.holds(this.slotIndex(p))) return;
     this.stopAct(p);
     const C = KINGDOM.player;
     if (p.templeArmor && dmg > 1 && interiorAt(p.x, p.y) === TEMPLE_ZONE) dmg--;
@@ -6852,6 +6939,7 @@ export class KingdomRoom {
   // ---------------------------------------------------------------- развлечения: качели, танец, музыка, ковёр
 
   readonly swings: Swing[] = [];
+  readonly winter: Winter = new Winter(this.winterHost());
   private nextSwingId = 1;
   private carpet: Carpet | null = null;
 
@@ -10993,6 +11081,7 @@ export class KingdomRoom {
       benches: this.benches,
       swings: this.swings,
       fun: this.funView(),
+      winter: this.winter.view(),
       camps: this.campRows(),
       beds: this.beds.map((b) => [b.c, b.soil, Math.round(b.g), Math.max(0, Math.round(b.w - this.time))]),
       gt: this.gtools,

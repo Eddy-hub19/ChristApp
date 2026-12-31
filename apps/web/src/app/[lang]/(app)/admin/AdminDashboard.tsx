@@ -32,6 +32,7 @@ const SECTIONS: Record<AdminTab, React.ComponentType> = {
   kingdoms: Section({ loader: () => import("./sections/KingdomsSection") }),
   kingdomBugs: Section({ loader: () => import("./sections/KingdomBugsSection") }),
   kingdomEconomy: Section({ loader: () => import("./sections/KingdomEconomySection") }),
+  kingdomSeasons: Section({ loader: () => import("./sections/KingdomSeasonsSection") }),
   games: Section({ loader: () => import("./sections/GamesSection") }),
   flock: Section({ loader: () => import("./sections/FlockSection") }),
   bethlehem: Section({ loader: () => import("./sections/BethlehemSection") }),
