@@ -1,6 +1,6 @@
 import { sharedActivity } from 'src/activity/shared-activity.registry';
 import { flags } from 'src/flags/flag-registry';
-import { Logger, type OnModuleDestroy } from '@nestjs/common';
+import { Logger, Optional, type OnModuleDestroy } from '@nestjs/common';
 import { funMask } from './kingdom.fun';
 import { JwtService } from '@nestjs/jwt';
 import {
@@ -17,6 +17,7 @@ import { PrismaService } from 'src/prisma/prisma.service';
 import { FlockRubiesService } from 'src/flock/flock.rubies.service';
 import { KingdomEconomyService } from './economy/economy';
 import { KingdomShopService, SHOP } from './kingdom.shop';
+import { KingdomSeasonService } from './kingdom.season.service';
 import { adminCan } from 'src/admin/access/role-registry';
 import { KingdomManager, cleanName, type EnterOpts } from './kingdom.manager';
 import { PrismaKingdomStore, PrismaKingdomTestStore } from './kingdom.store';
@@ -62,7 +63,9 @@ export class KingdomGateway implements OnGatewayInit, OnGatewayDisconnect, OnMod
     testStore: PrismaKingdomTestStore,
     private readonly tester: KingdomTesterService,
     economy: KingdomEconomyService,
+    @Optional() private readonly season?: KingdomSeasonService,
   ) {
+    const seasonFlags = () => this.season?.flags() ?? 0;
     const nameOf = async (userId: string) => {
       const u = await this.prisma.user.findUnique({ where: { id: userId }, select: { username: true, nickname: true } });
       return u ? (u.nickname ?? u.username) : null;
@@ -70,6 +73,7 @@ export class KingdomGateway implements OnGatewayInit, OnGatewayDisconnect, OnMod
     const nothing = () => Promise.resolve({ rubies: 0, balance: 0, duplicate: true });
     this.testManager = new KingdomManager({
       store: testStore,
+      seasonFlags,
       send: (key, event, payload) => this.ns?.sockets.get(key)?.emit(event, payload),
       reward: nothing,
       rewardKey: nothing,
@@ -91,6 +95,7 @@ export class KingdomGateway implements OnGatewayInit, OnGatewayDisconnect, OnMod
     });
     this.manager = new KingdomManager({
       chapterOpen: (chapter, uid) => flags.chapterOpen(chapter, uid),
+      seasonFlags,
       store,
       send: (key, event, payload) => this.ns?.sockets.get(key)?.emit(event, payload),
       rewardOf: async (chapter) => (await economy.load()).get(`reward:${chapter}`),
@@ -588,6 +593,20 @@ export class KingdomGateway implements OnGatewayInit, OnGatewayDisconnect, OnMod
     if (op === 'call') this.manager.refreshFun(c.id, await this.perksOf(c.data.userId!));
     const code = this.manager.carpet(c.id, op);
     if (code !== 'ok') c.emit('ue', { c: `carpet_${code}` });
+  }
+
+  /** Настройки сезона изменились: живые комнаты получают их сразу. */
+  applySeason() {
+    this.manager.applySeason();
+    this.testManager.applySeason();
+  }
+
+  /** Зимний сезон: [действие, число]. Всё проверяет комната. */
+  @SubscribeMessage('wn')
+  winter(@ConnectedSocket() c: KingdomSocket, @MessageBody() b: unknown) {
+    if (c.data.training || c.data.replay || !Array.isArray(b)) return;
+    const code = this.of(c).winter(c.id, b[0], b[1]);
+    if (code !== 'ok') c.emit('ue', { c: `winter_${code}` });
   }
 
   @SubscribeMessage('em')

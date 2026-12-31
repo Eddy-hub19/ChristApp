@@ -95,6 +95,8 @@ const KIND_COLOR: Record<string, string | undefined> = { fast: "#4fd0ff", kidnap
 const FOX_SKIN = Math.max(0, SKINS.findIndex((s) => s.kind === "dog"));
 /** Налёт лисиц (только картинка): где они выходят на берег базового острова. */
 const FOX_DOCK = { x: 1630, y: 900 };
+import { VALLEY, heightAt } from "./winter/config";
+import { WinterView, type WinterHost } from "./winter/view";
 
 interface Assets {
   seed: number;
@@ -143,6 +145,8 @@ export interface RenderOpts {
   /** Подсказка-цель: показывать стрелку к следующей цели. */
   hint: boolean;
   dark: boolean;
+  /** Местная настройка: false - без снегопада и тяжёлых эффектов. */
+  snow?: boolean;
   /** Названия зданий (локализованные) для таблички. */
   names?: Partial<Record<BuildingType, string>>;
   /** Подпись «можно взаимодействовать» на табличке готового здания. */
@@ -320,6 +324,8 @@ export class KingdomRenderer {
   private scr(x: number, y: number) {
     this.X = ((x - y) * ISO_X - this.cam.sx) * this.zoom + this.W / 2;
     this.Y = ((x + y) * ISO_Y - this.cam.sy) * this.zoom + this.H / 2;
+    // рельеф Снежной долины: всё, что стоит на склоне, поднимается вместе с ним
+    if (this.relief && x < VALLEY.rect.x1) this.Y -= heightAt(x, y) * this.zoom;
     return this;
   }
 
@@ -329,15 +335,47 @@ export class KingdomRenderer {
     return { X: this.X, Y: this.Y };
   }
 
+  private wintry(L: Layer) {
+    return this.snowOn ? this.winter.structure(L) : L;
+  }
+
   private sprite(s: Sprite, x: number, y: number, scale = 1, alpha = 1) {
     const c = this.ctx;
     const { X, Y } = this.scr(x, y);
     if (X < -160 || Y < -200 || X > this.W + 160 || Y > this.H + 160) return;
+    // снег только под открытым небом
+    if (this.snowOn && (this.cw?.myZone ?? -1) < 0) s = this.winter.snowy(s);
     const k = s.k * this.zoom * scale;
     if (alpha < 1) c.globalAlpha = alpha;
     // ax/ay - в экранных единицах спрайта, а k переводит пиксели канвы (SS раз больше): якорь = ax * zoom * scale
     c.drawImage(s.cv, X - s.ax * this.zoom * scale, Y - s.ay * this.zoom * scale, s.cv.width * k, s.cv.height * k);
     if (alpha < 1) c.globalAlpha = 1;
+  }
+
+  private relief = false;
+  private snowOn = false;
+  private showWas = false;
+  /** Зимний слой сезона (см. winter/view.ts). */
+  private readonly winter = new WinterView(this.winterHost());
+
+  private winterHost(): WinterHost {
+    // значения читаются в момент обращения: камера и холст меняются каждый кадр
+    const get = <T>(f: () => T) => ({ get: f, enumerable: true });
+    return Object.defineProperties({} as WinterHost, {
+      c: get(() => this.ctx),
+      zoom: get(() => this.zoom),
+      W: get(() => this.W),
+      H: get(() => this.H),
+      camSx: get(() => this.cam.sx),
+      camSy: get(() => this.cam.sy),
+      lights: get(() => this.lights),
+      trees: get(() => this.assets!.trees),
+      now: { value: () => this.lastDraw },
+      pt: { value: (x: number, y: number) => this.scrPt(x, y) },
+      layer: { value: (L: Layer) => this.layer(L, 1) },
+      sprite: { value: (s: Sprite, x: number, y: number, scale: number) => this.sprite(s, x, y, scale) },
+      glow: { value: (x: number, y: number, radius: number, rgb: string, a: number) => this.glow(x, y, radius, rgb, a) },
+    });
   }
 
   /** Где нарисованы овечки в этом кадре и их попугаи. */
@@ -506,7 +544,21 @@ export class KingdomRenderer {
     this.lastDraw = now;
     // камера: плавно за своєю овечкою
     const me = world.me;
-    const free = this.freeCam;
+    this.relief = world.myZone < 0 && world.winter.on("valley");
+    const snowOn = world.winter.on("look");
+    if (snowOn !== this.snowOn) {
+      this.snowOn = snowOn;
+      // слои земли и мостов перерисовываются: снег кладётся прямо на них
+      A.islands.forEach((L, i) => {
+        if (L) L.cv.width = L.cv.height = 0;
+        A.islands[i] = null;
+      });
+      if (snowOn) this.winter.buildings(Object.values(A.buildings));
+    }
+    this.winter.begin(world, now);
+    const free = this.freeCam ?? this.winter.camera(world, now);
+    if (!free && this.showWas) this.cam.init = false;
+    this.showWas = !this.freeCam && !!free;
     if (free) {
       this.zoneWas = -1;
       this.zoom = this.baseZoom * free.zoom;
@@ -519,7 +571,7 @@ export class KingdomRenderer {
       const look = world.lookTarget(now);
       const at = look ?? me;
       let tsx = (at.x - at.y) * ISO_X;
-      let tsy = (at.x + at.y) * ISO_Y;
+      let tsy = (at.x + at.y) * ISO_Y - WinterView.height(world, at.x, at.y);
       const zNow = world.myZone;
       if (zNow !== this.zoneWas) {
         this.zoneWas = zNow;
@@ -592,7 +644,7 @@ export class KingdomRenderer {
       if (!world.territoryOpen(t)) continue;
       const born = world.territoryAt.get(t);
       const alpha = born ? Math.min(1, (now - born) / 1400) : 1;
-      if (A.bridges[t]) this.layer(A.bridges[t]!, alpha);
+      if (A.bridges[t]) this.layer(this.wintry(A.bridges[t]!), alpha);
       const r = TERRITORIES[t].rect;
       const { X: left } = this.scr(r.x0, r.y1);
       const { X: right } = this.scr(r.x1, r.y0);
@@ -608,6 +660,7 @@ export class KingdomRenderer {
         if (!A.islands[t]) {
           A.islands[t] = islandSprite(t, A.seed, homePier, river);
           A.islandRiver[t] = river;
+          if (snowOn) this.winter.island(A.islands[t]!, t);
         }
         this.layer(A.islands[t]!, alpha);
       }
@@ -630,13 +683,13 @@ export class KingdomRenderer {
     drawRiverBanks(c, this.pointer, this.zoom, this.W, this.H, world, now, decorNow);
     for (const l of openLandings(world.chapter)) {
       if (A.islands[l.territory] && !A.islandRiver[l.territory]) continue;
-      this.layer((A.landings[l.id] ??= landingSprite(l.id)), 1);
+      this.layer(this.wintry((A.landings[l.id] ??= landingSprite(l.id))), 1);
     }
     const foxPier = world.territoryOpen(FOX_PIER.territory);
-    if (homePier) this.layer(A.piers[0], 1);
-    if (foxPier) this.layer(A.piers[1], 1);
+    if (homePier) this.layer(this.wintry(A.piers[0]), 1);
+    if (foxPier) this.layer(this.wintry(A.piers[1]), 1);
     if (world.sites[BIGPIER_SITE]?.built) {
-      this.layer(A.piers[2], 1);
+      this.layer(this.wintry(A.piers[2]), 1);
       this.layer((A.bayPier ??= bayPierDecor(A.seed)), 1);
       if (this.devGhostShip) this.layer((A.ghost ??= shipGhostLayer()), 1);
     }
@@ -644,6 +697,7 @@ export class KingdomRenderer {
     drawGarden(c, (x: number, y: number) => this.scrPt(x, y), this.zoom, this.W, this.H, world, now);
     drawMush(c, (x: number, y: number) => this.scrPt(x, y), this.zoom, this.W, this.H, world, now);
     drawHerbs(c, (x: number, y: number) => this.scrPt(x, y), this.zoom, this.W, this.H, world, now);
+    this.winter.ground(world, now);
     this.gates(world, now);
 
     // предметы по глубине (x + y): дальше - раньше. Список переиспользуется между кадрами (без замыканий и новых объектов).
@@ -860,6 +914,7 @@ export class KingdomRenderer {
     this.night(world, now);
     const sky = this.weatherFx.tint(c, world, now, this.W, this.H, opts.flashes !== false);
     for (const l of this.lights) l();
+    this.winter.sky(world, now, dt, { flakes: opts.snow === false ? 0 : this.quality.decorFps === 60 ? 190 : 80 });
     this.particles += this.weatherFx.rain(c, world, decorNow, this.W, this.H, this.quality, sky, this.cam.sx, this.cam.sy, this.zoom);
     if (anc) ancientFlies(c, this.pointer, this.zoom, this.W, this.H, decorNow, world.nightK);
     drawPlaces(c, world, now, this.pointer, this.zoom, this.W, this.H);
@@ -906,6 +961,7 @@ export class KingdomRenderer {
     for (const m of world.caveMobs.values()) if (interiorAt(m.x, m.y) === def.id) this.add(m.x + m.y + 2, 17, m.id, m as unknown as PlayerView);
     if (world.beast && world.beast.type >= 2) this.add(world.beast.x + world.beast.y + 3, 14, 0, null);
     this.addLoot(world);
+    this.winter.collect(world, (depth, i) => this.add(depth, 70, i, null));
     this.overlays.length = 0;
     this.lights.length = 0;
     this.plate = null;
@@ -929,6 +985,7 @@ export class KingdomRenderer {
     for (const o of this.overlays) o();
     this.arrowsPass(world, now);
     this.effects(world, A, now);
+    this.winter.balls(world, now);
     // тьма: прорези света вокруг игроков (фонарь), ламп, кристаллов и красных кругов
     const holes: { X: number; Y: number; r: number; k: number }[] = [];
     for (const p of world.players) {
@@ -1174,6 +1231,9 @@ export class KingdomRenderer {
         else this.rubble(n.x, n.y);
         break;
       }
+      case 70:
+        this.winter.draw(world, it.i);
+        break;
       case 1:
         this.site(world, A, it.i, now, world.sites[it.i].built);
         break;
@@ -1307,7 +1367,7 @@ export class KingdomRenderer {
         const k = Math.min(1, (now - rug.since) / 1500);
         const lift = (rug.phase === 2 ? k : rug.phase === 5 ? 1 - k : rug.phase > 1 ? 1 : 0) * 42 * z;
         drawCarpet(this.ctx, X, Y, z, this.screenAngle(rug.ang), lift, now, rug.phase > 1);
-        if (rug.phase > 1) for (const slot of [rug.owner, rug.guest]) {
+        for (const slot of [rug.owner, rug.guest]) {
           const p = world.players[slot];
           if (p?.online) this.sheep(A, p, slot === world.you, now, world, lift / z + 4, p.x, p.y, rug.ang);
         }
@@ -1565,6 +1625,7 @@ export class KingdomRenderer {
       const age = now - st.builtAt;
       const pop = st.builtAt && age < 600 ? 1 + 0.18 * Math.sin((age / 600) * Math.PI) : 1;
       this.sprite(spr, def.x, def.y, pop);
+      if (world.winter.on("festive")) this.winter.garland(spr, def.x, def.y, id);
       if (def.type === "house" && world.nightK > 0.12) this.houseNight(world, id, X, Y, top, now);
       if (hasLeveled(def.type)) this.buildingEffects(def.type, st.level, id, X, Y, pop, now, world, st.stock);
       if (def.type === "armory" && world.nightK > 0.12) this.armoryNight(world, X, Y, now);
@@ -1896,7 +1957,9 @@ export class KingdomRenderer {
     const seated = p.boat > 0 || resting;
     const pose = p.wings && !seated ? wingPose(p.flying, p.flyAt, p.landAt, now) : null;
     const air = pose ? pose.lift * 26 * z : 0;
-    let Y = ground - lift * z - air + (sitCamp ? 3 * z : sitBench ? -15 * z : 0);
+    // лестница у ели и сани
+    const climb = this.winter.lift(world, p, now);
+    let Y = ground - climb * z - lift * z - air + (sitCamp ? 3 * z : sitBench ? -15 * z : 0);
     let sway = 0;
     if (swinging) {
       const sw = world.swings.find((q) => q.id === -p.sit - SWING_SIT);
@@ -1936,6 +1999,7 @@ export class KingdomRenderer {
       else this.shadowAt(X, Y, r);
     }
     const work = !seated ? world.workPose(p, now) : null;
+    this.winter.under(world, p, X, Y);
     // переносной сундук на спине: рисуется поверх тела, лицо он не закрывает (см. kingdomChest)
     let chestA: (typeof world.chests)[number] | null = null;
     let chestB: (typeof world.chests)[number] | null = null;
@@ -2007,6 +2071,7 @@ export class KingdomRenderer {
       const light = world.myZone >= 0 ? 0.29 : 0.09 + world.nightK * 0.33;
       this.lights.push(() => this.glow(fx, fy, r * 4.6, "255,162,65", light * flicker));
     }
+    this.winter.over(world, p, X, Y, r);
     const stackTop = chestA ? Y : this.bag(A, p, X, Y, r, now);
     // имя
     const label = mine ? p.name : p.name;

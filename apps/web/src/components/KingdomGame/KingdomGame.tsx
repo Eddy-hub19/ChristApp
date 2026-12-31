@@ -60,6 +60,7 @@ import { inputMode, padSfx, pollPad } from "./gamepad/manager";
 import { padLabel, useConsole, useInputMode, useKingdomPad, type PadApi, type RadialItem } from "./gamepad/useKingdomPad";
 import RadialMenu from "./gamepad/RadialMenu";
 import PauseMenu, { type PauseExtra } from "./gamepad/PauseMenu";
+import WinterHud, { snowfallOn } from "./winter/WinterHud";
 import { FunActions, FunMenu, funHud, hasFunItems, type FunHud } from "./KingdomFunUi";
 import { KingdomMusic } from "./kingdomMusic";
 import KingdomLobbySettings, { type SettingsTab } from "./KingdomLobbySettings";
@@ -251,7 +252,7 @@ interface Hud {
 }
 
 const HUD0: Hud = {
-  farm: { near: false, tool: 0, crop: 1, hold: false, blocked: "", seeds: 0, water: 0, gt: 0, herbs: false }, templeReserve: 0, ancientCrown: false, fun: { own: 0, act: 0, tune: 0, swing: null, premium: false, cd: 0, carpet: null }, wings: { show: false, flying: false, fly: 0, cd: 0, can: false }, parrotOn: false, freeBtn: false, freeMode: 0, torch: { owned: false, on: false }, weather: 0, bell: null, ship: null, voyage: null, finale: false, bench: null, campNear: 0, campBuild: "", boss: null, zoneBtn: null, isle: null, gate: { btn: null, near: false, k: 0, i: 0, f: 0 }, henNear: false, fixNear: -1, henDef: { state: 0, wave: 0, total: 0, left: 0 }, ancient: [], guardsLeft: 0, ferryBtn: 0, shearId: 0, passengers: 0, chatOther: 0, chatN: 0, helper: "", helperNear: false, boatBtn: 0, fishBtn: 0, cart: null, chest: { near: 0, pick: false, open: false, place: false, carried: [] }, neck: { own: false, on: false, cd: 0, signal: 0, place: "" }, carried: 0, cap: 12, partnerOnline: false, partnerName: "", chapter: 1, goals: [], armed: true, weapon: 0, guard: false, hasBow: false, hasShield: false, arrows: 0, auto: true, gather: false, hp: 10, near: -1, fruit: "", fruitN: 0, pop: 0, popCap: 0, fox: -1, alerts: [], siege: { wave: 0, total: 0, left: 0, night: false }, h: { ok: 0, wounded: 0, taken: 0, cursed: 0, guards: 0 } };
+  farm: { near: false, tool: 0, crop: 1, hold: false, blocked: "", seeds: 0, water: 0, gt: 0, herbs: false }, templeReserve: 0, ancientCrown: false, fun: { own: 0, act: 0, tune: 0, swing: null, premium: false, cd: 0, carpetBusy: false, carpet: null }, wings: { show: false, flying: false, fly: 0, cd: 0, can: false }, parrotOn: false, freeBtn: false, freeMode: 0, torch: { owned: false, on: false }, weather: 0, bell: null, ship: null, voyage: null, finale: false, bench: null, campNear: 0, campBuild: "", boss: null, zoneBtn: null, isle: null, gate: { btn: null, near: false, k: 0, i: 0, f: 0 }, henNear: false, fixNear: -1, henDef: { state: 0, wave: 0, total: 0, left: 0 }, ancient: [], guardsLeft: 0, ferryBtn: 0, shearId: 0, passengers: 0, chatOther: 0, chatN: 0, helper: "", helperNear: false, boatBtn: 0, fishBtn: 0, cart: null, chest: { near: 0, pick: false, open: false, place: false, carried: [] }, neck: { own: false, on: false, cd: 0, signal: 0, place: "" }, carried: 0, cap: 12, partnerOnline: false, partnerName: "", chapter: 1, goals: [], armed: true, weapon: 0, guard: false, hasBow: false, hasShield: false, arrows: 0, auto: true, gather: false, hp: 10, near: -1, fruit: "", fruitN: 0, pop: 0, popCap: 0, fox: -1, alerts: [], siege: { wave: 0, total: 0, left: 0, night: false }, h: { ok: 0, wounded: 0, taken: 0, cursed: 0, guards: 0 } };
 
 /** Полоса босса: зверь главы 23/25 (тип 0/1) или альфа-волк главы 15 (тип 2, фазы по доле здоровья: 66% и 33%). */
 function bossOf(w: KingdomWorld): Hud["boss"] {
@@ -593,6 +594,9 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
   const tradeAtRef = useRef(-1e9);
   /** Когда в последний раз ушло действие на грядке: ответы-отказы сервера в это время не показываем всплывашкой (гонка с напарником - обычное дело). */
   const farmAtRef = useRef(-1e9);
+  const snowRef = useRef(true);
+  useEffect(() => { snowRef.current = snowfallOn(); }, []);
+  const onSnow = useCallback((on: boolean) => { snowRef.current = on; }, []);
   const funAtRef = useRef(-1e9);
   const markFun = useCallback(() => { funAtRef.current = performance.now(); }, []);
   // рюкзак: окно выбрасывания ресурсов (выбранный код, сколько, подтверждение очистки)
@@ -1098,6 +1102,10 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
         },
         onError: (code) => {
           if (code === "connect") return; // socket.io сам переподключается
+          if (code.startsWith("winter_")) {
+            say(t(`winter.err.${code.slice(7)}`));
+            return;
+          }
           setError(code);
           if (code === "taken") {
             clientRef.current = null;
@@ -1381,7 +1389,7 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
         renderer.lesson = mode && guide && w.me
           ? lessonShot({ talk: mode === "talk", me: w.me, mentor: guide.at, mark: guide.mark, w: window.innerWidth, h: window.innerHeight, box: lessonBox.current?.getBoundingClientRect() ?? null })
           : null;
-        renderer.draw(w, now, { hint: true, dark: false, names: namesRef.current, useHint: useHintRef.current, quality: QUALITY[quality], flashes: weatherFlashesRef.current && !reduceMotionRef.current });
+        renderer.draw(w, now, { hint: true, dark: false, names: namesRef.current, useHint: useHintRef.current, quality: QUALITY[quality], flashes: weatherFlashesRef.current && !reduceMotionRef.current, snow: snowRef.current && !reduceMotionRef.current });
         renderer.signal(w, now);
         renderer.parrots(w, now);
         renderer.tutorial(w, tutRef.current.guide.current, now);
@@ -3148,6 +3156,7 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
               </button>
             ) : null}
             <FunActions fun={hud.fun} client={clientRef} world={worldRef} mark={markFun} />
+            <WinterHud client={clientRef} world={worldRef} onSnow={onSnow} />
             {hud.bench?.placement ? (
               <>
                 <button type="button" className={styles.act} onPointerDown={e => e.stopPropagation()} onClick={() => {

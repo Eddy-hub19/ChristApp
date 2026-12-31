@@ -363,7 +363,7 @@ describe('Шахта: пещерные враги', () => {
       if (p.hp < 10) bit = true;
     }
     expect(bit).toBe(true);
-    expect(seen(r, 'Ch').length).toBeGreaterThan(0);
+    expect(seen(r, 'Cv').length).toBeGreaterThan(0);
     expect(r.cave[0].x).toBeLessThan(sp.x + 140);
     expect(10 - p.hp).toBeLessThanOrEqual(CAVE_MOB.rat.dmg * 2);
   });

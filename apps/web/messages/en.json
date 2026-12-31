@@ -1,4 +1,5 @@
 {
+  "winterUpdate": {"badge": "New update", "title": "Winter in the Kingdom!", "close": "Close"},
   "newYear": {
     "title": "New Year 2027",
     "open": "Tree 2027",
@@ -4184,6 +4185,89 @@
     "saveFailed": "Your answer wasn't saved. Check your connection."
   },
   "kingdom": {
+    "winter": {
+      "give": "Bring resources",
+      "take": "Take an ornament",
+      "ornament": "Ornament {n}",
+      "takeGarland": "Take a garland",
+      "takeGift": "Take a gift",
+      "takeStar": "Take the star",
+      "hang": "Hang on spot {n}",
+      "putGift": "Gift on spot {n}",
+      "hangGarland": "Hang the garland",
+      "setStar": "Place the star",
+      "drop": "Put back",
+      "hand": "Pass to partner",
+      "up": "Climb up",
+      "down": "Climb down",
+      "replay": "Watch the lights",
+      "sit": "Get on the sled",
+      "haul": "Haul it up",
+      "go": "Go!",
+      "getOff": "Get off",
+      "result": "Run {s} s · best {best} s",
+      "best": "Best {s} s",
+      "skiOn": "Put on skis",
+      "skiOff": "Take off skis",
+      "snow": "Make a snowball",
+      "throw": "Throw snowball",
+      "manStart": "Build a snowman",
+      "manNext": "Keep building",
+      "decorate": "Decorate",
+      "close": "Close",
+      "place": "{name} · {n} wood",
+      "remove": "Remove nearby",
+      "snowfallOff": "Turn snowfall off",
+      "snowfallOn": "Turn snowfall on",
+      "stage": {
+        "0": "Tree base",
+        "1": "The great spruce",
+        "2": "Wooden ladder",
+        "3": "Making ornaments",
+        "4": "Decorating the lower branches",
+        "5": "Middle branches",
+        "6": "Upper branches",
+        "7": "Garlands",
+        "8": "Gifts",
+        "9": "Golden star",
+        "10": "The tree is ready"
+      },
+      "res": {
+        "s": "stone",
+        "w": "wood",
+        "i": "iron",
+        "f": "food"
+      },
+      "decor": {
+        "garland": "Garland",
+        "wreath": "Wreath",
+        "fir": "Little fir",
+        "gifts": "Gifts",
+        "lantern": "Lantern"
+      },
+      "err": {
+        "bad": "You can't do that right now",
+        "far": "Come closer",
+        "poor": "Not enough resources",
+        "closed": "This part of winter is turned off",
+        "busy": "Already taken",
+        "cap": "No more room",
+        "held": "Your hooves are full",
+        "cooldown": "Wait a moment"
+      },
+      "steer": {
+        "keys": "left/right to steer, back to brake",
+        "pad": "left stick to steer and brake",
+        "touch": "joystick to steer and brake"
+      },
+      "show": {
+        "0": "The tree is ready. Let's light it…",
+        "1": "The light rises higher and higher",
+        "2": "The light shines in the darkness, and the darkness has not overcome it",
+        "3": "Merry Christmas! Peace and joy to your kingdom",
+        "skip": "Skip"
+      }
+    },
     "controls": {
       "open": "Open",
       "holdMore": "hold {key} for more actions",
@@ -7193,7 +7277,7 @@
       "lair": "In the lair, {s} s left",
       "m": "m"
     },
-    "fun": {"swingBuild": "Swing · {n} wood", "dance": "Dance", "danceStop": "Stop dancing", "guitar": "Guitar", "flute": "Flute", "stop": "Stop playing", "melody": "Melody {n}", "carpet": "Flying carpet", "carpetWait": "Carpet · {n}s", "invite": "Flight invitation", "waiting": "Waiting for your partner", "join": "Fly", "decline": "Not now", "cancel": "Cancel", "land": "Land", "landing": "Landing", "left": "Flight {n}s", "soon": "Landing soon: {n}s", "pass": "Pass control", "take": "Take control", "rotate": "Rotate", "put": "Place", "putCost": "Place · {n} wood", "harder": "Higher", "softer": "Lower", "getOff": "Get off", "swing": "Swing", "move": "Move", "remove": "Remove", "err": {"locked": "Not bought yet", "bad": "Not possible right now", "far": "Come closer", "poor": "Not enough wood", "cap": "No more swings", "held": "The seat is taken", "closed": "Cannot be placed here", "carpet_locked": "The carpet needs Premium", "carpet_busy": "The carpet is already in use", "carpet_cooldown": "The carpet is still recovering", "carpet_none": "Your partner is offline", "carpet_bad": "Cannot take off right now", "carpet_far": "Stand next to each other", "carpet_closed": "No room to take off here"}},
+    "fun": {"takeoff": "Take off", "swap": "Swap seats", "off": "Get off", "swingBuild": "Swing · {n} wood", "dance": "Dance", "danceStop": "Stop dancing", "guitar": "Guitar", "flute": "Flute", "stop": "Stop playing", "melody": "Melody {n}", "carpet": "Flying carpet", "carpetWait": "Carpet · {n}s", "invite": "Flight invitation", "waiting": "Waiting for your partner", "join": "Fly", "decline": "Not now", "cancel": "Cancel", "land": "Land", "landing": "Landing", "left": "Flight {n}s", "soon": "Landing soon: {n}s", "pass": "Pass control", "take": "Take control", "rotate": "Rotate", "put": "Place", "putCost": "Place · {n} wood", "harder": "Higher", "softer": "Lower", "getOff": "Get off", "swing": "Swing", "move": "Move", "remove": "Remove", "err": {"locked": "Not bought yet", "bad": "Not possible right now", "far": "Come closer", "poor": "Not enough wood", "cap": "No more swings", "held": "The seat is taken", "closed": "Cannot be placed here", "carpet_locked": "The carpet needs Premium", "carpet_busy": "The carpet is already in use", "carpet_cooldown": "The carpet is still recovering", "carpet_none": "Your partner is offline", "carpet_bad": "Cannot take off right now", "carpet_far": "Stand next to each other", "carpet_closed": "No room to take off here"}},
     "pad": {"connected": "Gamepad connected", "connectedRaw": "Gamepad connected: calibrate it in Settings", "disconnected": "Gamepad disconnected", "active": "Gamepad controls active", "none": "No gamepad found. Connect one and press any button.", "needCal": "Non-standard controller: calibrate it, the default layout is only a guess.", "counts": "{b} buttons, {a} axes", "sensL": "Left stick sensitivity", "sensR": "Right stick sensitivity", "dead": "Dead zone", "vibro": "Vibration", "power": "Vibration strength", "noVibro": "This controller or browser does not support vibration.", "testVibro": "Test vibration", "invertX": "Invert camera horizontally", "invertY": "Invert camera vertically", "hideTouch": "Hide touch buttons", "tv": "TV mode", "glyphs": "Button icons", "layout": "Layout and remapping", "invertAxis": "Invert axis", "axisShort": "Axis", "reset": "Reset this controller's layout", "glyph": {"auto": "Detect", "xbox": "Xbox", "ps": "PlayStation", "switch": "Nintendo", "generic": "Button numbers"}, "axis": {"lx": "Left stick ←→", "ly": "Left stick ↑↓", "rx": "Right stick ←→", "ry": "Right stick ↑↓"}, "action": {"confirm": "Action / confirm", "back": "Cancel / close", "gather": "Gather resources", "bag": "Backpack", "attack": "Attack", "up": "Up", "down": "Down", "left": "Left", "right": "Right", "menu": "Pause", "map": "Map", "center": "Center", "radial": "Radial menu", "sword": "Draw / sheathe sword", "guard": "Guard"}, "cal": {"start": "Calibrate", "skip": "Skip step", "cancel": "Cancel", "neutral": "Do not touch sticks or buttons…", "lx": "Push the left stick RIGHT", "ly": "Push the left stick DOWN", "rx": "Push the right stick RIGHT", "ry": "Push the right stick DOWN", "press": "Press the button for: {action}"}, "hint": {"act": "Action", "pick": "Pick", "attack": "Attack", "alt": "Shield", "gather": "Auto-gather", "bag": "Backpack", "hud": "Menu", "rest": "Camp", "menu": "Sound", "map": "Map", "sail": "Sails", "anchor": "Anchor", "dock": "Dock", "gangway": "Gangway", "rowF": "Row forward", "rowB": "Row back", "leave": "Leave", "ok": "Select", "back": "Back", "prevTab": "Tab ←", "nextTab": "Tab →", "zoomIn": "Closer", "zoomOut": "Farther", "home": "Home", "newLands": "New lands", "center": "To sheep", "radial": "Menu", "pause": "Pause", "pass": "Pass the helm", "choose": "Select"}, "tut": {"start": "Left stick walks, the confirm button acts.", "kingdom": "Pick an action with D-pad left and right, then confirm.", "character": "The backpack has its own button, the rest is in the radial menu.", "combat": "Attack and guard are on the triggers, the sword is on the right bumper.", "world": "The map has its own button, the rest is in the radial menu.", "sea": "At the helm: left stick steers, triggers row, buttons work the sails, anchor and dock.", "survival": "Choose auto-gather and actions with the gamepad buttons."}, "consoleMode": "Console mode", "consoleModes": {"auto": "Automatic", "on": "Always with a gamepad", "off": "Off"}, "scale": "Interface scale", "radial": {"title": "Quick access", "bag": "Backpack", "map": "Map", "build": "Building", "shop": "Shop", "settings": "Settings", "chat": "Chat", "rest": "Camp", "quests": "Quests", "why": {"training": "Not available in training", "testMode": "Not available in test mode", "noSite": "Walk up to a plot", "noRest": "Nothing to do at camp yet"}}, "pause": {"title": "Pause", "resume": "Resume", "sound": "Sound", "control": "Controls", "settings": "Settings", "fullscreen": "Full screen", "noFullscreen": "The browser did not open full screen. Press F11.", "lobby": "Back to lobby", "exit": "Leave the kingdom", "askLobby": "Back to the lobby?", "askExit": "Leave the kingdom?", "yes": "Yes, leave", "no": "Stay", "back": "Back"}, "phrases": {"p1": "Hi!", "p2": "Come here", "p3": "I need help", "p4": "Done!", "p5": "Thanks", "p6": "Wait"}},
     "settingsTabs": {"control": "Controls", "sound": "Sound", "game": "Game", "test": "Test"},
     "sound": {

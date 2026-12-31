@@ -1,4 +1,5 @@
 import { KingdomWeather, type SavedWeather, type WeatherKind } from './kingdom.weather';
+import { VALLEY, Winter, inValley, type PersistedWinter, type WinterHost, type WinterResult } from './kingdom.winter';
 import { ACT, CARPET, MUSIC, SWING, SWING_SIT, funBit, type CarpetPhase, type FunId, type Swing } from './kingdom.fun';
 import { chapterStatsOf, cleanDates, cleanRuns, totalPlayOf, type ChapterDates, type ChapterRun, type ChapterStats } from './kingdom.playtime';
 import { SEA, CAMP, POT_CODE, RECIPES, type RecipeDef } from './kingdom.config';
@@ -777,6 +778,7 @@ export interface PersistedRoom {
   bellLeft?: number;
   benches?: Bench[];
   swings?: Swing[];
+  winter?: PersistedWinter;
   camps?: (number | string)[][];
   beds?: [number, number, number, number][];
   gtools?: number;
@@ -1205,6 +1207,75 @@ export class KingdomRoom {
   /** Область ходьби: открытые территории и причал (когда построен). */
   private refreshWalk() {
     this.walk = walkRects(this.chapter, !!this.sites[DOCK_SITE]?.built, (this.fort & FORT_BIT.gate) !== 0, this.zones, !!this.sites[BIGPIER_SITE]?.built, this.shipOnSlip(), this.shipDeckMode());
+    if (this.winter?.on('valley')) {
+      const B = KINGDOM.player.border;
+      const r = VALLEY.rect;
+      this.walk.push({ x0: r.x0 + B, y0: r.y0 + B, x1: r.x1 - B, y1: r.y1 - B }, { ...VALLEY.bridge });
+    }
+  }
+
+  // ---------------------------------------------------------------- зимний сезон
+
+  private winterHost(): WinterHost {
+    return {
+      time: () => this.time,
+      wallNow: () => this.wallNow(),
+      count: () => this.players.length,
+      player: (slot) => {
+        const p = this.players[slot];
+        if (!p) return undefined;
+        const room = this;
+        // живое представление игрока: модуль читает позицию и ввод, пишет только направление
+        return {
+          uid: p.uid,
+          get x() { return p.x; },
+          get y() { return p.y; },
+          get ang() { return p.ang; },
+          set ang(v: number) { p.ang = v; },
+          get pw() { return p.pw; },
+          get online() { return p.online; },
+          get speedMul() { return p.speedMul; },
+          get free() {
+            return p.deadUntil <= 0 && p.flyUntil <= 0 && !p.boat && !p.cart && !p.deck && !p.sit && !p.chest && !p.fish && room.time >= p.stunUntil && interiorAt(p.x, p.y) < 0;
+          },
+        };
+      },
+      move: (slot, x, y) => {
+        const p = this.players[slot];
+        if (!p) return;
+        p.x = x;
+        p.y = y;
+        this.posDirty = true;
+      },
+      emit: (...e) => this.emit(...e),
+      dirty: () => {
+        this.dirty = true;
+      },
+      available: (slot, code) => {
+        const p = this.players[slot];
+        return p ? p.carry.filter((c) => c === code).length + (this.storeFor(p)[code] ?? 0) : 0;
+      },
+      spend: (slot, cost) => !!this.players[slot] && this.spend(this.players[slot], cost),
+      spotOk: (x, y) => this.benchSpotOk(x, y),
+      walkChanged: () => this.refreshWalk(),
+    };
+  }
+
+  /** Действующие возможности сезона (маска из `seasonFlags`). */
+  setSeason(flags: number) {
+    this.winter.apply(flags);
+  }
+
+  winterAct(uid: string, op: unknown, arg?: unknown): WinterResult {
+    const slot = this.slotOf(uid);
+    const p = this.players[slot];
+    if (!p || !p.online) return 'bad';
+    const r = this.winter.act(slot, op, arg);
+    if (r === 'ok') {
+      p.guard = false;
+      this.stopAct(p);
+    }
+    return r;
   }
 
   /** Корпус корабля стоит на стапеле (непроходим). */
@@ -1837,6 +1908,7 @@ export class KingdomRoom {
       if (insideRects(x, y, room.walk) && interiorAt(x, y) < 0) room.swings.push(row.slice() as Swing);
     }
     room.nextSwingId = Math.max(0, ...room.swings.map(b => b[0])) + 1;
+    room.winter.load(p.winter);
     room.spotRand = rng(p.seed ^ 0x5eed ^ Math.round(room.totalMs));
     room.settleNodes(saved);
     return room;
@@ -1861,8 +1933,9 @@ export class KingdomRoom {
         uid: p.uid,
         name: p.name,
         skin: p.skin,
-        x: Math.round(p.x),
-        y: Math.round(p.y),
+        // пассажир ковра сохраняется стоящим на земле: после перезапуска он не окажется в воздухе
+        x: Math.round(this.riding(p) ? this.carpet!.from[0] : p.x),
+        y: Math.round(this.riding(p) ? this.carpet!.from[1] : p.y),
         dk: p.deck ? [Math.round(p.lv * 10) / 10, Math.round(p.lu * 10) / 10] : undefined,
         carry: [...p.carry],
         gear: p.gear || undefined,
@@ -1912,6 +1985,7 @@ export class KingdomRoom {
       bellLeft: Math.max(0, this.bellReadyAt - this.time) || undefined,
       benches: this.benches.length ? this.benches.map(b => b.slice() as Bench) : undefined,
       swings: this.swings.length ? this.swings.map(b => b.slice() as Swing) : undefined,
+      winter: this.winter.serialize(),
       camps: this.camps.length ? this.camps.map((c) => [c.id, Math.round(c.x), Math.round(c.y), Math.round(c.fuel), c.lit ? 1 : 0, c.pot ? 1 : 0, c.cook ? c.cook.recipe : -1, c.cook ? Math.round(c.cook.ms) : 0, c.ready.join(''), c.cook ? c.cook.spent.join('') : '']) : undefined,
       fort: this.fort || undefined,
       beds: this.beds.some((b) => b.soil || b.c) ? this.beds.map((b) => [b.c, b.soil, Math.round(b.g), Math.max(0, Math.round(b.w - this.time))]) : undefined,
@@ -2019,7 +2093,7 @@ export class KingdomRoom {
         this.dirty = true;
       }
     }
-    this.pullIn(p);
+    if (!inValley(p.x, p.y)) this.pullIn(p);
   }
 
   private built(id: number): boolean {
@@ -2304,6 +2378,7 @@ export class KingdomRoom {
     const i = this.slotOf(uid);
     if (i < 0) return false;
     this.carpetLeave(this.players[i], true);
+    this.winter.onOffline(i);
     this.clearTyping(i);
     this.dropSeat(this.players[i]);
     this.leaveCart(this.players[i]);
@@ -2334,6 +2409,7 @@ export class KingdomRoom {
       if (p.sit < 0) this.standUp(p);
       this.clearTyping(this.slotIndex(p));
       this.stopAct(p);
+      this.winter.onOffline(this.slotIndex(p));
       this.carpetLeave(p, false);
       this.endFlight(p, this.time);
       this.dropSeat(p);
@@ -2413,10 +2489,13 @@ export class KingdomRoom {
     this.regrow(T);
     this.stepTyping();
     this.stepFun(dt, T);
+    this.winter.step(dt);
     this.stepCart(dt, T);
     if (this.sites[HELPER_SITE]?.built) this.helper.step(dt);
     for (const p of this.players) if (p.online) this.stepPlayer(p, dt, T);
     this.stepWolves(dt, T);
+    // долина - место отдыха: волки за мост не заходят
+    if (this.winter.on('valley')) for (const w of this.wolves) if (inValley(w.x, w.y)) w.x = VALLEY.bridge.x1;
     this.stepGuards(dt, T);
     this.spawnWolves(T);
     this.spawnBoss(T);
@@ -2624,6 +2703,7 @@ export class KingdomRoom {
       return;
     }
     if (this.riding(p)) return; // пассажиров ковра двигает stepCarpet
+    if (this.winter.holds(this.slotIndex(p))) return; // лестница и сани: позицию ведёт зимний модуль
     if (p.flyUntil > 0) {
       this.stepFlight(p, dt, T);
       return;
@@ -2645,7 +2725,15 @@ export class KingdomRoom {
     }
     if (!insideRects(p.x, p.y, this.walk)) this.pullIn(p);
     if (this.fallFromTempleBridge(p, p.x, p.y, T)) return;
-    if (!stunned && p.pw > 0) {
+    const slot = this.slotIndex(p);
+    if (!stunned && this.winter.skiing(slot)) {
+      // на лыжах есть накат: двигаемся и без нажатия
+      const [nx, ny] = this.winter.skiStep(slot, C.speed * p.speedMul, dt);
+      if (nx !== p.x || ny !== p.y) {
+        [p.x, p.y] = moveWithin(this.walk, p.x, p.y, nx, ny);
+        this.posDirty = true;
+      }
+    } else if (!stunned && p.pw > 0) {
       const sp = C.speed * p.speedMul * p.pw * (p.guard ? SHIELD.speedMul : 1) * (dt / 1000);
       const nx = p.x + Math.cos(p.ang) * sp;
       const ny = p.y + Math.sin(p.ang) * sp;
@@ -3902,7 +3990,7 @@ export class KingdomRoom {
         else m.face = Math.atan2(tgt.y - m.y, tgt.x - m.x);
         if (td <= reach && T >= m.atkAt) {
           m.atkAt = T + D.hitMs;
-          this.emit('Ch', m.id);
+          this.emit('Cv', m.id);
           this.hurtPlayer(tgt, D.dmg, T, m.x, m.y);
         }
         continue;
@@ -3914,7 +4002,7 @@ export class KingdomRoom {
           m.mode = 0;
           m.atkAt = T + G.golem.hitMs;
           if (td <= reach + 24) {
-            this.emit('Ch', m.id);
+            this.emit('Cv', m.id);
             this.hurtPlayer(tgt, D.dmg, T, m.x, m.y);
           }
         }
@@ -4591,7 +4679,7 @@ export class KingdomRoom {
 
   /** Может ли орёл пикировать на овечку игрока: под открытым небом и на своих ногах. */
   private catchable(p: Player): boolean {
-    return p.online && !p.deadUntil && !this.airborne(p) && !p.boat && !p.deck && p.flyUntil <= 0 && !this.riding(p) && interiorAt(p.x, p.y) < 0 && !this.castleGuards(p.x, p.y);
+    return p.online && !p.deadUntil && !this.airborne(p) && !p.boat && !p.deck && p.flyUntil <= 0 && !this.riding(p) && !inValley(p.x, p.y) && !this.winter.holds(this.slotIndex(p)) && interiorAt(p.x, p.y) < 0 && !this.castleGuards(p.x, p.y);
   }
 
   /** Новый вылет: малыш на улице или овечка игрока, примерно поровну; если одной из целей нет - берём другую. */
@@ -5778,7 +5866,7 @@ export class KingdomRoom {
     if (!this.payCodes(p, BOAT.levels[this.boatLvl].cost)) return 'poor';
     this.boatLvl++;
     this.dirty = true;
-    this.emit('Bl', this.boatLvl);
+    this.emit('Bv', this.boatLvl);
     return 'ok';
   }
 
@@ -6675,7 +6763,7 @@ export class KingdomRoom {
 
   /** Урон игроку не от волка (лисы): та же жизнь, оглушение, отбрасывание и смерть. */
   private hurtPlayer(p: Player, dmg: number, T: number, fx: number, fy: number, special = false, stunMs: number = KINGDOM.player.biteStunMs) {
-    if (p.deadUntil > 0 || T < p.invulnUntil || this.god.has(p.uid) || this.riding(p) || this.airborne(p)) return;
+    if (p.deadUntil > 0 || T < p.invulnUntil || this.god.has(p.uid) || this.riding(p) || this.airborne(p) || this.winter.holds(this.slotIndex(p))) return;
     this.stopAct(p);
     const C = KINGDOM.player;
     if (p.templeArmor && dmg > 1 && interiorAt(p.x, p.y) === TEMPLE_ZONE) dmg--;
@@ -6852,6 +6940,7 @@ export class KingdomRoom {
   // ---------------------------------------------------------------- развлечения: качели, танец, музыка, ковёр
 
   readonly swings: Swing[] = [];
+  readonly winter: Winter = new Winter(this.winterHost());
   private nextSwingId = 1;
   private carpet: Carpet | null = null;
 
@@ -6864,7 +6953,11 @@ export class KingdomRoom {
     p.premium = premium;
     p.carpetReadyAt = Math.max(p.carpetReadyAt ?? 0, readyAt);
     // Premium закончился в полёте - безопасная посадка
-    if (!premium && this.carpet?.owner === uid) this.carpetLeave(p, false);
+    const c = this.carpet;
+    if (!premium && c?.owner === uid) {
+      if (c.phase === 1) this.carpetDismount(c);
+      else if (c.phase < 4) this.carpetDescend(c);
+    }
   }
 
   private owns(p: Player, id: FunId) {
@@ -6895,7 +6988,7 @@ export class KingdomRoom {
     if (op === 'swingAmp') {
       if (!mine || (a !== 1 && a !== -1)) return 'bad';
       p.amp = Math.max(0, Math.min(SWING.maxAmp, (p.amp ?? 1) + a));
-      this.emit('Fs', this.slotIndex(p), -p.sit - SWING_SIT, p.amp);
+      this.emit('Vc', this.slotIndex(p), -p.sit - SWING_SIT, p.amp);
       return 'ok';
     }
     if (p.fish || p.chest || p.guard || this.time < p.stunUntil || interiorAt(p.x, p.y) >= 0) return 'bad';
@@ -6916,14 +7009,14 @@ export class KingdomRoom {
       p.sit = -(SWING_SIT + s[0]);
       this.posDirty = true;
       this.emit('Ks', slot, p.sit);
-      this.emit('Fs', slot, s[0], p.amp);
+      this.emit('Vc', slot, s[0], p.amp);
       return 'ok';
     }
     if (p.sit) return 'bad';
     if (s && this.players.some((q) => q.online && q.sit === -(SWING_SIT + s[0]))) return 'held';
     if (op === 'swingRemove' && s) {
       this.swings.splice(this.swings.indexOf(s), 1);
-      this.emit('Fx', s[0]);
+      this.emit('Vd', s[0]);
       this.dirty = true;
       return 'ok';
     }
@@ -6981,21 +7074,21 @@ export class KingdomRoom {
     p.pw = 0;
     p.guard = false;
     p.act = { k: kind, tune: song, at };
-    this.emit('Fa', slot, kind, song, Math.round(T - at));
+    this.emit('Vb', slot, kind, song, Math.round(T - at));
     return 'ok';
   }
 
   private stopAct(p: Player) {
     if (!p.act) return;
     p.act = undefined;
-    this.emit('Fa', this.slotIndex(p), 0, 0, 0);
+    this.emit('Vb', this.slotIndex(p), 0, 0, 0);
   }
 
   // ----- ковёр-самолёт: один серверный объект с двумя пассажирами
 
   private riding(p: Player): boolean {
     const c = this.carpet;
-    return !!c && c.phase >= 2 && (c.owner === p.uid || c.guest === p.uid);
+    return !!c && (c.owner === p.uid || c.guest === p.uid);
   }
 
   private carpetRow(c: Carpet): number[] {
@@ -7005,7 +7098,7 @@ export class KingdomRoom {
 
   /** Может ли овечка прямо сейчас сесть на ковёр. */
   private carpetReady(p: Player): boolean {
-    return p.online && p.deadUntil <= 0 && p.flyUntil <= 0 && !p.boat && !p.cart && !p.deck && !p.sit && !p.chest && !p.fish && this.time >= p.stunUntil && interiorAt(p.x, p.y) < 0;
+    return p.online && p.deadUntil <= 0 && p.flyUntil <= 0 && !this.winter.holds(this.slotIndex(p)) && !p.boat && !p.cart && !p.deck && !p.sit && !p.chest && !p.fish && this.time >= p.stunUntil && interiorAt(p.x, p.y) < 0;
   }
 
   /** Посадка только на открытую землю вне зданий. */
@@ -7037,50 +7130,59 @@ export class KingdomRoom {
       if (c) return 'busy';
       if (!p.premium) return 'locked';
       if (this.wallNow() < (p.carpetReadyAt ?? 0)) return 'cooldown';
-      const other = this.players.find((q) => q !== p && q.online);
-      if (!other) return 'none';
-      if (!this.carpetReady(p) || !this.carpetReady(other)) return 'bad';
-      if (Math.hypot(other.x - p.x, other.y - p.y) > CARPET.near) return 'far';
+      if (!this.carpetReady(p)) return 'bad';
       const spot = this.landingSpot(p.x, p.y);
       if (!spot || Math.hypot(spot[0] - p.x, spot[1] - p.y) > CARPET.near) return 'closed';
-      this.carpet = { owner: uid, guest: other.uid, pilot: uid, x: spot[0], y: spot[1], ang: p.ang, vx: 0, vy: 0, phase: 1, at: T, until: T + CARPET.inviteMs, end: 0, to: spot, from: spot, ask: false };
-      this.emit('Fc', ...this.carpetRow(this.carpet));
+      this.carpet = { owner: uid, guest: '', pilot: uid, x: spot[0], y: spot[1], ang: p.ang, vx: 0, vy: 0, phase: 1, at: T, until: T + CARPET.inviteMs, end: 0, to: spot, from: spot, ask: false };
+      this.boardCarpet(this.carpet, p);
+      this.emit('Va', ...this.carpetRow(this.carpet));
       return 'ok';
     }
-    if (!c || (c.owner !== uid && c.guest !== uid)) return 'none';
+    if (!c) return 'none';
+    if (op === 'join') {
+      // второе место: садятся, пока ковёр стоит на земле
+      if (c.phase !== 1 || c.guest || c.owner === uid) return 'bad';
+      if (!this.carpetReady(p)) return 'bad';
+      if (Math.hypot(c.x - p.x, c.y - p.y) > CARPET.near) return 'far';
+      c.guest = uid;
+      this.boardCarpet(c, p);
+      this.emit('Va', ...this.carpetRow(c));
+      return 'ok';
+    }
+    if (c.owner !== uid && c.guest !== uid) return 'none';
     switch (op) {
-      case 'join': {
-        if (c.phase !== 1 || c.guest !== uid) return 'bad';
-        const owner = this.players[this.slotOf(c.owner)];
-        if (!owner?.premium) return 'locked';
-        if (!this.carpetReady(owner) || !this.carpetReady(p)) return 'bad';
-        if (Math.hypot(owner.x - p.x, owner.y - p.y) > CARPET.near) return 'far';
-        for (const q of [owner, p]) {
-          this.stopAct(q);
-          this.endBell(q);
-          q.pw = 0;
-          q.guard = false;
-          q.flyUntil = Number.MAX_SAFE_INTEGER; // в воздухе: все запреты полёта действуют сами
-        }
+      case 'takeoff': {
+        if (c.phase !== 1 || c.pilot !== uid) return 'bad';
         c.phase = 2;
         c.at = T;
-        c.end = T + CARPET.riseMs + CARPET.durationMs;
-        // перезарядка записывается уже на взлёте: перезапуск сервера её не обнулит
-        this.carpetCooldown(owner, CARPET.durationMs + CARPET.cooldownMs);
+        // после посадки остаётся недолётанное время: перезарядка уже записана на первом взлёте
+        const first = c.end <= 0;
+        c.end = T + CARPET.riseMs + (first ? CARPET.durationMs : c.end);
+        if (first) {
+          const owner = this.players[this.slotOf(c.owner)];
+          if (owner) this.carpetCooldown(owner, CARPET.durationMs + CARPET.cooldownMs);
+        }
         break;
       }
+      case 'swap':
+        // поменяться местами можно только на земле
+        if (c.phase !== 1 || !c.guest) return 'bad';
+        c.pilot = c.pilot === c.owner ? c.guest : c.owner;
+        c.ask = false;
+        break;
       case 'decline':
+      case 'off':
         if (c.phase !== 1) return 'bad';
-        this.carpet = null;
-        this.emit('Fc', -1, -1, -1, 0, 0, 0, 0, 0, 0);
-        return 'ok';
+        if (c.guest === uid) this.unboardCarpet(c);
+        else return this.carpetDismount(c), 'ok';
+        break;
       case 'land':
-        if (c.phase === 1) return this.carpetAct(uid, 'decline');
+        if (c.phase === 1) return this.carpetAct(uid, 'off');
         if (c.phase > 3) return 'ok';
         this.carpetDescend(c);
         break;
       case 'pass':
-        if (c.phase !== 3 || c.pilot !== uid) return 'bad';
+        if (c.phase !== 3 || c.pilot !== uid || !c.guest) return 'bad';
         c.ask = true;
         break;
       case 'accept':
@@ -7094,14 +7196,45 @@ export class KingdomRoom {
       default:
         return 'bad';
     }
-    this.emit('Fc', ...this.carpetRow(c));
+    this.emit('Va', ...this.carpetRow(c));
     return 'ok';
+  }
+
+  /** Посадить на ковёр: в полёте все запреты действуют через flyUntil. */
+  private boardCarpet(c: Carpet, p: Player) {
+    this.stopAct(p);
+    this.endBell(p);
+    p.pw = 0;
+    p.guard = false;
+    p.flyUntil = Number.MAX_SAFE_INTEGER;
+    p.x = c.x + (p.uid === c.owner ? -CARPET.seat : CARPET.seat);
+    p.y = c.y;
+    this.posDirty = true;
+  }
+
+  /** Поставить овечку на землю рядом с ковром. */
+  private stepOff(p: Player, spot: [number, number], side: number) {
+    p.flyUntil = 0;
+    p.pw = 0;
+    const x = spot[0] + side * CARPET.seat;
+    [p.x, p.y] = insideRects(x, spot[1], this.walk) ? [x, spot[1]] : spot;
+    this.posDirty = true;
+    this.dirty = true;
+  }
+
+  /** Убрать пассажира (не хозяина) с ковра. */
+  private unboardCarpet(c: Carpet) {
+    const guest = this.players[this.slotOf(c.guest)];
+    if (guest) this.stepOff(guest, this.landingSpot(c.x, c.y) ?? c.from, 1);
+    c.pilot = c.owner;
+    c.guest = '';
+    c.ask = false;
   }
 
   private carpetCooldown(owner: Player, ms: number) {
     owner.carpetReadyAt = this.wallNow() + ms;
     this.signals.push({ kind: 'carpet', uid: owner.uid, readyAt: owner.carpetReadyAt });
-    this.emit('Fr', this.slotIndex(owner), ms);
+    this.emit('Ve', this.slotIndex(owner), ms);
   }
 
   /** Дальше ковёр летит сам к ближайшей безопасной точке, управление отключено. */
@@ -7115,13 +7248,17 @@ export class KingdomRoom {
   private carpetLeave(p: Player, now: boolean) {
     const c = this.carpet;
     if (!c || (c.owner !== p.uid && c.guest !== p.uid)) return;
-    if (c.phase === 1) {
-      this.carpet = null;
-      this.emit('Fc', -1, -1, -1, 0, 0, 0, 0, 0, 0);
+    if (c.phase > 1 && c.pilot === p.uid && c.guest && !now) {
+      // пилот пропал: ковёр сам садится на безопасное место
+      if (c.phase < 4) this.carpetDescend(c);
       return;
     }
-    if (now || !this.players.some((q) => q !== p && q.online)) this.carpetDismount(c);
-    else if (c.phase < 4) this.carpetDescend(c);
+    if (c.guest === p.uid) {
+      this.unboardCarpet(c);
+      this.emit('Va', ...this.carpetRow(c));
+      return;
+    }
+    this.carpetDismount(c);
   }
 
   private carpetDismount(c: Carpet) {
@@ -7129,31 +7266,23 @@ export class KingdomRoom {
     this.carpet = null;
     for (const [uid, side] of [[c.owner, -1], [c.guest, 1]] as const) {
       const p = this.players[this.slotOf(uid)];
-      if (!p) continue;
-      p.flyUntil = 0;
-      const x = spot[0] + side * CARPET.seat;
-      [p.x, p.y] = insideRects(x, spot[1], this.walk) ? [x, spot[1]] : spot;
-      p.pw = 0;
+      if (p) this.stepOff(p, spot, side);
     }
     const owner = this.players[this.slotOf(c.owner)];
-    if (owner) this.carpetCooldown(owner, CARPET.cooldownMs);
-    this.posDirty = true;
-    this.dirty = true;
-    this.emit('Fc', -1, -1, -1, Math.round(spot[0]), Math.round(spot[1]), 0, 0, 0, 0);
+    // не взлетали - перезарядки нет
+    if (owner && c.end > 0) this.carpetCooldown(owner, CARPET.cooldownMs);
+    this.emit('Va', -1, -1, -1, Math.round(spot[0]), Math.round(spot[1]), 0, 0, 0, 0);
   }
 
   private stepCarpet(c: Carpet, dt: number, T: number) {
     const owner = this.players[this.slotOf(c.owner)];
-    const guest = this.players[this.slotOf(c.guest)];
-    if (!owner || !guest) {
+    const guest = c.guest ? this.players[this.slotOf(c.guest)] : null;
+    if (!owner) {
       this.carpet = null;
       return;
     }
     if (c.phase === 1) {
-      if (T >= c.until || !this.carpetReady(owner) || !this.carpetReady(guest) || Math.hypot(owner.x - guest.x, owner.y - guest.y) > CARPET.near * 2) {
-        this.carpet = null;
-        this.emit('Fc', -1, -1, -1, 0, 0, 0, 0, 0, 0);
-      }
+      if (T >= c.until || owner.deadUntil > 0) this.carpetDismount(c);
       return;
     }
     const speed = CARPET.speed;
@@ -7161,7 +7290,7 @@ export class KingdomRoom {
     else if (c.phase === 3) {
       if (T >= c.end) this.carpetDescend(c);
       else {
-        const pilot = c.pilot === c.owner ? owner : guest;
+        const pilot = c.pilot === c.owner || !guest ? owner : guest;
         if (pilot.pw > 0 && T - pilot.inAt > KINGDOM.player.inputTimeoutMs) pilot.pw = 0;
         const k = Math.min(1, dt / 350); // небольшая инерция
         c.vx += (Math.cos(pilot.ang) * speed * pilot.pw - c.vx) * k;
@@ -7186,16 +7315,25 @@ export class KingdomRoom {
         c.ang = Math.atan2(dy, dx);
       }
     } else if (c.phase === 5 && T >= c.at + CARPET.riseMs) {
-      this.carpetDismount(c);
-      return;
+      const left = c.end - T;
+      // осталось время полёта и все на связи: ковёр стоит, можно поменяться местами и взлететь снова
+      if (left > 5000 && owner.online && (!guest || guest.online)) {
+        c.phase = 1;
+        c.end = left;
+        c.until = T + CARPET.inviteMs;
+        c.from = c.to;
+        c.vx = c.vy = 0;
+        c.ask = false;
+      } else return this.carpetDismount(c);
     }
     for (const [p, side] of [[owner, -1], [guest, 1]] as const) {
+      if (!p) continue;
       p.x = c.x + side * CARPET.seat;
       p.y = c.y;
       p.ang = c.ang;
     }
     this.posDirty = true;
-    this.emit('Fc', ...this.carpetRow(c));
+    this.emit('Va', ...this.carpetRow(c));
   }
 
   private stepFun(dt: number, T: number) {
@@ -7642,7 +7780,7 @@ export class KingdomRoom {
         if (!p.templeArmor) {
           p.templeArmor = true;
           this.dirty = this.posDirty = true;
-          this.emit('Tp', this.slotIndex(p), id);
+          this.emit('Tv', this.slotIndex(p), id);
         }
         return 'ok';
       }
@@ -7889,7 +8027,7 @@ export class KingdomRoom {
       else m.face = Math.atan2(tgt.y - m.y, tgt.x - m.x);
       if (td <= reach && T >= m.atkAt) {
         m.atkAt = T + C.biteMs;
-        this.emit('Ch', m.id);
+        this.emit('Cv', m.id);
         this.hurtPlayer(tgt, C.dmg, T, m.x, m.y, false, C.stun);
       }
     }
@@ -8047,7 +8185,7 @@ export class KingdomRoom {
         else m.face = Math.atan2(tgt.y - m.y, tgt.x - m.x);
         if (td <= reach && T >= m.atkAt) {
           m.atkAt = T + CAVE_MOB.rat.biteMs;
-          this.emit('Ch', m.id);
+          this.emit('Cv', m.id);
           this.hurtPlayer(tgt, CAVE_MOB.rat.dmg, T, m.x, m.y);
         }
         continue;
@@ -8068,7 +8206,7 @@ export class KingdomRoom {
         go(m.tx, m.ty, step * 2);
         const hitD = B.biteRange + KINGDOM.player.radius * 0.5;
         if (Math.hypot(tgt.x - m.x, tgt.y - m.y) <= hitD) {
-          this.emit('Ch', m.id);
+          this.emit('Cv', m.id);
           this.hurtPlayer(tgt, B.dmg, T, m.x, m.y);
           m.mode = 2;
           m.until = T + 700;
@@ -10993,6 +11131,7 @@ export class KingdomRoom {
       benches: this.benches,
       swings: this.swings,
       fun: this.funView(),
+      winter: this.winter.view(),
       camps: this.campRows(),
       beds: this.beds.map((b) => [b.c, b.soil, Math.round(b.g), Math.max(0, Math.round(b.w - this.time))]),
       gt: this.gtools,

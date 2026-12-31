@@ -15,6 +15,7 @@ import type { HenSfx } from "./kingdomHenSound";
 import type { AncientSfx } from "./kingdomAncientSound";
 import { EMOTE } from "./kingdomEmotes";
 import { TRADE_GOODS, TRADE_N, TRADE_SELLABLE, tradeInStock } from "./kingdomTrade";
+import { WinterClient } from "./winter/state";
 import { swingLift, type ToolKind, type WorkPose } from "./kingdomTools";
 import { FARM_MS, FARM_PENDING_MS, nearOpenBed, pickBed, type FarmTool } from "./kingdomFarm";
 import { cartNearForge, cartTakeLocked, cartUpgradeState, chestsNearOf, countCodes, upsertChest, type ChestView } from "./kingdomStashLogic";
@@ -163,6 +164,7 @@ import { SHIP_CODES,
   worldToDeck,
   shipDeckRects,
   storeLinkedAt,
+  PLAYER_BORDER,
 } from "./kingdomMap";
 
 export { SOLID_RADIUS };
@@ -416,6 +418,8 @@ export interface WelcomeMsg {
   claimed?: number[];
   players: { i: number; name: string; skin: number; online: boolean; body?: number; wear?: number }[];
   swings?: [number, number, number, number][];
+  /** Зимний сезон: снимок состояния (см. winter/state.ts). */
+  winter?: object;
   fun?: { acts: number[][]; swing: number[][]; carpet?: number[]; cd: number[]; own: number[]; premium?: boolean[] };
   nodes: [number, number][];
   /** Узлы, чьё место назначил сервер: [индекс, x, y]. */
@@ -1085,6 +1089,8 @@ export class KingdomWorld {
   onNote?: (n: Note) => void;
   /** Звуковые события (только своя овечка и общие события королевства). */
   onSfx?: (s: Sfx) => void;
+  /** Звуки сезона: бросок, ступень стройки, зажжение ели, финиш. */
+  onWinter?: (s: "throw" | "stage" | "lit" | "finish") => void;
   /** Заговорил попугай напарника. */
   onParrot?: (slot: number, data: (string | number)[]) => void;
   /** Зверь начал атаку (тип зверя, код атаки, позиция): звук и анимация. */
@@ -1133,6 +1139,7 @@ export class KingdomWorld {
   bellReadyAt = 0;
   benches: BenchView[] = [];
   swings: SwingView[] = [];
+  readonly winter = new WinterClient();
   swingPlacement: { id: number; rotation: number } | null = null;
   carpet: CarpetView | null = null;
   /** Когда мой ковёр восстановится (часы клиента). */
@@ -1664,6 +1671,8 @@ export class KingdomWorld {
     this.storm = null;
     this.secret = { k: (w.sx?.[0] ?? 0) & 7, i: (w.sx?.[1] ?? 0) & 7, f: (w.sx?.[2] ?? 0) & 15 };
     if (this.secret.f & 1) this.zones[SECRET.sanctum][0] |= 2;
+    this.winter.showAt = 0;
+    this.winter.apply(w.winter, now);
     this.walk = this.walkFor((w.fort ?? 0) & 2 ? true : false);
     for (const p of w.players) {
       const view = this.ensurePlayer(p.i, p.name, p.skin, p.online, p.body ?? 0);
@@ -2464,7 +2473,7 @@ export class KingdomWorld {
       // сошли с ковра: ставим своих там, где сервер
       const c = this.carpet;
       this.carpet = null;
-      if (c && c.phase > 1) for (const slot of [c.owner, c.guest]) {
+      if (c) for (const slot of [c.owner, c.guest]) {
         const p = this.players[slot];
         if (p) { p.x = p.tx; p.y = p.ty; }
       }
@@ -2472,6 +2481,11 @@ export class KingdomWorld {
     }
     const [owner, guest, pilot, x, y, deg, phase, left, ask] = row;
     const old = this.carpet;
+    // пассажир сошёл, а ковёр остался: ставим его там, где сервер
+    if (old && old.guest >= 0 && old.guest !== guest) {
+      const p = this.players[old.guest];
+      if (p) { p.x = p.tx; p.y = p.ty; }
+    }
     this.carpet = {
       owner, guest, pilot, tx: x, ty: y, x: old && old.phase > 1 ? old.x : x, y: old && old.phase > 1 ? old.y : y, ang: (deg * Math.PI) / 180, phase, left, at: now,
       since: old && old.phase === phase ? old.since : now, ask: !!ask,
@@ -2481,7 +2495,7 @@ export class KingdomWorld {
   /** Пассажир ковра (после взлёта): двигается только вместе с ковром. */
   riding(slot: number) {
     const c = this.carpet;
-    return !!c && c.phase > 1 && (c.owner === slot || c.guest === slot);
+    return !!c && c.phase > 0 && (c.owner === slot || c.guest === slot);
   }
 
   /** Что сейчас можно сделать с качелями. */
@@ -2663,7 +2677,7 @@ export class KingdomWorld {
   /** Верфь бухты (разобранная строка `ex.y`): прогресс текущей партии, готово у верфи, склад верфи, очередь. */
   yard: YardView = { p: 0, ready: [0, 0, 0, 0], depot: [0, 0, 0, 0], queue: [], at: 0 };
   private walkFor(gate: boolean): Rect[] {
-    return walkRects(this.chapter, !!this.sites[DOCK_SITE]?.built, gate, this.zones, !!this.sites[BIGPIER_SITE]?.built, this.ship.stage >= 1 && this.ship.launch === 0, this.deckModeOf(this.ship));
+    return walkRects(this.chapter, !!this.sites[DOCK_SITE]?.built, gate, this.zones, !!this.sites[BIGPIER_SITE]?.built, this.ship.stage >= 1 && this.ship.launch === 0, this.deckModeOf(this.ship)).concat(this.winter.walk(PLAYER_BORDER));
   }
 
   /** Проходимость корабля в мире: 0 - нет (на ходу или не на воде), 1 - у причала при поднятом трапе, 2 - трап опущен (как `shipDeckMode` сервера). */
@@ -3570,7 +3584,7 @@ export class KingdomWorld {
       case "Na":
         if (Number(e[1]) !== this.you) this.onBell?.("ask", Number(e[1]));
         break;
-      case "Bl":
+      case "Bv":
         this.boatLvl = Number(e[1]) || 1;
         this.onSfx?.("cartUpgrade");
         break;
@@ -3772,10 +3786,10 @@ export class KingdomWorld {
         if (e[1] !== this.you) this.onNote?.({ kind: "bell", name: this.players[Number(e[1])]?.name ?? "" });
         break;
       }
-      case "Fa":
+      case "Vb":
         this.setAct(e[1] as number, e[2] as number, e[3] as number, e[4] as number, now);
         break;
-      case "Fs":
+      case "Vc":
         this.setSwing(e[1] as number, e[3] as number, now);
         break;
       case "Fw": {
@@ -3785,13 +3799,35 @@ export class KingdomWorld {
         this.onCampSfx?.("campWood", x, y);
         break;
       }
-      case "Fx":
+      case "Vd":
         this.swings = this.swings.filter(q => q.id !== e[1]);
         break;
-      case "Fc":
+      // ----- зимний сезон -----
+      case "Xa": {
+        const was = this.winter.on("valley");
+        this.winter.apply(String(e[1]), now);
+        if (was !== this.winter.on("valley")) this.walk = this.walkFor(this.gateOpen);
+        break;
+      }
+      case "Xb":
+        this.winter.balls.push({ from: e[1] as number, to: e[2] as number, born: now });
+        this.onWinter?.("throw");
+        break;
+      case "Xc":
+        this.winter.showAt = now;
+        this.onWinter?.("lit");
+        break;
+      case "Xd":
+        this.onWinter?.("stage");
+        break;
+      case "Xe":
+        this.winter.lastRun = { slot: e[1] as number, ms: e[2] as number, best: e[3] as number, at: now };
+        this.onWinter?.("finish");
+        break;
+      case "Va":
         this.setCarpet(e.slice(1) as number[], now);
         break;
-      case "Fr":
+      case "Ve":
         if (e[1] === this.you) this.carpetReadyAt = now + (e[2] as number);
         break;
       case "Qb": {
@@ -4062,7 +4098,7 @@ export class KingdomWorld {
         this.secretFx.lootAt = now;
         this.onNote?.({ kind: "secretLoot" });
         break;
-      case "Tp":
+      case "Tv":
         if (e[1] === this.you) this.onNote?.({ kind: "pointSeen", zone: TEMPLE_ZONE, point: Number(e[2]) });
         break;
       case "Tq":
@@ -4138,7 +4174,7 @@ export class KingdomWorld {
         this.caveMobs.delete(e[1] as number);
         break;
       }
-      case "Ch": {
+      case "Cv": {
         const m = this.caveMobs.get(e[1] as number);
         if (m) {
           m.biteAt = now;
@@ -4618,6 +4654,34 @@ export class KingdomWorld {
         p.y = rug.y;
         p.ang = rug.ang;
         p.moving = false;
+      } else if (this.winter.holds(p.slot)) {
+        // лестница и сани: позицию ведёт сервер, клиент плавно следует за ней
+        const k = 1 - Math.exp(-dt * 12);
+        const dx = p.tx - p.x;
+        const dy = p.ty - p.y;
+        p.moving = this.winter.sledOf(p.slot) >= 0 && Math.hypot(dx, dy) > 3;
+        if (p.moving) p.ang = Math.atan2(dy, dx);
+        p.x += dx * k;
+        p.y += dy * k;
+      } else if (p.slot === this.you && this.winter.ski(p.slot) && !p.flying) {
+        const still = !p.online || p.stunned || p.hp <= 0;
+        if (still) this.winter.stopSki();
+        const pw = still ? 0 : this.inputPw;
+        const [nx, ny] = this.winter.skiStep(p.x, p.y, this.inputAng, pw, this.speed, dt);
+        const moved = Math.hypot(nx - p.x, ny - p.y);
+        [p.x, p.y] = moveWithin(this.walk, p.x, p.y, nx, ny);
+        this.collide(p);
+        if (pw > 0) p.ang = this.inputAng;
+        p.moving = moved > 0.3;
+        // сервер ведёт ту же физику: расхождение мягко гасим
+        const ex = p.tx - p.x;
+        const ey = p.ty - p.y;
+        const far = Math.hypot(ex, ey);
+        if (far > 60 || (p.srvStill && far > 2 && !pw)) {
+          const k = 1 - Math.exp(-dt * 4);
+          p.x += ex * k;
+          p.y += ey * k;
+        }
       } else if (p.cart && this.cart) {
         const cart = this.cart;
         [p.x, p.y] = p.cart === 1 ? cartPusherPoint(this.walk, this.sites, cart.x, cart.y, cart.sang) : [cart.x, cart.y];

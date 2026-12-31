@@ -81,7 +81,7 @@ describe('режим тестировщика: настоящие сокеты',
           useValue: {
             user: { findUnique: async ({ where }: any) => ({ id: where.id, username: where.id, nickname: null, kingdomTester: testers.has(where.id) }) },
             kingdomReward: { findMany: async () => [] },
-            kingdomTestResult: { create: async ({ data }: any) => void results.push(data) },
+            kingdomTestResult: { findFirst: async () => null, create: async ({ data }: any) => void results.push(data) },
             kingdomTestRoom: {
               findUnique: async ({ where }: any) => {
                 const r = await testStore.find(where.id);

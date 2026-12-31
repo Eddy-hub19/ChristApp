@@ -318,3 +318,8 @@ export function playSynth(draw: (c: AudioContext, out: AudioNode) => void, volum
 export function synthBus(channel: Channel = "effects"): { c: AudioContext; out: AudioNode } | null {
   return engine && audioReady() && soundSettings()[channel] ? { c: engine.c, out: engine[channel] } : null;
 }
+
+/** Шина для звуков, которые синтезируются на лету (зима): тот же контекст и те же громкости. */
+export function audioBus(channel: "ambient" | "effects"): { c: AudioContext; out: GainNode } | null {
+  return engine && audioReady() ? { c: engine.c, out: engine[channel] } : null;
+}

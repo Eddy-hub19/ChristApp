@@ -144,6 +144,31 @@
       "reward": "Story rewards"
     }
   },
+  "seasons": {
+    "title": "Winter season “Light over the Kingdom”",
+    "off": "Turn the winter season off",
+    "confirmOff": "Turn off all winter visuals and mechanics now? Buildings and achievements are kept.",
+    "enable": "Turn the season on",
+    "enabled": "Season is on",
+    "startsAt": "Starts (empty - right away)",
+    "endsAt": "Ends (empty - no end)",
+    "save": "Save",
+    "saved": "Saved: changes are already live",
+    "preview": "What is active now",
+    "active": "Season is running",
+    "inactive": "Season is not running",
+    "nothing": "No winter mechanics right now",
+    "feature": {
+      "look": "Winter map look",
+      "snowfall": "Snowfall",
+      "festive": "Festive decorations",
+      "tree": "Christmas tree building",
+      "valley": "Snow Valley",
+      "rides": "Sleds and skis",
+      "snowmen": "Snowmen and snowballs",
+      "decor": "Player decorations"
+    }
+  },
   "testers": {
     "clearResults": "Delete all",
     "confirmClearResults": "Delete all check results?",
@@ -182,6 +207,7 @@
   "kingdoms": "Sheep Kingdom",
   "kingdomBugs": "Kingdom bugs",
   "kingdomEconomy": "Kingdom economy",
+  "kingdomSeasons": "Kingdom seasons",
   "processes": "Processes",
   "health": "Servers",
   "errors": "Errors and logs",

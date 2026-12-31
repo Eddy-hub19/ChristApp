@@ -347,6 +347,11 @@ export class KingdomClient {
     if (this.socket.connected && this.joined) this.socket.emit("fc", [op]);
   }
 
+  /** Зимний сезон: ель, сани, лыжи, снежки, украшения (см. winter/state.ts). */
+  winter(op: string, arg = 0) {
+    if (this.socket.connected && this.joined) this.socket.emit("wn", [op, arg]);
+  }
+
   camp(op: string, id?: number, arg?: number) {
     if (this.socket.connected && this.joined) this.socket.emit("cf", id === undefined ? [op] : arg === undefined ? [op, id] : [op, id, arg]);
   }
