@@ -8,6 +8,7 @@ import { hubFetch } from "@/lib/queries/adminHubQueries";
 import { Badge, Card, DataTable, QueryState, shortDate } from "../hub/ui";
 import s from "../hub/hub.module.scss";
 import { useAdminAccess } from "@/lib/queries/adminAccess";
+import AdminWinterSkinsCard from "./AdminWinterSkinsCard";
 
 type Group = "skin" | "ocean" | "upgrade" | "item" | "fun" | "vip" | "reward";
 type Overview = {
@@ -61,6 +62,7 @@ export default function KingdomEconomySection() {
   return (
     <div style={{ display: "grid", gap: 12 }}>
       <QueryState loading={q.isLoading} error={q.isError} onRetry={() => void q.refetch()} />
+      <AdminWinterSkinsCard />
       {d ? (
         <>
           <Card

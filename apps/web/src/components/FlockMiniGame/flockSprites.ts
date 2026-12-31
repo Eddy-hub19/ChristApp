@@ -8,6 +8,7 @@ import { GROUND_SPAN, SUNLIGHT_SPAN, paintGround, paintSunlight, type Ground } f
 import { ARTIFACT_EXTENT, anchorFor, drawArtifact, drawArtifactShape } from "./flockArtifacts";
 import { animFrame, skinOf } from "./flockSkins";
 import { specialExtent } from "./flockSpecialDeco";
+import { applyWinterMarch, drawWinterParts, isWinterDeco } from "./flockWinterSkins";
 import type { Theme } from "./flockRender";
 import { bonusIconImage } from "./flockBonusIcons";
 
@@ -147,8 +148,11 @@ export function drawCreatureCached(
   const rPx = r * scale * dpr;
   const skin = skinOf(skinId);
   const frame = animFrame(skin, time, { reduceMotion: prefersReducedMotion(), rPx });
+  // «Зимняя сказка»: тело из общего кэша, подвижные части - поверх; мелких и при «уменьшить движение» не анимируем
+  const winter = isWinterDeco(skin.deco);
+  const still = winter && prefersReducedMotion();
   if (rPx > 220 || rPx < 2.5) {
-    drawCreature(ctx, skin, x, y, r, ang, phase, wobble, frame, rPx >= 2.5);
+    drawCreature(ctx, skin, x, y, r, ang, phase, wobble, winter && !still ? Math.floor(time * 30) : frame, rPx >= 2.5);
     if (artifact > 0 && rPx >= ARTIFACT_MIN_PX) {
       ctx.save();
       ctx.translate(x, y);
@@ -184,12 +188,20 @@ export function drawCreatureCached(
   ctx.rotate(Math.sin(phase) * 0.07 * wobble);
   const sq = 1 + Math.sin(phase * 2) * 0.035 * wobble;
   ctx.scale(sq, 2 - sq);
+  const parts = winter && rPx >= LAYER_MIN_PX;
+  const partsTime = still ? 0 : time;
+  const walk = still ? 0 : wobble;
+  if (parts) {
+    applyWinterMarch(ctx, skin, r, phase, walk);
+    drawWinterParts(ctx, skin, r, ang, false, partsTime, phase, walk, rPx);
+  }
   // Дрібним (< 8 px) шари анімації не потрібні - їх не видно, а заливка коштує.
   // у «Веселкової» вовна - це шар, тож він потрібен на будь-якому розмірі (тіло в кеші без вовни)
   const mask = rPx >= LAYER_MIN_PX || skin.deco === "rainbow" ? animLayers(skin) : 0;
   if (mask & LAYER_BEHIND) drawLayer(ctx, skinId, b, spr.rb, f, ang, frame, LAYER_BEHIND);
   ctx.drawImage(spr.cv, -w / 2, -w / 2, w, w);
   if (mask & LAYER_FRONT) drawLayer(ctx, skinId, b, spr.rb, f, ang, frame, LAYER_FRONT);
+  if (parts) drawWinterParts(ctx, skin, r, ang, true, partsTime, phase, walk, rPx);
   if (artifact > 0 && rPx >= ARTIFACT_MIN_PX) {
     const as = artifactSprite(artifact, skinId, b, spr.rb);
     const aw = as.cv.width * f;

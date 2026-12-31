@@ -43,6 +43,7 @@ import { AdminFeedbackController } from './admin-feedback.controller';
 import { AdminKingdomBugsController } from './admin-kingdom-bugs.controller';
 import { AdminKingdomTestersController } from './admin-kingdom-testers.controller';
 import { AdminKingdomSeasonController } from './admin-kingdom-season.controller';
+import { AdminWinterSkinsController } from './admin-winter-skins.controller';
 import { PromoController } from './promo.controller';
 import { AnnouncementsModule } from 'src/announcements/announcements.module';
 
@@ -61,7 +62,7 @@ import { AnnouncementsModule } from 'src/announcements/announcements.module';
     FeedbackModule,
     NewYearModule,
   ],
-  controllers: [AdminController, AdminHubController, PromoController, AdminKingdomBugsController, AdminKingdomTestersController, AdminKingdomSeasonController, AdminKingdomEconomyController, AdminErrorsController, ClientErrorsController, InfraController, AdminGamesController, AdminFlagsController, AppStatusController, AdminBroadcastsController, AdminCommunityController, MessageReportController, AdminContentController, AdminFeedbackController, AdminNewYearController],
+  controllers: [AdminController, AdminHubController, PromoController, AdminKingdomBugsController, AdminKingdomTestersController, AdminKingdomSeasonController, AdminWinterSkinsController, AdminKingdomEconomyController, AdminErrorsController, ClientErrorsController, InfraController, AdminGamesController, AdminFlagsController, AppStatusController, AdminBroadcastsController, AdminCommunityController, MessageReportController, AdminContentController, AdminFeedbackController, AdminNewYearController],
   providers: [
     ServerMetricsService,
     DbLatencyService,

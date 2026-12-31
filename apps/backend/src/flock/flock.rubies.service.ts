@@ -19,7 +19,7 @@ import {
   NUM_ARTIFACTS,
   artifactPriceOf,
   ARTIFACT,
-  HIDDEN_SKINS,
+  hiddenSkinIds,
   isArtifactId,
   PREMIUM_SKIN_IDS,
   SPECIAL_FROM,
@@ -33,6 +33,7 @@ import {
   isSpecialSkin,
   skinPriceOf,
 } from './flock.config';
+import { parseWinterShop, setWinterShop, winterShop } from './flock.winter-skins';
 import { dayStartInZone } from './flock.time';
 import { latchSpecialsInTx } from './flock.achievements.logic';
 
@@ -101,6 +102,8 @@ const GIFT_TO_PREFIX = 'gift-to:';
 
 /** Усі зміни рубінів: баланс + рядок журналу в одній транзакції, під блокуванням профілю. */
 /** Сколько рубинов стоит открыть общий скин в королевстве при такой покупке в «Отаре» (null - не куплен). */
+const WINTER_SHOP_KEY = 'flockWinterSkins';
+
 export function kingdomDue(skinId: number, price: number, bought: { price: number; byEmeralds: boolean } | null): number {
   if (!bought) return price;
   return Math.max(0, price - (bought.byEmeralds ? skinPriceOf(skinId) : bought.price));
@@ -111,6 +114,24 @@ export class FlockRubiesService {
   private readonly log = new Logger(FlockRubiesService.name);
 
   constructor(private readonly prisma: PrismaService) {}
+
+  async onModuleInit() {
+    try {
+      const row = await this.prisma.appSetting.findUnique({ where: { key: WINTER_SHOP_KEY } });
+      if (row) setWinterShop(parseWinterShop(JSON.parse(row.value)));
+    } catch (e) {
+      // без настроек коллекция продаётся по ценам по умолчанию
+      new Logger(FlockRubiesService.name).warn(`winter skins settings: ${String(e)}`);
+    }
+  }
+
+  async saveWinterShop(raw: unknown) {
+    const next = parseWinterShop(raw);
+    const value = JSON.stringify(next);
+    await this.prisma.appSetting.upsert({ where: { key: WINTER_SHOP_KEY }, create: { key: WINTER_SHOP_KEY, value }, update: { value } });
+    setWinterShop(next);
+    return next;
+  }
 
   /**
    * Скільки ще можна отримати за добу (за Києвом) з ігрових джерел разом (ARENA_TOP1, ARENA_BOSS, TEAM_WIN, RACE_WIN, ARENA_COLISEUM, ARENA_COLISEUM_SKIN; щоденні завдання сюди НЕ входять): rubies.dailyEarnCap
@@ -646,7 +667,8 @@ export class FlockRubiesService {
         premiumSkinIds: [...PREMIUM_SKIN_IDS],
         festiveSkinIds: [...FESTIVE_SKIN_IDS],
         specialFrom: SPECIAL_FROM,
-        hiddenSkins: [...HIDDEN_SKINS],
+        hiddenSkins: hiddenSkinIds(),
+        winterSkinPrices: { ...winterShop().prices },
         totalSkins: NUM_SKINS,
         top1Reward: R.top1Reward,
         top1MassThreshold: R.top1MassThreshold,

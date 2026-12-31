@@ -1,3 +1,4 @@
+import { WINTER_SKIN_IDS, isWinterSkin, winterForSale, winterPrice } from './flock.winter-skins';
 /**
  * Усі числа "Отари" в одному місці: частота, бонуси, боти, ліміти.
  * Одиниці: відстань - світові одиниці, час - мс, швидкість - од/с.
@@ -1454,6 +1455,17 @@ export const FLOCK_CONFIG = {
     80: { grassFlowerMass: 0.15, puddleLess: 0.4 },
     /** 81 «Сніговик» (святковий): у кишені на 3 снігові кулі більше (на «Сніговому селі») и заморозка на 20% короче. */
     81: { snowCarry: 3, freezeLess: 0.2 },
+    // --- «Зимняя сказка 2027» (83-92): не сильнее прежних праздничных ---
+    83: { bonusDuration: 0.15 },
+    84: { freezeLess: 0.4 },
+    85: { decaySlow: 0.12 },
+    86: { speed: 0.05 },
+    87: { foodReach: 0.1 },
+    88: { grassFlowerMass: 0.12 },
+    89: { shieldBonusMs: 2500 },
+    90: { sprintBurnLess: 0.2 },
+    91: { puddleLess: 0.4, foodReach: 0.05 },
+    92: { spawnBoostBonus: 0.1, spawnBoostMs: 2500 },
   } as Record<number, SkinPerk>,
 
   // --- артефакти (надягаються поверх скіна, купуються за рубіни, 1 надітий; бонус рахує сервер за надітим) ---
@@ -1934,13 +1946,13 @@ export const BONUS_KINDS = Object.keys(
  * 36 - «Вожак» (поза вибором), 37-40 нові безкоштовні вовки, 41-46 другий ряд преміум (анімовані), 69 і 71-81 святкові (70 - тигр «Арени»). Групи задано явними списками.
  */
 export const EXTRA_PAID_FROM = 34;
-export const NUM_SKINS = 82;
+export const NUM_SKINS = 93;
 /**
  * «Святкові» скіни (12 штук, статичні, за рубіни (festive.rubyPrice) або смарагди (festive.emeraldPrice)): ялинка, пряник, льодяник, подарунок, крижинка, омела з дзвіночком,
  * олень, зірка, ангел, нічне небо, вінок, сніговик. Номер 70 зарезервований за тигром-босом «Арени» (coliseum.tigerSkin, поза вибором),
  * тому набір іде 69, 71-81 (явний список).
  */
-export const FESTIVE_SKIN_IDS: readonly number[] = [69, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81];
+export const FESTIVE_SKIN_IDS: readonly number[] = [69, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, ...WINTER_SKIN_IDS];
 export const isFestiveSkin = (id: number) => FESTIVE_SKIN_IDS.includes(id);
 /** «Легендарні» скіни: 12 штук у кінці нумерації (два ряди по 6 у лобі після «Преміум»), статичні, без бонусів. */
 export const LEGENDARY_SKIN_IDS: readonly number[] = [57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68];
@@ -2001,6 +2013,7 @@ export const isSelectableSkin = (id: number) =>
   id >= 0 &&
   id < NUM_SKINS &&
   id !== MONSTER_SKIN &&
+  id !== SHEPHERD_SKIN &&
   id !== FLOCK_CONFIG.coliseum.tigerSkin &&
   !isBossSkin(id) &&
   !isRemovedSkin(id);
@@ -2018,6 +2031,8 @@ export const isSpecialSkin = (id: number) =>
 export const skinPriceOf = (id: number) =>
   isLegendarySkin(id)
     ? FLOCK_CONFIG.emeralds.legendaryEmeraldPrice
+    : isWinterSkin(id)
+    ? winterPrice(id)
     : isFestiveSkin(id)
     ? FLOCK_CONFIG.festive.rubyPrice
     : isSpecialSkin(id)
@@ -2035,7 +2050,9 @@ export const skinPriceOf = (id: number) =>
  * Покупки на момент зняття (2026-10-24, читання БД): 13 - 1, 23 - 1, 24 - 1, 27 - 2, 31 - 2: спрайти лишаються в коді.
  */
 export const HIDDEN_SKINS: readonly number[] = [13, 16, 22, 23, 24, 26, 30, 31];
-export const isHiddenSkin = (id: number) => HIDDEN_SKINS.includes(id);
+export const isHiddenSkin = (id: number) => HIDDEN_SKINS.includes(id) || (isWinterSkin(id) && !winterForSale(id));
+/** Всё, что сейчас снято с продажи (для клиента): постоянный список и отключённое админом. */
+export const hiddenSkinIds = (): number[] => [...HIDDEN_SKINS, ...WINTER_SKIN_IDS.filter((id) => !winterForSale(id))];
 
 /** Артефакти: номер по мережі (u8) і в БД; 0 - нічого не надіто. Ціна - FLOCK_CONFIG.artifacts.price. */
 export const ARTIFACT = {

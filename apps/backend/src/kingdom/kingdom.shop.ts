@@ -5,6 +5,7 @@ import { PrismaService } from 'src/prisma/prisma.service';
 import { FlockRubiesService, kingdomDue } from 'src/flock/flock.rubies.service';
 import { KingdomEconomyService } from './economy/economy';
 import { KINGDOM_SKIN_PRICES } from './economy/economy.defaults';
+import { WINTER_SKIN_IDS, isWinterSkin, winterPrice } from 'src/flock/flock.winter-skins';
 import { CARPET, FUN_IDS, WEAR_SLOT, isFunId } from './kingdom.fun';
 import { HIDDEN_SKINS, isHiddenSkin, isPremiumSkin, NUM_SKINS, isLobbyHiddenSkin, isRemovedSkin } from 'src/flock/flock.config';
 
@@ -126,6 +127,12 @@ export class KingdomShopService {
 
   /** Общий с «Отарой» скин: покупка или доплата. */
   async buySkin(userId: string, skin: number, expected?: number) {
+    // «Зимняя сказка»: одна цена и одна покупка на обе игры, без доплаты за королевство
+    if (isWinterSkin(skin)) {
+      if (isHiddenSkin(skin)) throw fail('invalid');
+      if (expected !== undefined && expected !== winterPrice(skin)) throw fail('price_changed');
+      return this.rubies.buySkin(userId, skin);
+    }
     if (!needsUnlock(skin) || isHiddenSkin(skin)) throw fail('invalid');
     const price = (await this.economy.load()).get(`skin:${skin}`);
     return this.rubies.buyForKingdom(userId, skin, price, expected);
@@ -169,6 +176,10 @@ export class KingdomShopService {
       if (isHiddenSkin(id) && !owned) continue;
       const p = bought.get(id) ?? null;
       skins.push({ id, price: owned ? 0 : kingdomDue(id, prices.get(`skin:${id}`), p), owned, ...(!owned && p ? { upgrade: true } : {}) });
+    }
+    for (const id of WINTER_SKIN_IDS) {
+      const owned = bought.has(id);
+      if (!isHiddenSkin(id) || owned) skins.push({ id, price: owned ? 0 : winterPrice(id), owned });
     }
     // снятые с продажи, уже принадлежащие игроку
     for (const id of HIDDEN_SKINS) if (!needsUnlock(id) && bought.has(id) && !isPremiumSkin(id)) skins.push({ id, price: 0, owned: true });

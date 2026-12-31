@@ -8,7 +8,7 @@ import { ChevronDown, Crown, Info, Lock, MoreVertical, Play, Swords, Volume2, X,
 import RubyIcon from "@/components/RubyIcon/RubyIcon";
 import { ChatBubbleIcon, EmeraldIcon, QuestScrollIcon, SnowballIcon } from "@/components/icons/game";
 import { BONUS_ICON_COMPONENTS, BonusIcon, EagleEyeIcon, FirefliesJarIcon, LanternIcon, PipeIcon, StarfallIcon, WindIcon, WingsIcon } from "@/components/icons/game";
-import { TOTAL_SKINS, HIDDEN_SKIN_IDS, FESTIVE_SKIN_ROWS, isFestiveSkin, isLegendarySkin, isLobbySelectableSkin, LEGENDARY_SKIN_ROWS, LOBBY_FREE_SKIN_ROWS, isPaidSkin, isPremiumSkin, isSpecialSkin, PAID_SKIN_IDS, PREMIUM_SKIN_IDS, SPECIAL_SKIN_IDS } from "@/lib/rubies";
+import { TOTAL_SKINS, HIDDEN_SKIN_IDS, FESTIVE_SKIN_ROWS, isFestiveSkin, isLegendarySkin, isLobbySelectableSkin, LEGENDARY_SKIN_ROWS, LOBBY_FREE_SKIN_ROWS, isWinterSkin, isPaidSkin, isPremiumSkin, isSpecialSkin, PAID_SKIN_IDS, PREMIUM_SKIN_IDS, SPECIAL_SKIN_IDS } from "@/lib/rubies";
 import { visibleSkinIds } from "./flockSkinVisibility";
 import { getDirectApiOrigin } from "@/lib/apiBase";
 import { getAuthToken } from "@/lib/auth";
@@ -1009,7 +1009,7 @@ export default function FlockMiniGame({ open, userId, arenaId = null, onClose }:
   const priceOf = (i: number) =>
     isLegendarySkin(i)
       ? (me?.config.legendaryEmeraldPrice ?? 80)
-      : isFestiveSkin(i) ? (me?.config.festiveSkinPrice ?? 100) : isSpecialSkin(i) ? (me?.config.specialSkinPrice ?? 150) : isPremiumSkin(i) ? (me?.config.premiumSkinPrice ?? 200) : (me?.config.skinPrice ?? 50);
+      : isWinterSkin(i) ? (me?.config.winterSkinPrices?.[i] ?? 300) : isFestiveSkin(i) ? (me?.config.festiveSkinPrice ?? 100) : isSpecialSkin(i) ? (me?.config.specialSkinPrice ?? 150) : isPremiumSkin(i) ? (me?.config.premiumSkinPrice ?? 200) : (me?.config.skinPrice ?? 50);
   /** «Святкові» можна купити і за смарагди: їхня ціна (config.festiveEmeraldPrice). */
   const festiveEmeraldPrice = me?.config.festiveEmeraldPrice ?? 5;
 
@@ -1063,6 +1063,7 @@ export default function FlockMiniGame({ open, userId, arenaId = null, onClose }:
           </>
         ) : (
           <>
+            {isWinterSkin(id) ? <span>{t(`skinDesc.${id}`)}</span> : null}
             <span>{t("lobby.festivePay")}</span>
             <div className={styles.buyButtons}>
               <button type="button" className={styles.primary} disabled={rubyMissing > 0 || !me} onClick={() => choose("ruby")}>
@@ -1141,7 +1142,7 @@ export default function FlockMiniGame({ open, userId, arenaId = null, onClose }:
 
   const lobbyTabs = [
     { key: "regular" as const, ids: [...LOBBY_FREE_SKIN_ROWS.flat(), ...paidIds] },
-    { key: "festive" as const, ids: FESTIVE_SKIN_ROWS.flat() },
+    { key: "festive" as const, ids: visibleSkinIds(FESTIVE_SKIN_ROWS.flat(), hiddenSkins, ownedSkins) },
     /* «Особенные» и «Премиум» скрыты из лобби (вернуть: SHOW_SPECIAL_AND_PREMIUM_SKINS = true). */
     { key: "special" as const, ids: SHOW_SPECIAL_AND_PREMIUM_SKINS ? specialIds : [] },
     { key: "premium" as const, ids: SHOW_SPECIAL_AND_PREMIUM_SKINS ? visibleSkinIds(PREMIUM_SKIN_IDS, hiddenSkins, ownedSkins) : [] },
