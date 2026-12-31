@@ -23,6 +23,9 @@ ambient/crickets.mp3 — Breviceps — https://freesound.org/people/Breviceps/so
 effects/hammer.mp3 — Kastenfrosch — https://freesound.org/people/Kastenfrosch/sounds/521972/ (CC0)
 effects/cart.mp3 — Breviceps — https://freesound.org/people/Breviceps/sounds/456814/ (CC0)
 effects/fish.mp3 — kylecutsfilms — https://freesound.org/people/kylecutsfilms/sounds/443380/ (CC0)
+effects/boat-rest.mp3 — itinerantmonk108 — https://freesound.org/people/itinerantmonk108/sounds/700576/ (CC0)
+effects/boat-move.mp3 — Fenodyrie — https://freesound.org/people/Fenodyrie/sounds/588307/ (CC0)
+effects/boat-creak1-3.mp3 — Walter_Odington — https://freesound.org/people/Walter_Odington/sounds/31574/ (CC0)
 
 Weather (all CC0; taken from the Freesound HQ previews, cut, mono, filtered, level adjusted, looped or faded)
 

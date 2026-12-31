@@ -28,7 +28,7 @@ export const KINGDOM_NEWS: NewsEntry[] = [
       { icon: "garden", text: { ua: "Новий рівний город", ru: "Новый ровный огород", en: "New tidy garden" } },
       { icon: "plots", text: { ua: "Ділянки з'являються поступово", ru: "Участки появляются постепенно", en: "Plots appear gradually" } },
       { icon: "clock", text: { ua: "Час проходження в лобі", ru: "Время прохождения в лобби", en: "Playtime in the lobby" } },
-      { icon: "bug", text: { ua: "Режим тестувальника та повідомлення про помилки", ru: "Режим тестировщика и баг-репорты", en: "Tester mode and bug reports" } },
+      { icon: "bug", text: { ua: "Режим тестувальника та звіти про помилки", ru: "Режим тестировщика и баг-репорты", en: "Tester mode and bug reports" } },
       { icon: "fire", text: { ua: "Нові звуки плавильні та шахти", ru: "Новые звуки плавильни и шахты", en: "New smelter and mine sounds" } },
       { icon: "chat", text: { ua: "Чат без затримок", ru: "Чат без задержек", en: "Instant chat" } },
     ],
