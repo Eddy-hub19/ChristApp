@@ -645,6 +645,7 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
   const [henOpen, setHenOpen] = useState(false);
   const [exOpen, setExOpen] = useState(false);
   const shipOpRef = useRef(0);
+  const cafeAtRef = useRef(-1e9);
   const onSea = useCallback((op: string) => {
     const sea = worldRef.current?.sea;
     if (op === "struggle" && sea) sea.struggles++;
@@ -659,7 +660,7 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
       if (w?.accusePick) clientRef.current?.warren(`accuse:${w.accusePick}:${op.slice("w-evidence:".length)}`);
       if (w) w.accusePick = "";
     } else if (op.startsWith("w-")) clientRef.current?.warren(op.slice(2));
-    else if (op.startsWith("c-")) clientRef.current?.cafe(op.slice(2));
+    else if (op.startsWith("c-")) { cafeAtRef.current = performance.now(); clientRef.current?.cafe(op.slice(2)); }
     else clientRef.current?.ship(op);
   }, []);
   const onShip = useCallback((op: string, arg?: number | string) => {
@@ -1245,6 +1246,10 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
               say(t(k));
               return;
             }
+          }
+          if (performance.now() - cafeAtRef.current < 1500 && t.has(`cafe.err.${code}`)) {
+            say(t(`cafe.err.${code}`));
+            return;
           }
           if (performance.now() - shipOpRef.current < 2500 && t.has(`ship.err.${code}`)) {
             say(t(`ship.err.${code}`));
