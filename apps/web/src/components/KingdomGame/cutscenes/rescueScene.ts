@@ -8,10 +8,15 @@ import { drawSheep } from "../tutorial/intro/cinematic/crew";
 import { clamp01, glow, mix, smooth, TAU } from "../tutorial/intro/cinematic/iso";
 import { fade, waves } from "./seaScenes";
 
-export const RESCUE_S = 21;
-/** Смены планов: берег → палуба → прибытие. */
-const DECK = 9;
-const ARRIVE = 13.5;
+export const RESCUE_S = 25;
+/** Смены планов: берег (флаг, приглашение, посадка) → палуба → прибытие. */
+const DECK = 13;
+const ARRIVE = 17.5;
+/** Шлюпка: идёт к берегу, ждёт овечек, увозит их на судно. */
+const ROW = 6.6;
+const LAND = 8.6;
+const BOARD = 9.4;
+const LEAVE = 11;
 
 const hash = (i: number) => {
   const v = Math.sin(i * 73.1 + 9.2) * 43758.5453;
@@ -24,6 +29,39 @@ function gradient(c: CanvasRenderingContext2D, w: number, y0: number, y1: number
   g.addColorStop(1, bottom);
   c.fillStyle = g;
   c.fillRect(0, y0, w, y1 - y0);
+}
+
+/** Флаг Королевства кроликов: белое полотнище с большой морковкой. (x, y) - верх мачты. */
+function carrotFlag(c: CanvasRenderingContext2D, x: number, y: number, u: number, time: number) {
+  const P = (px: number, py: number): [number, number] => [x + px * u, y + py * u];
+  const wave = Math.sin(time * 5) * 6;
+  c.strokeStyle = "#6e4c2c";
+  c.lineWidth = 5 * u;
+  c.beginPath();
+  c.moveTo(...P(0, 0));
+  c.lineTo(...P(0, -70));
+  c.stroke();
+  c.fillStyle = "#fdf6e6";
+  c.beginPath();
+  c.moveTo(...P(2, -70));
+  c.quadraticCurveTo(...P(46, -70 + wave), ...P(94, -66));
+  c.lineTo(...P(94, -20));
+  c.quadraticCurveTo(...P(46, -14 + wave), ...P(2, -20));
+  c.fill();
+  c.fillStyle = "#f08a2a";
+  c.beginPath();
+  c.moveTo(...P(20, -53));
+  c.lineTo(...P(76, -44 + wave * 0.4));
+  c.lineTo(...P(24, -34));
+  c.fill();
+  c.strokeStyle = "#3f8f4f";
+  c.lineWidth = 4 * u;
+  c.beginPath();
+  for (const [lx, ly] of [[8, -56], [6, -44], [10, -32]]) {
+    c.moveTo(...P(22, -44));
+    c.lineTo(...P(lx, ly));
+  }
+  c.stroke();
 }
 
 /** Кроличье судно: круглый деревянный корпус, мачта и огромный лист лопуха вместо паруса. (x, y) - ватерлиния. */
@@ -55,13 +93,7 @@ function rabbitShip(c: CanvasRenderingContext2D, x: number, y: number, u: number
     c.lineTo(...P(-46 + puff, py - 22));
   }
   c.stroke();
-  // вымпел-морковка
-  c.fillStyle = "#f08a2a";
-  c.beginPath();
-  c.moveTo(...P(2, -274));
-  c.lineTo(...P(54, -262 + Math.sin(time * 5) * 4));
-  c.lineTo(...P(2, -250));
-  c.fill();
+  carrotFlag(c, ...P(0, -250), u, time);
   if (crew) {
     drawRabbit(c, ...P(-66, -30), 26 * u, { role: "captain", fur: FUR[1], time, wave: 1 });
     drawRabbit(c, ...P(62, -30), 24 * u, { role: "sailor", fur: FUR[2], time: time + 1, face: -1 });
@@ -102,7 +134,8 @@ function beach(c: CanvasRenderingContext2D, w: number, h: number, u: number, t: 
   const sx = mix(w * 0.9, w * 0.66, k);
   const sy = mix(horizon + 6 * u, horizon + 110 * u, k);
   if (t > 2.6) {
-    rabbitShip(c, sx, sy, size, t);
+    // капитан с матросом уходят в шлюпку: на палубе их уже нет
+    rabbitShip(c, sx, sy, size, t, t < ROW);
     waves(c, w, sy + 14 * size, h, 6 * u, t, "rgba(47,109,140,0.92)");
   }
   // песок
@@ -133,11 +166,40 @@ function beach(c: CanvasRenderingContext2D, w: number, h: number, u: number, t: 
     c.fill();
   }
   const spotted = t > 5;
+  // шлюпка: от судна к берегу, приглашение, посадка и обратно
+  const come = smooth(ROW, LAND, t);
+  const back = smooth(LEAVE, DECK, t);
+  const bx = mix(mix(sx, w * 0.6, come), sx, back);
+  const by = mix(mix(sy, h * 0.8, come), sy, back) + Math.sin(t * 3) * 3 * u * calm;
+  const bs = mix(mix(size * 1.3, u, come), size * 1.3, back);
+  const aboard: (() => void)[] = [];
   skins.slice(0, 3).forEach((skin, i) => {
-    const x = w * (0.22 + i * 0.12);
-    const hop = spotted ? Math.abs(Math.sin(t * 6 + i)) * 16 * u * calm : 0;
-    drawSheep(c, skin, x, h * (0.83 + i * 0.03), 28 * u, Math.PI / 2, { time: t + i, hop, wow: spotted && t < 7 ? 1 : 0, dpr, index: i });
+    const step = smooth(BOARD + i * 0.35, BOARD + i * 0.35 + 0.8, t);
+    const from = w * (0.22 + i * 0.12);
+    const x = mix(from, bx + (i - 1) * 38 * bs, step);
+    const y = mix(h * (0.83 + i * 0.03), by - 6 * bs, step);
+    const hop = step > 0 && step < 1 ? Math.sin(step * Math.PI) * 44 * u : spotted && step === 0 ? Math.abs(Math.sin(t * 6 + i)) * 16 * u * calm : 0;
+    const draw = () => drawSheep(c, skin, x, y, mix(28 * u, 20 * bs, step), Math.PI / 2, { time: t + i, hop, wow: spotted && t < 7 ? 1 : 0, dpr, index: i });
+    if (step < 1) draw();
+    else aboard.push(draw);
   });
+  if (t > ROW) {
+    for (const draw of aboard) draw();
+    drawRabbit(c, bx + 66 * bs, by - 6 * bs, 22 * bs, { role: "captain", fur: FUR[1], face: -1, time: t, wave: t > LAND && t < LEAVE ? 1 : 0, joy: t > LAND && t < BOARD });
+    drawRabbit(c, bx - 66 * bs, by - 6 * bs, 20 * bs, { role: "sailor", fur: FUR[2], time: t + 1 });
+    c.fillStyle = "#9a6a3c";
+    c.beginPath();
+    c.moveTo(bx - 96 * bs, by - 14 * bs);
+    c.quadraticCurveTo(bx, by + 44 * bs, bx + 96 * bs, by - 14 * bs);
+    c.closePath();
+    c.fill();
+    c.strokeStyle = "#c9975a";
+    c.lineWidth = 5 * bs;
+    c.beginPath();
+    c.moveTo(bx - 96 * bs, by - 14 * bs);
+    c.lineTo(bx + 96 * bs, by - 14 * bs);
+    c.stroke();
+  }
   if (spotted && t < 7.4) {
     c.font = `900 ${Math.round(30 * u)}px system-ui, sans-serif`;
     c.textAlign = "center";
