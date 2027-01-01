@@ -17,9 +17,9 @@ const hash = (i: number) => {
 
 let ship: ShipSprites | null = null;
 /** Готовый корабль строится один раз на обе сцены. */
-const shipArt = () => (ship ??= buildShipSprites(9, true, 2, false));
+export const shipArt = () => (ship ??= buildShipSprites(9, true, 2, false));
 
-function drawHull(c: CanvasRenderingContext2D, x: number, y: number, k: number, tilt: number) {
+export function drawHull(c: CanvasRenderingContext2D, x: number, y: number, k: number, tilt: number) {
   const art = shipArt();
   c.save();
   c.translate(x, y);
@@ -28,7 +28,7 @@ function drawHull(c: CanvasRenderingContext2D, x: number, y: number, k: number, 
   c.restore();
 }
 
-function sky(c: CanvasRenderingContext2D, w: number, horizon: number, dark: number) {
+export function sky(c: CanvasRenderingContext2D, w: number, horizon: number, dark: number) {
   const g = c.createLinearGradient(0, 0, 0, horizon);
   g.addColorStop(0, dark > 0.5 ? "#2b4257" : "#5f93b8");
   g.addColorStop(1, dark > 0.5 ? "#7b8f9c" : "#cfe6ee");
@@ -37,7 +37,7 @@ function sky(c: CanvasRenderingContext2D, w: number, horizon: number, dark: numb
 }
 
 /** Полоса волн: гребни бегут, нижний край уходит за кадр. */
-function waves(c: CanvasRenderingContext2D, w: number, y: number, bottom: number, amp: number, time: number, color: string) {
+export function waves(c: CanvasRenderingContext2D, w: number, y: number, bottom: number, amp: number, time: number, color: string) {
   c.fillStyle = color;
   c.beginPath();
   c.moveTo(0, bottom);
@@ -47,7 +47,7 @@ function waves(c: CanvasRenderingContext2D, w: number, y: number, bottom: number
   c.fill();
 }
 
-function splash(c: CanvasRenderingContext2D, x: number, y: number, u: number, age: number, n: number) {
+export function splash(c: CanvasRenderingContext2D, x: number, y: number, u: number, age: number, n: number) {
   if (age <= 0 || age > 1.4) return;
   c.fillStyle = `rgba(236,250,255,${1 - age / 1.4})`;
   for (let i = 0; i < n; i++) {
@@ -320,7 +320,7 @@ export function fish(c: CanvasRenderingContext2D, x: number, y: number, s: numbe
   c.fill();
 }
 
-function fade(c: CanvasRenderingContext2D, w: number, h: number, a: number) {
+export function fade(c: CanvasRenderingContext2D, w: number, h: number, a: number) {
   if (a <= 0) return;
   c.fillStyle = `rgba(4,14,22,${a})`;
   c.fillRect(0, 0, w, h);
