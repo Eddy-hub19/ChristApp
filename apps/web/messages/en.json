@@ -5096,7 +5096,7 @@
         "8": { "title": "The Golden Age", "desc": "The Great Town Hall and a golden vein in the mountain mine." },
         "9": {"title": "Feathered Neighbours", "desc": "The Hen King next door is waiting for help.", "story": "Helping the hens, driving off the wolves and a trade pact."},
         "10": {"title": "Secret of the Ancients", "desc": "Traces of those who lived here long before us.", "story": "Traces of the vanished, secrets of the ruins and the temple awakens."},
-        "11": { "title": "Message of the Ancients", "desc": "The secret archive in the temple, the ancient map and handing it to the town hall." },
+        "11": {"title": "Message of the Ancients", "desc": "The records of the secret archive, deciphering the Ancient Map and the way to unknown islands."},
         "11_1": { "title": "Beyond the Horizon", "desc": "The shipwrights' bay, the shipyard, a great ship, sea trials and the voyage beyond the horizon." },
         "12": {"title": "Uncharted Waters", "desc": "Beyond the horizon every known map ends.", "story": "A storm wrecks the ship. Stranded on an island, survive, find the castaways, light the lighthouse and signal for rescue."},
         "13": {"title": "Beneath the Roots", "desc": "New acquaintances and passages unseen from above.", "story": "The rabbits rescue you and lead you to the underground city of Warren. A strange mold ruins their stores, and the trail leads to the cursed swamps."},
@@ -5235,8 +5235,8 @@
           "title": "Below the Temple",
           "goal": "Explore the underground temple and discover what the ancients left behind."
         },
-        "31": { "title": "Message of the Ancients", "goal": "Return to the temple, find the secret archive and bring the map to the town hall." },
-        "32": { "title": "Unknown Lands", "goal": "Study the map in the town hall: it will open the shipwrights' bay." },
+        "31": {"title": "Message of the Ancients", "goal": "Return to the temple's secret archive, decipher and complete the Ancient Map and take it to the town hall."},
+        "32": {"title": "Unknown Lands", "goal": "Study the completed map in the town hall: it will open the shipwrights' bay."},
         "33": {
           "title": "Shipwrights' Bay",
           "goal": "Build the big pier, the shipyard and the ship materials store."
@@ -5548,9 +5548,9 @@
       "beast3": "Defeat the Ancient Guardian",
       "crown": "Recover the Ancient Crown",
       "ms1": "Return to the ancient temple",
-      "ms2": "Find the map in the secret archive",
-      "ms3": "Hand the map over in the town hall",
-      "ms4": "Study the map in the town hall",
+      "ms2": "Complete the map with the archive records",
+      "ms3": "Take the completed map to the town hall",
+      "ms4": "Study the completed map",
       "ms5": "Mark three islands on the sea chart",
       "ms6": "Choose the expedition's heading",
       "ms7": "Plot the course",
@@ -6003,9 +6003,9 @@
       "beast3": "Watch the warnings on the floor and use the room to dodge.",
       "crown": "Look for the crown at the altar after the fight.",
       "ms1": "Go into the temple again and look for a hidden door.",
-      "ms2": "Open the secret archive and inspect the chest at the far end.",
-      "ms3": "Take the map to the town hall and hand it over.",
-      "ms4": "Study the map next to the town hall.",
+      "ms2": "Open the secret archive and inspect the chest at the far end: it holds records that explain the marks on the map.",
+      "ms3": "Take the completed map to the town hall and hand it over.",
+      "ms4": "Study the completed map next to the town hall.",
       "ms5": "Open the expedition panel (compass) and mark all three islands on the sea chart.",
       "ms6": "Choose the expedition's heading on the sea chart.",
       "ms7": "Plot the course in the expedition panel.",
@@ -6376,7 +6376,7 @@
       "title": "Expedition",
       "stages": {
         "title": "Expedition stages",
-        "found": "Ancient map",
+        "found": "Completed map",
         "study": "Map at the town hall",
         "ship": "Ship in the bay",
         "chart": "Sea chart",
@@ -6384,8 +6384,8 @@
       },
       "step": {
         "none": "Nothing to do yet.",
-        "give": "Bring the map to the town hall and hand it over.",
-        "study": "Study the map next to the town hall.",
+        "give": "Bring the completed map to the town hall and hand it over.",
+        "study": "Study the completed map next to the town hall.",
         "wait": "The map is studied and the shipwrights' bay is open. Build and prepare the ship: the sea chart for choosing a course opens before departure.",
         "mark": "The sea chart is open. Mark the three islands you found.",
         "site": "Choose where the expedition will go.",
@@ -6603,8 +6603,8 @@
         "1": "I saw the banner above the Town Hall and knew you had returned. Let me see what you found.",
         "2": "A thin sheet was tucked into the base of the crown. Look how the lines follow the shapes of the land.",
         "3": "I recognize our shores. Beyond them lie desert cities, harbors amid ice, and routes across waters our boats have never crossed.",
-        "4": "Each shore has its own script. The ancients knew these civilizations and charted the routes between them.",
-        "5": "Let us keep the Ancient Map in the Town Hall. When the time comes to sail again, we will know where to set our course."
+        "4": "But many of the signs are unknown to me, and some islands are barely sketched in.",
+        "5": "The priests kept records in the temple's secret archive. Return there with the Ancient Map: the answer should be there. Then we will study it in the Town Hall."
       },
       "farewell": {
         "name": "Traveler",
@@ -6693,9 +6693,9 @@
         "point0": "Shelves of rotten scrolls. One line is still readable: \"The sea keeps what the land forgot.\"",
         "point1": "A heavy stone lever hidden behind the shelves. The wall begins to move.",
         "point2": "A faded fresco: a great ship with three masts sails past a chain of islands.",
-        "point3": "Clay tablets with sailing notes. The ancients counted their journeys in tides.",
+        "point3": "Clay tablets with sailing notes and a key to the signs: the very marks that are on the Ancient Map.",
         "point4": "An empty pedestal in the shape of a rolled chart.",
-        "point5": "A sealed chest. Inside is a map of unknown lands.",
+        "point5": "A sealed chest. Inside are the priests' records: they explain the marks on your map and show where the unknown islands lie.",
         "section0": "Secret archive",
         "section1": "Inner hall"
       },
