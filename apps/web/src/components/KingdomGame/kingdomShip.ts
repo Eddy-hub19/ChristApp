@@ -821,46 +821,80 @@ export interface ShipSprites {
   freeBare: () => void;
 }
 
-function buildScene(stage: number, floating: boolean): Scene {
+// ───── девять частей корабля ─────
+/** Части по порядку стройки: киль, каркас, обшивка, палуба, каюта и трюм, мачты, паруса и канаты, штурвал и якорь, фонари и отделка. */
+export const SHIP_PARTS = 9;
+/** Старые стадии 0..8 (сохранения и сервер) в частях: сколько частей готово и доля следующей. Стадия 2 - каркас без поперечных балок. */
+const STAGE_PARTS: readonly (readonly [number, number])[] = [[0, 0], [1, 0], [1, 0.8], [3, 0], [4, 0], [6, 0], [7, 0], [8, 0], [9, 0]];
+
+function mastsWithYards(sc: Scene) {
+  mastsAndYards(sc, true);
+}
+
+function sailsAndRopes(sc: Scene) {
+  for (const [mi, m] of MASTS.entries()) {
+    sail(sc, mi, m.course[0], m.course[1], m.hw, 18, mi === 0);
+    sail(sc, mi, m.top[0], m.top[1], m.tw, 12, false);
+  }
+  const bz = deckU(LEN - 36) + 16;
+  jib(sc, [0, MASTS[1].u + 8, deckU(MASTS[1].u) + MASTS[1].h - 14], [0, LEN + 54, deckU(LEN) + 34], [0, LEN - 40, bz], 8);
+  jib(sc, [0, MASTS[1].u + 8, deckU(MASTS[1].u) + MASTS[1].h * 0.62], [0, LEN - 26, deckU(LEN) + 36], [0, LEN - 56, bz], 6);
+  rigging(sc);
+}
+
+function helmAndAnchor(sc: Scene, floating: boolean) {
+  helm(sc);
+  anchor(sc);
+  bulwarkFence(sc, 1, 30, LEN - 52, [GAP_E]);
+  bulwarkFence(sc, -1, 30, LEN - 52, [GAP_W]);
+  if (!floating) ladder(sc, 0.3 * LEN, true);
+}
+
+const PART_BUILDERS: readonly ((sc: Scene, floating: boolean) => void)[] = [
+  keelAndPosts,
+  (sc) => ribs(sc, true),
+  (sc) => planking(sc, true),
+  deck,
+  (sc) => {
+    cabin(sc);
+    cargo(sc);
+  },
+  mastsWithYards,
+  sailsAndRopes,
+  helmAndAnchor,
+  lanterns,
+];
+
+/** Строит часть, оставляя только первую долю `k` её деталей: так каждая внесённая группа материалов достраивает корабль по кусочку. */
+function addPart(sc: Scene, build: (sc: Scene, floating: boolean) => void, floating: boolean, k: number) {
+  const layers = [sc.base, sc.rig, sc.rail, sc.cab];
+  const lines = [sc.lines.length, sc.under.length, sc.groups.length];
+  const before = layers.map((l) => l.length);
+  build(sc, floating);
+  if (k >= 1) return;
+  layers.forEach((l, i) => {
+    l.length = before[i] + Math.ceil((l.length - before[i]) * k);
+  });
+  sc.lines.length = lines[0] + Math.ceil((sc.lines.length - lines[0]) * k);
+  sc.under.length = lines[1] + Math.ceil((sc.under.length - lines[1]) * k);
+  // парус живёт группой: недошитый не анимируется
+  sc.groups.length = lines[2];
+}
+
+function buildScene(stage: number, floating: boolean, progress?: readonly [number, number]): Scene {
   const sc: Scene = { base: [], rig: [], rail: [], cab: [], groups: [], lines: [], under: [], zoff: floating ? -WL : KZ };
-  if (stage <= 0) {
+  const [done, part] = progress ?? STAGE_PARTS[clamp(Math.round(stage), 0, STAGE_PARTS.length - 1)];
+  if (done <= 0) {
     // подготовка: брусья киля лежат на блоках, рядом стопка досок
     for (const [off, len] of [[-9, 300], [9, 340]] as const) box(sc, "base", off - 5, 70, 0.5, off + 5, 70 + len, 9, "#d4ab6c");
     box(sc, "base", 38, 30, 0, 74, 120, 13, "#c39a60");
-    return sc;
   }
-  keelAndPosts(sc);
-  if (stage === 2 || stage === 3) ribs(sc, stage === 3);
-  if (stage >= 3) {
-    planking(sc, true);
-    if (stage === 3) floorBeams(sc);
-  }
-  if (stage >= 4) {
-    deck(sc);
-    cargo(sc);
-  }
-  if (stage >= 5) {
-    cabin(sc);
-    mastsAndYards(sc, true);
-  }
-  if (stage >= 6) {
-    for (const [mi, m] of MASTS.entries()) {
-      sail(sc, mi, m.course[0], m.course[1], m.hw, 18, mi === 0);
-      sail(sc, mi, m.top[0], m.top[1], m.tw, 12, false);
-    }
-    const bz = deckU(LEN - 36) + 16;
-    jib(sc, [0, MASTS[1].u + 8, deckU(MASTS[1].u) + MASTS[1].h - 14], [0, LEN + 54, deckU(LEN) + 34], [0, LEN - 40, bz], 8);
-    jib(sc, [0, MASTS[1].u + 8, deckU(MASTS[1].u) + MASTS[1].h * 0.62], [0, LEN - 26, deckU(LEN) + 36], [0, LEN - 56, bz], 6);
-    rigging(sc);
-  }
-  if (stage >= 7) {
-    helm(sc);
-    anchor(sc);
-    bulwarkFence(sc, 1, 30, LEN - 52, [GAP_E]);
-    bulwarkFence(sc, -1, 30, LEN - 52, [GAP_W]);
-    if (!floating) ladder(sc, 0.3 * LEN, true);
-  }
-  if (stage >= 8) lanterns(sc);
+  PART_BUILDERS.forEach((build, i) => {
+    const k = i < done ? 1 : i === done ? part : 0;
+    // поперечные балки трюма видны, пока их не закрыла палуба
+    if (i === 3 && done === 3) floorBeams(sc);
+    if (k > 0) addPart(sc, build, floating, k);
+  });
   return sc;
 }
 
