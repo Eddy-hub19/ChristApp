@@ -9,6 +9,7 @@ import { rng } from "../kingdomMap";
 import { bushSprite, islandSprite, rockSprite, treeSprite, type Sprite } from "../kingdomSprites";
 import { buildShipSprites, freeShipSprites } from "../kingdomShip";
 import type { KingdomWorld } from "../kingdomWorld";
+import { shipsOfWorld } from "./campaignData";
 import { coastOf, landSprite } from "./campaignLandSprite";
 import { LANDS } from "./campaignLands";
 
@@ -129,9 +130,11 @@ function caption(c: CanvasRenderingContext2D, text: string, x: number, y: number
 export default function KingdomSeaChart({ world, known, target, route, nameOf, wreckName, label }: Props) {
   const ref = useRef<HTMLCanvasElement | null>(null);
   const names = SHORES.map((_, i) => nameOf(i));
+  // до спуска на воду сервер кораблей не присылает: рисуем корабль у бухты, как задумано на карте
+  const [home, trophy] = world.ship.launch === 2 ? shipsOfWorld(world) : [world.shipLost ? 0 : 1, 0];
   // маршруты выбирают с подглавы 39; у комнат, прошедших её раньше, их нет
   const routes = world.chapter === 39 || world.ex.rt !== undefined;
-  const key = JSON.stringify([known, target, route, routes, wreckName, names, world.seed]);
+  const key = JSON.stringify([known, target, route, routes, wreckName, names, world.seed, home, trophy]);
   useEffect(() => {
     const cv = ref.current;
     const c = cv?.getContext("2d");
@@ -198,11 +201,20 @@ export default function KingdomSeaChart({ world, known, target, route, nameOf, w
         caption(c, known[i] ? names[i] : "?", x, y + 34);
       });
     }
-    // после крушения корабль разбит и у дома его нет
-    if (!wreckName) {
+    // разбитого корабля нет нигде; купленный сначала стоит в дальнем море; трофей - рядом с нашим
+    if (home || trophy) {
       const ship = buildShipSprites(9, true, 2, false);
-      put(c, ship.base, HOME[0] + 34, HOME[1] - 12, 0.13);
-      put(c, ship.rig, HOME[0] + 34, HOME[1] - 12, 0.13);
+      const draw = (x: number, y: number, k: number) => {
+        put(c, ship.base, x, y, k);
+        put(c, ship.rig, x, y, k);
+      };
+      if (home === 1) draw(HOME[0] + 34, HOME[1] - 12, 0.13);
+      else if (home === 2) draw(270, 140, 0.13);
+      if (trophy) {
+        c.filter = "brightness(0.55) saturate(0.8)";
+        draw(HOME[0] + 76, HOME[1] + 10, 0.11);
+        c.filter = "none";
+      }
       freeShipSprites(ship);
     }
     // перерисовка только при смене состояния (ключ собирает всё, что видно)
