@@ -78,6 +78,7 @@ import { chestCraftState } from "./kingdomStashLogic";
 import { MOOD_EMOJI, WOOL_COLORS, WOOL_NAMES, moodOf, residentColor, residentName } from "./kingdomPeople";
 import { arcBig, arcOf, subLabel } from "./campaign/campaignArcs";
 import { DIVE_GEAR } from "./kingdomDive";
+import { PIRATES } from "./kingdomRaiders";
 import styles from "./KingdomPanel.module.scss";
 
 export const RES_EMOJI: Record<string, string> = { w: "🪵", s: "🪨", f: "🌾", i: "⛏️", a: "🍎", p: "🍐", b: "🫐", h: "🌾", r: "🍞", c: "💎", q: "💧", k: "🐟", o: "🐠", g: "🌟", u: "🍄", e: "🌱", v: "🥕", t: "🥔", d: "🍅", l: "🧶", n: "🏹", j: "🍢", m: "🥘", x: "🍲", z: "🫕", H: "🌿", Y: "🩹", D: "🧪", K: "🧰", G: "🪙", B: "🥇", P: "📐", F: "🔩", R: "🪢", S: "⛵", W: "🐺" };
@@ -999,6 +1000,14 @@ export default function KingdomPanel({ world, site, onUse, stash, onTrade, onClo
       <>
         {world.chapter >= 35 ? shipSection() : null}
         {(world.ex.sq ?? 0) >= 4 && (world.ex.sq ?? 0) < 7 ? gearSection() : null}
+        {world.ex.rt === 1 && !world.ex.po ? (
+          <p className={styles.line}>
+            <span aria-hidden>🔥</span> {t("bay.gear.flames")} +{PIRATES.batch} ({world.flames}) {costRow(Object.entries(PIRATES.flames).map(([code, n]) => [code, scaled(n, solo)] as [string, number]))}
+            <button type="button" className={styles.small} disabled={world.flames + PIRATES.batch > PIRATES.max} onClick={() => onUse(site, "Kf")}>
+              {t("bay.gear.make")}
+            </button>
+          </p>
+        ) : null}
         <small className={styles.dim}>{t("bay.yard.hint")}</small>
         <b>{t("bay.yard.recipe")}</b>
         <p className={styles.line}>

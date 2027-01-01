@@ -194,7 +194,8 @@ interface Hud {
   seaStep: number;
   pirateStep: number;
   captive: number;
-  diveBtns: ReturnType<KingdomWorld["seaActions"]>;
+  diveBtns: (ReturnType<KingdomWorld["seaActions"]>[number] | ReturnType<KingdomWorld["pirateButtons"]>[number])[];
+  flames: number;
   winch: number;
   spears: number;
   /** Идёт сцена отплытия (глава 40). */
@@ -270,7 +271,7 @@ interface Hud {
 }
 
 const HUD0: Hud = {
-  ball: 0, farm: { near: false, tool: 0, crop: 1, hold: false, blocked: "", seeds: 0, water: 0, gt: 0, herbs: false }, templeReserve: 0, ancientCrown: false, fun: { own: 0, act: 0, tune: 0, swing: null, premium: false, cd: 0, carpetBusy: false, carpet: null }, wings: { show: false, flying: false, fly: 0, cd: 0, can: false }, parrotOn: false, freeBtn: false, freeMode: 0, torch: { owned: false, on: false }, weather: 0, bell: null, ship: null, seaStep: -1, pirateStep: -1, captive: -1, diveBtns: [], winch: 0, spears: 0, dinghy: [], voyage: null, finale: false, bench: null, campNear: 0, campBuild: "", boss: null, zoneBtn: null, isle: null, gate: { btn: null, near: false, k: 0, i: 0, f: 0 }, henNear: false, fixNear: -1, henDef: { state: 0, wave: 0, total: 0, left: 0 }, ancient: [], guardsLeft: 0, ferryBtn: 0, shearId: 0, passengers: 0, chatOther: 0, chatN: 0, helper: "", helperNear: false, boatBtn: 0, fishBtn: 0, cart: null, chest: { near: 0, pick: false, open: false, place: false, carried: [] }, neck: { own: false, on: false, cd: 0, signal: 0, place: "" }, carried: 0, cap: 12, partnerOnline: false, partnerName: "", chapter: 1, goals: [], armed: true, weapon: 0, guard: false, hasBow: false, hasShield: false, arrows: 0, auto: true, gather: false, hp: 10, near: -1, fruit: "", fruitN: 0, pop: 0, popCap: 0, fox: -1, alerts: [], siege: { wave: 0, total: 0, left: 0, night: false }, h: { ok: 0, wounded: 0, taken: 0, cursed: 0, guards: 0 } };
+  ball: 0, farm: { near: false, tool: 0, crop: 1, hold: false, blocked: "", seeds: 0, water: 0, gt: 0, herbs: false }, templeReserve: 0, ancientCrown: false, fun: { own: 0, act: 0, tune: 0, swing: null, premium: false, cd: 0, carpetBusy: false, carpet: null }, wings: { show: false, flying: false, fly: 0, cd: 0, can: false }, parrotOn: false, freeBtn: false, freeMode: 0, torch: { owned: false, on: false }, weather: 0, bell: null, ship: null, seaStep: -1, pirateStep: -1, captive: -1, diveBtns: [], flames: 0, winch: 0, spears: 0, dinghy: [], voyage: null, finale: false, bench: null, campNear: 0, campBuild: "", boss: null, zoneBtn: null, isle: null, gate: { btn: null, near: false, k: 0, i: 0, f: 0 }, henNear: false, fixNear: -1, henDef: { state: 0, wave: 0, total: 0, left: 0 }, ancient: [], guardsLeft: 0, ferryBtn: 0, shearId: 0, passengers: 0, chatOther: 0, chatN: 0, helper: "", helperNear: false, boatBtn: 0, fishBtn: 0, cart: null, chest: { near: 0, pick: false, open: false, place: false, carried: [] }, neck: { own: false, on: false, cd: 0, signal: 0, place: "" }, carried: 0, cap: 12, partnerOnline: false, partnerName: "", chapter: 1, goals: [], armed: true, weapon: 0, guard: false, hasBow: false, hasShield: false, arrows: 0, auto: true, gather: false, hp: 10, near: -1, fruit: "", fruitN: 0, pop: 0, popCap: 0, fox: -1, alerts: [], siege: { wave: 0, total: 0, left: 0, night: false }, h: { ok: 0, wounded: 0, taken: 0, cursed: 0, guards: 0 } };
 
 /** Полоса босса: зверь главы 23/25 (тип 0/1) или альфа-волк главы 15 (тип 2, фазы по доле здоровья: 66% и 33%). */
 function bossOf(w: KingdomWorld): Hud["boss"] {
@@ -338,7 +339,8 @@ function hudOf(w: KingdomWorld, now = performance.now()): Hud {
   const partner = w.players.find((p) => p && p.slot !== w.you);
   const goals = (chapterDefOf(w.chapter)?.goals ?? []).map((g) => w.goalProgress(g));
   const fs = w.me ? w.fishing.get(w.me.slot) : undefined;
-  const boatBtn = w.me && w.me.hp > 0 ? (w.me.boat ? (w.canLeave() ? 2 : 0) : w.canBoard() ? 1 : 0) : 0;
+  // на палубе пиратов овечка «числится в шлюпке»: выйти из неё отсюда нельзя
+  const boatBtn = w.me && w.me.hp > 0 && !w.pirates.boarder(w.me.slot, performance.now()) ? (w.me.boat ? (w.canLeave() ? 2 : 0) : w.canBoard() ? 1 : 0) : 0;
   const fishBtn = w.canFish() || fs ? (fs ? (fs.st === 2 ? 3 : 2) : 1) : 0;
   const cart: Hud["cart"] = w.cart && me && w.atCart() ? {
     seat: me.cart ? "leave" : partner?.cart === 1 ? "ride" : "push",
@@ -357,7 +359,7 @@ function hudOf(w: KingdomWorld, now = performance.now()): Hud {
   const sec = (until: number) => Math.max(0, Math.ceil((until - now) / 1000));
   const signal = sec(w.bells[1 - w.you]?.until ?? 0);
   const neck = { own: !!me?.hasBell, on: !!me?.bellOn, cd: sec(w.bells[w.you]?.cdAt ?? 0), signal, place: signal ? w.partnerPlace() : "" };
-  return { ball: me && w.winter.holding(me.slot) ? (w.winter.players[me.slot]?.[4] ?? 0) : 0, neck, farm, fun: funHud(w, now, w.mode === "solo"), templeReserve: w.templeReserve, ancientCrown: w.ancientCrown, wings, parrotOn: !!me?.parrot, freeBtn: w.canFree(), freeMode: w.freeMode(), torch: { owned: !!me?.hasTorch, on: !!me?.torch }, weather: w.myZone < 0 ? w.weather[0] : 0, bell: w.bellAction(now), ship: w.shipControls(), seaStep: w.seaStep, pirateStep: w.pirateStep, captive: w.captive, diveBtns: w.seaActions(), winch: w.sea.winch, spears: w.gear.spears, dinghy: w.dinghyActions(), voyage: w.voyageControls(), finale: w.finaleAt !== null, bench: w.benchActions(), campNear: w.nearCamp()?.id ?? 0, campBuild: w.chapter >= 2 && me && me.hp > 0 && !me.boat && !me.cart && !me.sit ? w.campBuildState() : "", boss: bossOf(w), zoneBtn: w.zoneButton(), isle: w.isleHud(), gate: { btn: w.gateButton(), near: w.nearGate(), k: w.secret.k, i: w.secret.i, f: w.secret.f }, henNear: w.nearKing(), fixNear: w.nearFix(), henDef: { state: w.hen.def, wave: w.hen.waves + 1, total: w.hen.total, left: w.hen.left }, ancient: w.ancientActions(), guardsLeft: w.anc.guards ? w.anc.left : 0, ferryBtn: w.ferryMode(), shearId: w.shearTarget(performance.now())?.id ?? 0, passengers: w.passengers, chatOther: w.chatOther, chatN: w.chatTotal, helper: w.helper ? `${w.helper.order}|${w.helper.status}|${w.helper.hp}|${w.helper.bag}|${w.helper.done}|${w.helper.amount}` : "", helperNear: w.helperNear(), boatBtn, fishBtn, cart, chest: w.chestActions(), carried: w.carried, cap: w.cap, partnerOnline: !!partner?.online, partnerName: partner?.name ?? "", chapter: w.chapter, goals, armed: w.me?.armed ?? true, weapon: w.me?.weapon ?? 0, guard: w.me?.guard ?? false, hasBow: w.me?.hasBow ?? false, hasShield: w.me?.hasShield ?? false, arrows: w.me?.arrows ?? 0, auto: w.me?.auto ?? true, gather: w.gatherTarget(), hp: w.me?.hp ?? 10, near: w.nearSite(), ...fruitOf(w), pop: w.population, popCap: w.popCap, fox: w.story === 2 ? w.residents.filter((r) => r.st !== RES_FOX).length : -1, alerts, siege: atHome ? { ...w.siege } : { wave: 0, total: 0, left: 0, night: false }, h: w.health() };
+  return { ball: me && w.winter.holding(me.slot) ? (w.winter.players[me.slot]?.[4] ?? 0) : 0, neck, farm, fun: funHud(w, now, w.mode === "solo"), templeReserve: w.templeReserve, ancientCrown: w.ancientCrown, wings, parrotOn: !!me?.parrot, freeBtn: w.canFree(), freeMode: w.freeMode(), torch: { owned: !!me?.hasTorch, on: !!me?.torch }, weather: w.myZone < 0 ? w.weather[0] : 0, bell: w.bellAction(now), ship: w.shipControls(), seaStep: w.seaStep, pirateStep: w.pirateStep, captive: w.captive, diveBtns: [...w.seaActions(), ...w.pirateButtons()], flames: w.flames, winch: w.sea.winch, spears: w.gear.spears, dinghy: w.dinghyActions(), voyage: w.voyageControls(), finale: w.finaleAt !== null, bench: w.benchActions(), campNear: w.nearCamp()?.id ?? 0, campBuild: w.chapter >= 2 && me && me.hp > 0 && !me.boat && !me.cart && !me.sit ? w.campBuildState() : "", boss: bossOf(w), zoneBtn: w.zoneButton(), isle: w.isleHud(), gate: { btn: w.gateButton(), near: w.nearGate(), k: w.secret.k, i: w.secret.i, f: w.secret.f }, henNear: w.nearKing(), fixNear: w.nearFix(), henDef: { state: w.hen.def, wave: w.hen.waves + 1, total: w.hen.total, left: w.hen.left }, ancient: w.ancientActions(), guardsLeft: w.anc.guards ? w.anc.left : 0, ferryBtn: w.ferryMode(), shearId: w.shearTarget(performance.now())?.id ?? 0, passengers: w.passengers, chatOther: w.chatOther, chatN: w.chatTotal, helper: w.helper ? `${w.helper.order}|${w.helper.status}|${w.helper.hp}|${w.helper.bag}|${w.helper.done}|${w.helper.amount}` : "", helperNear: w.helperNear(), boatBtn, fishBtn, cart, chest: w.chestActions(), carried: w.carried, cap: w.cap, partnerOnline: !!partner?.online, partnerName: partner?.name ?? "", chapter: w.chapter, goals, armed: w.me?.armed ?? true, weapon: w.me?.weapon ?? 0, guard: w.me?.guard ?? false, hasBow: w.me?.hasBow ?? false, hasShield: w.me?.hasShield ?? false, arrows: w.me?.arrows ?? 0, auto: w.me?.auto ?? true, gather: w.gatherTarget(), hp: w.me?.hp ?? 10, near: w.nearSite(), ...fruitOf(w), pop: w.population, popCap: w.popCap, fox: w.story === 2 ? w.residents.filter((r) => r.st !== RES_FOX).length : -1, alerts, siege: atHome ? { ...w.siege } : { wave: 0, total: 0, left: 0, night: false }, h: w.health() };
 }
 
 /** Значки кнопок действий древнего острова. */
@@ -630,7 +632,9 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
   const onSea = useCallback((op: string) => {
     const sea = worldRef.current?.sea;
     if (op === "struggle" && sea) sea.struggles++;
-    clientRef.current?.ship(op);
+    // удар - обычный взмах оружием, а не команда корабля
+    if (op === "strike") clientRef.current?.swing();
+    else clientRef.current?.ship(op);
   }, []);
   const onShip = useCallback((op: string, arg?: number | string) => {
     shipOpRef.current = performance.now();
@@ -3264,7 +3268,7 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
             {hud.guardsLeft > 0 ? <span className={`${styles.act} ${styles.actInfo}`}>🗿 {t("ancient.guards", { n: hud.guardsLeft })}</span> : null}
             {hud.henDef.state === 2 ? <span className={`${styles.act} ${styles.actInfo}`}>🛡️ {t("hen.banner", { n: hud.henDef.wave, total: hud.henDef.total, left: hud.henDef.left })}</span> : null}
             {hud.ship ? <KingdomHelmBar ship={hud.ship} t={t} onShip={onShip} onPass={() => say(t("ship.passed"))} labels={helmLesson} /> : null}
-            {hud.diveBtns.length > 0 ? <KingdomDiveBar actions={hud.diveBtns} winch={hud.winch} spears={hud.spears} t={t} onAct={onSea} /> : null}
+            {hud.diveBtns.length > 0 ? <KingdomDiveBar actions={hud.diveBtns} winch={hud.winch} spears={hud.spears} flames={hud.flames} t={t} onAct={onSea} /> : null}
             {hud.dinghy.length > 0 && !hud.ship?.helming ? <KingdomDinghyBar actions={hud.dinghy} t={t} onAct={onShip} /> : null}
             {hud.voyage && !hud.ship?.helming ? <KingdomVoyageBar voyage={hud.voyage} t={t} onAct={onExpAct} /> : null}
             {hud.bell?.ready ? (
