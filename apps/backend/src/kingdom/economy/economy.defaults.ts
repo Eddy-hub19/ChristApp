@@ -65,7 +65,7 @@ export const FUN_PRICES: Readonly<Record<string, number>> = { scarf: 20, glasses
 export const WINGS_PRICE = 20;
 
 /** Ровно столько рубинов даёт полное прохождение кампании вместе с секретной веткой. */
-export const CAMPAIGN_RUBIES_TOTAL = 3000;
+export const CAMPAIGN_RUBIES_TOTAL = 3065;
 /** Победа над алмазным хранителем (секретная ветка). */
 export const SECRET_REWARD = 200;
 
@@ -76,10 +76,13 @@ export const SECRET_REWARD = 200;
 export const CHAPTER_REWARDS: Readonly<Record<number, number>> = {
   // главы 1-9
   6: 40,
+  10: 20,
   11: 5,
   13: 5,
   14: 15,
-  15: 70,
+  15: 75,
+  18: 20,
+  21: 20,
   23: 70,
   24: 15,
   25: 80,

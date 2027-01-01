@@ -16,7 +16,7 @@ import { ShipNav, BERTH_H, BERTH_X, BERTH_Y, angDiff, type NavHost, type NavResu
 import { Shipyard, type PersistedYard, type YardHost, type YardResult } from './kingdom.yard';
 import { SHIP, SHIP_CODES, SHIPWRIGHT_JOB } from './kingdom.block2';
 import { Passage, Storm, STORM } from './kingdom.storm';
-import { PRODUCTION_CAMPAIGN, availableEnd, blockOf, campaignView, chapterDefOf, endForSaved, publishedEnd, reachedUnpublished, type CampaignRegistry, type CampaignView } from './kingdom.campaign';
+import { PRODUCTION_CAMPAIGN, availableEnd, bigRangeOf, blockOf, campaignView, chapterDefOf, endForSaved, publishedEnd, reachedUnpublished, noBackpayOf, REWARD_REVISION, type CampaignRegistry, type CampaignView } from './kingdom.campaign';
 import { BAY, BEAR, FOE_SHOT_RADIUS, FOREST, FORT, FORT_BIT, FOX_FORT, KING } from './kingdom.config';
 import {
   BOSS,
@@ -712,6 +712,9 @@ export interface PersistedRoom {
   done: number[];
   /** Кому з гравців належить нагорода за главу (хто був у кімнаті в момент завершення): глава -> userId[]. */
   rewardees?: Record<number, string[]>;
+  /** Ревизия наград и пройденные подглавы без доплаты (см. `LATE_REWARDS`). */
+  rv?: number;
+  nb?: number[];
   /** Вузли, що відрізняються від повних: [індекс, залишок, мс до відновлення]. */
   nodes: [number, number, number][];
   sites: { id: number; have: Partial<Record<ResType, number>>; built: boolean; level?: number; stock?: number }[];
@@ -981,6 +984,8 @@ export class KingdomRoom {
   chapter = 1;
   done = new Set<number>();
   rewardees: Record<number, string[]> = {};
+  /** Подглавы, пройденные до появления их награды: рубины за них не выдаются. */
+  noBackpay = new Set<number>();
   stats: Stats = { w: 0, s: 0, f: 0, i: 0, kills: 0, boss: 0, a: 0, p: 0, b: 0, dep: 0, trade: 0, grown: 0, kk: 0, resc: 0, cfree: 0, wave: 0, alpha: 0, fish: 0, freed: 0, loaded: 0, homed: 0, arr: 0, plant: 0, watered: 0, harvest: 0, wool: 0, protected: 0, crops: 0, upg: 0, hv: 0, gold: 0, ingot: 0 };
   /** Итоги за всё время (не сбрасываются главами): для экрана победы. */
   life = { kills: 0, resc: 0, trades: 0, grown: 0, waves: 0 };
@@ -1573,11 +1578,6 @@ export class KingdomRoom {
     return true;
   }
 
-  /** Блок текущей главы (или последний доступный, если кампания пройдена). */
-  private blockNow() {
-    return blockOf(this.campaignReg, Math.min(this.chapter, this.campaignEnd));
-  }
-
   /** Глава змінює відкриті території: перераховуємо область ходьби й доступні вузли. */
   private setChapter(ch: number) {
     ch = ch | 0;
@@ -1701,6 +1701,7 @@ export class KingdomRoom {
       }
     }
     room.rewardees = { ...(p.rewardees ?? {}) };
+    room.noBackpay = new Set([...(p.nb ?? []), ...noBackpayOf(p.done ?? [], p.rv ?? 0)]);
     for (const [i, left, regenIn] of p.nodes ?? []) {
       if (i >= 0 && i < room.res.length) {
         room.res[i] = Math.max(0, Math.min(nodeMax(room.map.nodes[i].kind), left | 0));
@@ -1979,6 +1980,8 @@ export class KingdomRoom {
       chapter: Math.max(this.chapter, this.held),
       done: [...this.done],
       rewardees: this.rewardees,
+      rv: REWARD_REVISION,
+      nb: this.noBackpay.size ? [...this.noBackpay] : undefined,
       nodes,
       mv: this.movedRows(),
       sites: this.sites.map((s, id) => ({ id, have: { ...s.have }, built: s.built, level: s.level, stock: s.stock })),
@@ -6548,7 +6551,7 @@ export class KingdomRoom {
   private stepClues(T: number) {
     this.clueAt = T + 500;
     for (const c of CLUES) {
-      if (c.chapter > this.chapter || (this.clues >> c.id) & 1) continue;
+      if (c.off || c.chapter > this.chapter || (this.clues >> c.id) & 1) continue;
       if (this.players.some((p) => p.online && p.deadUntil <= 0 && Math.hypot(p.x - c.x, p.y - c.y) <= c.r)) {
         this.clues |= 1 << c.id;
         this.dirty = true;
@@ -10906,7 +10909,7 @@ export class KingdomRoom {
       return;
     }
     this.cpChapter = this.takeCheckpoint();
-    const b = this.blockNow();
+    const b = bigRangeOf(this.campaignReg, this.chapter);
     if (b && b.first === this.chapter) this.cpBlock = this.takeCheckpoint();
   }
 
@@ -10975,7 +10978,7 @@ export class KingdomRoom {
    * `done` и `rewardees` не меняются, поэтому награды за пройденные главы повторно не выдаются.
    */
   private restartNow(scope: 'c' | 'b') {
-    const b = this.blockNow();
+    const b = bigRangeOf(this.campaignReg, Math.min(this.chapter, this.campaignEnd));
     const first = scope === 'b' && b ? b.first : this.chapter;
     const cp = (scope === 'b' ? this.cpBlock : this.cpChapter) ?? undefined;
     const usable = cp && cp.n === first ? cp : undefined;

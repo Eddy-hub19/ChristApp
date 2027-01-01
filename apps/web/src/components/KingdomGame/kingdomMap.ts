@@ -374,7 +374,7 @@ export const CHAPTERS: readonly ChapterDef[] = [
   { id: 15, goals: [{ kind: "curefree", need: 3 }, { kind: "alpha" }] },
   { id: 16, goals: [{ kind: "clue", id: 0 }, { kind: "clue", id: 1 }, { kind: "clue", id: 2 }, { kind: "clue", id: 3 }, { kind: "clue", id: 4 }, { kind: "gather", res: "w", need: 30 }, { kind: "gather", res: "s", need: 20 }, { kind: "gather", res: "f", need: 15 }] },
   { id: 17, goals: [{ kind: "clue", id: 5 }, { kind: "build", site: 15 }, { kind: "rod" }, { kind: "catch", need: 3 }, { kind: "provisions", need: 12 }] },
-  { id: 18, goals: [{ kind: "boat" }, { kind: "board" }, { kind: "clue", id: 6 }, { kind: "clue", id: 7 }, { kind: "clue", id: 8 }] },
+  { id: 18, goals: [{ kind: "boat" }, { kind: "board" }] },
   { id: 19, goals: [{ kind: "clue", id: 9 }, { kind: "clue", id: 10 }, { kind: "clue", id: 11 }, { kind: "clue", id: 12 }] },
   { id: 20, goals: [{ kind: "clue", id: 13 }, { kind: "clue", id: 14 }, { kind: "stat", key: "zones", need: 2 }, { kind: "stat", key: "freed", need: 2 }] },
   { id: 21, goals: [{ kind: "stat", key: "wait", need: 2 }, { kind: "stat", key: "loaded", need: 2 }, { kind: "stat", key: "arr", need: 1 }, { kind: "stat", key: "homed", need: 2 }] },
@@ -1636,16 +1636,17 @@ export const BOAT = { levels: [
 ] as readonly { speedMul: number; cost: Record<string, number> }[], speed: 150, turn: 3.2, cost: { w: 30, s: 8, f: 6 } as Record<string, number>, boardRange: 140, shoreRange: 150, passOffset: 34 } as const;
 export const ROD = { cost: { w: 4 } as Record<string, number> } as const;
 export const FISH = { range: 130, windowMs: 1500, moveCancel: 60 } as const;
-export const CLUES: readonly { id: number; chapter: number; x: number; y: number; r: number }[] = [
+/** `off` - место убрано из сюжета: не рисуется и не показывается (зеркало сервера). */
+export const CLUES: readonly { id: number; chapter: number; x: number; y: number; r: number; off?: boolean }[] = [
   { id: 0, chapter: 16, x: 480, y: 700, r: 170 },
   { id: 1, chapter: 16, x: 1090, y: 1000, r: 170 },
   { id: 2, chapter: 16, x: 1200, y: 1250, r: 170 },
   { id: 3, chapter: 16, x: 1330, y: 1470, r: 140 },
   { id: 4, chapter: 16, x: 1480, y: 1520, r: 130 },
   { id: 5, chapter: 17, x: 1010, y: 2050, r: 130 },
-  { id: 6, chapter: 18, x: 1420, y: 2150, r: 170 },
-  { id: 7, chapter: 18, x: 1550, y: 2560, r: 170 },
-  { id: 8, chapter: 18, x: 1550, y: 2830, r: 200 },
+  { id: 6, chapter: 18, x: 1420, y: 2150, r: 170, off: true },
+  { id: 7, chapter: 18, x: 1550, y: 2560, r: 170, off: true },
+  { id: 8, chapter: 18, x: 1550, y: 2830, r: 200, off: true },
   { id: 9, chapter: 19, x: 1500, y: 2760, r: 120 },
   { id: 10, chapter: 19, x: 1560, y: 2860, r: 110 },
   { id: 11, chapter: 19, x: 1390, y: 3030, r: 130 },

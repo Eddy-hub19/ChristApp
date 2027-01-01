@@ -1043,7 +1043,7 @@ export class KingdomManager {
    */
   private async giveReward(live: Live, uid: string, chapter: number, notify = true) {
     const k = `${uid}:${chapter}`;
-    if (live.tried.has(k)) return;
+    if (live.tried.has(k) || live.room.noBackpay.has(chapter)) return;
     try {
       const value = this.rewardOf(chapter);
       // без лишнего тика, когда значение уже под рукой
