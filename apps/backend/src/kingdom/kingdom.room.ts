@@ -3655,8 +3655,8 @@ export class KingdomRoom {
     this.piratesOut(f.sail(dt, T, { x: this.nav.x, y: this.nav.y, speed: Math.abs(this.nav.v), dinghy: boat ?? null }, this.rand));
     if (f.leaks.size >= PIRATES.maxLeaks && this.nav.sailWant) this.nav.setSail(false);
     if (f.mode) this.ex.advancePq(PQ.battle);
-    // свой корабль у родного причала - ушли (пока никто не связан)
-    if (this.nav.atBerth() && !f.tied.size) return this.endPirates(PO.fled);
+    // свой корабль у родного причала - ушли (пока не связан никто из тех, кто в игре)
+    if (this.nav.atBerth() && ![...f.tied].some((s) => this.players[s]?.online)) return this.endPirates(PO.fled);
     if (f.fire >= 100) return this.endPirates(PO.sunk);
     this.stepPirateDeck(f, dt, T);
     if (this.pirates !== f) return;
@@ -3679,6 +3679,11 @@ export class KingdomRoom {
         [b.v, b.u] = moveWithin(shipDeckLocal(), b.v, b.u, b.v - Math.sin(rel) * sp, b.u + Math.cos(rel) * sp);
       }
       [p.x, p.y] = deckToWorld(f.x, f.y, f.h, b.v, b.u);
+    }
+    // на их палубе не осталось свободных бойцов (вышли из игры или связаны) - пираты снова в море
+    if (f.mode === 1 && ![...f.boarders.keys()].some((s) => !f.tied.has(s))) {
+      f.mode = 0;
+      f.foes = [];
     }
     if (f.mode) {
       const fighters = f.mode === 1 ? [...f.boarders.values()] : this.players.flatMap((p, slot) => {
@@ -3773,11 +3778,6 @@ export class KingdomRoom {
       if (!f.boarders.has(slot)) return 'far';
       f.boarders.delete(slot);
       this.placeAboard(p);
-      // на их палубе никого из свободных не осталось - они снова в море
-      if (![...f.boarders.keys()].some((s) => !f.tied.has(s))) {
-        f.mode = 0;
-        f.foes = [];
-      }
       return 'ok';
     }
     if (what === 'raid') {
@@ -8980,6 +8980,7 @@ export class KingdomRoom {
     const slot = this.slotIndex(p);
     const inside = this.kitchen.inside.has(slot);
     if (what === 'sail') return this.sailHome(p);
+    if (what === 'visit') return this.sailToWarren(p);
     if (what === 'enter') {
       if (inside || interiorAt(p.x, p.y) !== WARREN_ZONE) return 'bad';
       if (Math.hypot(p.x - CAFE_LAYOUT.door[0], p.y - CAFE_LAYOUT.door[1]) > CAFE_LAYOUT.reach + 20) return 'far';
@@ -9038,6 +9039,30 @@ export class KingdomRoom {
       [q.x, q.y] = deckToWorld(this.nav.x, this.nav.y, this.nav.h, q.lv, q.lu);
     }
     this.emit('cv');
+    this.dirty = true;
+    this.exDirty = true;
+    this.posDirty = true;
+    return 'ok';
+  }
+
+  /** Обратно к кафе на своём корабле: от родного причала, когда сюжет никуда не ведёт. Уходят все на палубе. */
+  private sailToWarren(p: Player): UseResult {
+    if (this.chapter <= WARREN_LAST || !this.shipUsable() || this.storyTarget()) return 'locked';
+    const aboard = (q: Player) => q.online && !q.boat && !!this.deckPos(q);
+    if (!this.nav.atBerth() || !aboard(p)) return 'far';
+    const online = this.players.filter((q) => q.online);
+    const def = INTERIORS[WARREN_ZONE];
+    for (const q of online.every(aboard) ? online : [p]) {
+      const slot = this.slotIndex(q);
+      if (this.nav.helm === slot) this.releaseHelm();
+      this.standUp(q);
+      q.deck = false;
+      q.guard = false;
+      q.pw = 0;
+      q.x = def.spawn.x + (slot === 0 ? -16 : 16);
+      q.y = def.spawn.y;
+      this.emit('Zi', slot, WARREN_ZONE, 1);
+    }
     this.dirty = true;
     this.exDirty = true;
     this.posDirty = true;

@@ -8,6 +8,7 @@ import { PIRATES } from './kingdom.pirates';
 import { PRISON, PRISON_ACTS } from './kingdom.prison';
 import { GEAR_BOW } from './kingdom.config';
 import { STORM } from './kingdom.storm';
+import { BERTH_X, BERTH_Y } from './kingdom.sail';
 import { KingdomRoom } from './kingdom.room';
 
 const DT = 100;
@@ -56,6 +57,28 @@ const clearDeck = (r: KingdomRoom, slot: number, theirs: boolean) => {
 };
 
 describe('пираты: перехват и погоня', () => {
+  it('боец вышел из игры на их палубе - пираты снова в море, а не застывают в абордаже', () => {
+    const r = atSea('coop');
+    intro(r);
+    r.pirates!.startBoarding(1);
+    r.pirates!.boarders.set(0, { slot: 0, v: 36, u: 200 });
+    r.step(DT);
+    expect(r.pirates!.mode).toBe(1);
+    r.setOnline('a', false);
+    r.step(DT);
+    expect([r.pirates!.mode, r.pirates!.foes.length]).toEqual([0, 0]);
+  });
+
+  it('связанный и вышедший из игры напарник не мешает уйти домой', () => {
+    const r = atSea('coop');
+    intro(r);
+    r.pirates!.tied.add(1);
+    r.setOnline('b', false);
+    Object.assign((r as unknown as Any).nav, { x: BERTH_X, y: BERTH_Y, moored: true });
+    r.step(DT);
+    expect(r.ex.po()).toBe(PO.fled);
+  });
+
   it('катсцена, потом погоня; пробоины заделываются; ушли домой - исход «fled»', () => {
     const r = atSea();
     r.step(DT);
