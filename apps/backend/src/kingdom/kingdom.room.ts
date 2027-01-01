@@ -2542,7 +2542,9 @@ export class KingdomRoom {
     this.spawnAlpha(T);
     this.stepTrap(T, this.players.filter((p) => p.online));
     this.stepBoats(dt);
-    for (const b of this.birds.step(T, this.players.filter((p) => p.online), isNightHour(this.hour()))) this.emit('Pt', b.id, b.x, b.y, b.vx, b.vy);
+    // зимой птиц на карте нет: ни стай, ни орла (уже летящие доживают свой вылет)
+    if (!this.winter.on('look'))
+      for (const b of this.birds.step(T, this.players.filter((p) => p.online), isNightHour(this.hour()))) this.emit('Pt', b.id, b.x, b.y, b.vx, b.vy);
     this.stepArrows(dt, T);
     this.stepFeathers(T);
     this.stepLoot(T);
@@ -4753,7 +4755,7 @@ export class KingdomRoom {
   private stepEagle(dt: number, T: number) {
     const e = this.eagle;
     if (!e) {
-      if (this.chapter < RAID.fromChapter || this.siegeLive || this.onExpedition() || !this.players.some((p) => p.online)) {
+      if (this.winter.on('look') || this.chapter < RAID.fromChapter || this.siegeLive || this.onExpedition() || !this.players.some((p) => p.online)) {
         this.eagleAt = 0;
         return;
       }
