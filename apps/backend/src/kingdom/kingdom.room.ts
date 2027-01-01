@@ -14,7 +14,7 @@ import { Expedition, type ExHost, type PersistedEx } from './kingdom.expedition'
 import { ShipBuild, type PersistedShip, type ShipHost, type ShipResult } from './kingdom.ship';
 import { ShipNav, BERTH_H, BERTH_X, BERTH_Y, angDiff, type NavHost, type NavResult } from './kingdom.sail';
 import { Shipyard, type PersistedYard, type YardHost, type YardResult } from './kingdom.yard';
-import { SHIP, SHIP_CODES, SHIPWRIGHT_JOB } from './kingdom.block2';
+import { DINGHY, SHIP, SHIP_CODES, SHIPWRIGHT_JOB } from './kingdom.block2';
 import { Passage, Storm, STORM } from './kingdom.storm';
 import { PRODUCTION_CAMPAIGN, availableEnd, bigRangeOf, blockOf, campaignView, chapterDefOf, endForSaved, publishedEnd, reachedUnpublished, noBackpayOf, REWARD_REVISION, type CampaignRegistry, type CampaignView } from './kingdom.campaign';
 import { BAY, BEAR, BEAR_CUBS, FOE_SHOT_RADIUS, FOREST, FORT, FORT_BIT, FOX_FORT, KING } from './kingdom.config';
@@ -1439,23 +1439,138 @@ export class KingdomRoom {
   /** Когда игрок (слот) сможет сдать следующий предмет на стройку корабля. */
   private shipDropAt: number[] = [];
 
+  private dinghyBoat(): Boat | undefined {
+    return this.boats.find((b) => b.id === DINGHY.id);
+  }
+
+  /** Сюжет открывает постройку шлюпки (после спасения). Идемпотентно. */
+  openDinghy(): boolean {
+    if (this.ship.launch !== 2) return false;
+    if (!this.ship.dinghy.open) {
+      this.ship.dinghy.open = true;
+      this.dirty = true;
+      this.exDirty = true;
+    }
+    return true;
+  }
+
+  /** До какого времени шлюпка ещё спускается. */
+  private dinghyLowerUntil = 0;
+
+  private seaClear(x: number, y: number): boolean {
+    return (inWater(this.chapter, x, y) || insideRects(x, y, [SEA])) && !insideRects(x, y, shipLand(this.chapter, !!this.sites[DOCK_SITE]?.built));
+  }
+
+  private inHull(x: number, y: number): boolean {
+    const [v, u] = worldToDeck(this.nav.x, this.nav.y, this.nav.h, x, y);
+    return Math.abs(v) < SHIP.beam / 2 + 8 && u > -8 && u < SHIP.len + 8;
+  }
+
+  private moveDinghy(x: number, y: number, nx: number, ny: number): [number, number] {
+    const ok = (a: number, b: number) => this.seaClear(a, b) && !this.inHull(a, b);
+    return ok(nx, ny) ? [nx, ny] : ok(nx, y) ? [nx, y] : ok(x, ny) ? [x, ny] : [x, y];
+  }
+
+  /** Шлюпка убирается на борт; кто был в ней, оказывается на палубе у трапа. */
+  private stowDinghy() {
+    const boat = this.dinghyBoat();
+    if (!boat) return;
+    for (const p of this.crewOf(boat)) this.toDeck(p, 1);
+    this.boats = this.boats.filter((b) => b !== boat);
+    this.emit('Dg', 0, Math.round(boat.x), Math.round(boat.y), this.deg(boat.ang));
+    this.dirty = true;
+    this.exDirty = true;
+    this.posDirty = true;
+  }
+
+  private toDeck(p: Player, side: number) {
+    const L = DINGHY.ladder;
+    const boat = this.boatOf(p);
+    p.boat = 0;
+    p.boatId = 0;
+    p.fish = null;
+    p.pw = 0;
+    p.deck = true;
+    p.lv = L.v * side;
+    p.lu = L.u;
+    [p.x, p.y] = deckToWorld(this.nav.x, this.nav.y, this.nav.h, p.lv, p.lu);
+    this.emit('Bd', this.slotIndex(p), 0, boat?.id ?? 0);
+    this.posDirty = true;
+  }
+
+  /** Борт (+1/-1), у которого стоит шлюпка. */
+  private dinghySide(boat: Boat): number {
+    return worldToDeck(this.nav.x, this.nav.y, this.nav.h, boat.x, boat.y)[0] < 0 ? -1 : 1;
+  }
+
+  /** `lower` спустить, `hoist` поднять, `board` сесть с палубы, `ladder` подняться из шлюпки по трапу. */
+  private dinghyCmd(p: Player, what: unknown): UseResult {
+    const g = this.ship.dinghy;
+    if (!g.open || !g.done()) return 'locked';
+    const L = DINGHY.ladder;
+    const boat = this.dinghyBoat();
+    const pos = this.deckPos(p);
+    const atLadder = (side: number) => !!pos && Math.hypot(pos[0] - L.v * side, pos[1] - L.u) <= L.reach;
+    const ladderWorld = (side: number) => deckToWorld(this.nav.x, this.nav.y, this.nav.h, (SHIP.beam / 2 + L.off) * side, L.u);
+    if (what === 'lower') {
+      if (boat) return 'busy';
+      if (this.nav.moored || this.nav.anchorK < 0.98 || Math.abs(this.nav.v) > DINGHY.stillV) return 'anchor';
+      if (!atLadder(1) && !atLadder(-1)) return 'far';
+      const side = [atLadder(1) ? 1 : -1, atLadder(1) ? -1 : 1].find((s) => this.seaClear(...(ladderWorld(s) as [number, number])));
+      if (side === undefined) return 'blocked';
+      const [x, y] = ladderWorld(side);
+      this.boats.push({ id: DINGHY.id, x, y, ang: this.nav.h, lostAt: 0, back: null, moved: true });
+      this.dinghyLowerUntil = this.time + DINGHY.lowerMs;
+      this.emit('Dg', 1, Math.round(x), Math.round(y), this.deg(this.nav.h));
+    } else if (!boat) {
+      return 'none';
+    } else if (this.time < this.dinghyLowerUntil) {
+      return 'busy';
+    } else {
+      const side = this.dinghySide(boat);
+      const [lx, ly] = ladderWorld(side);
+      const near = Math.hypot(boat.x - lx, boat.y - ly) <= L.reach;
+      if (what === 'board') {
+        if (p.boat || !atLadder(side) || !near) return 'far';
+        if (this.crewOf(boat).length >= 2) return 'cap';
+        p.deck = false;
+        this.seat(p, boat);
+      } else if (what === 'ladder') {
+        if (p.boatId !== DINGHY.id || !near) return 'far';
+        const role = p.boat;
+        this.toDeck(p, side);
+        this.handOver(boat, role);
+      } else if (what === 'hoist') {
+        if (this.crewOf(boat).length) return 'busy';
+        if (!atLadder(side) || !near) return 'far';
+        this.stowDinghy();
+      } else return 'bad';
+    }
+    this.dirty = true;
+    this.exDirty = true;
+    this.posDirty = true;
+    return 'ok';
+  }
+
   /** Стройка корабля: овечка в строительной зоне сдаёт из рюкзака по одному нужному предмету. Корабелы за игроков не достраивают. */
   private stepShipSite(T: number) {
-    if (this.ship.done() || (this.chapter < 35 && !this.ship.touched())) return;
+    const dinghy = this.ship.launch === 2 && this.ship.dinghy.open && !this.ship.dinghy.done();
+    if (!dinghy && (this.ship.done() || (this.chapter < 35 && !this.ship.touched()))) return;
     for (const p of this.players) {
       const slot = this.slotIndex(p);
       if (!p.online || p.deadUntil > 0 || p.boat || p.carry.length === 0 || T < (this.shipDropAt[slot] ?? 0) || !insideRects(p.x, p.y, [SHIP.site])) continue;
       for (let k = p.carry.length - 1; k >= 0; k--) {
         const code = p.carry[k];
-        const stage = this.ship.stage;
+        const part = dinghy ? this.ship.dinghy : this.ship;
+        const stage = part.stage;
         const i = (SHIP_CODES as readonly string[]).indexOf(code);
         if (i < 0) continue;
-        const count = this.ship.delivered[i] + 1;
-        if (!this.ship.add(code)) continue;
+        const count = part.delivered[i] + 1;
+        if (!part.add(code)) continue;
         p.carry.splice(k, 1);
         this.shipDropAt[slot] = T + SHIP.dropMs;
         this.posDirty = true;
-        this.emit('Bs', slot, code, stage, count);
+        this.emit(dinghy ? 'Bg' : 'Bs', slot, code, stage, count);
         break;
       }
     }
@@ -1464,7 +1579,9 @@ export class KingdomRoom {
   private shipPersist(): PersistedShip | undefined {
     const s = this.ship.serialize();
     if (this.ship.launch !== 2) return s;
-    return { ...(s ?? {}), n: this.nav.serialize() };
+    const out = this.dinghyBoat();
+    const g = s?.g && out ? { ...s.g, o: [Math.round(out.x), Math.round(out.y), this.deg(out.ang)] } : s?.g;
+    return { ...(s ?? {}), n: this.nav.serialize(), g };
   }
 
   /** Режим проходимости палубы: 0 - нет (корабль ещё не на воде или в плавании), 1 - у причала при поднятом трапе, 2 - у причала, трап опущен. */
@@ -1559,13 +1676,15 @@ export class KingdomRoom {
   }
 
   /** Состояние главы 10 для клиентов: вехи экспедиции и верфь (строка верфи только когда она есть). */
-  exView(): ({ y?: number[]; sh?: number[]; sd?: number[] } & ReturnType<Expedition['view']>) | undefined {
+  exView(): ({ y?: number[]; sh?: number[]; sd?: number[]; dg?: number[] } & ReturnType<Expedition['view']>) | undefined {
     const live = this.chapter >= 31 || this.ex.touched();
     if (!live) return undefined;
-    const v: { y?: number[]; sh?: number[]; sd?: number[] } & ReturnType<Expedition['view']> = this.ex.view();
+    const v: { y?: number[]; sh?: number[]; sd?: number[]; dg?: number[] } & ReturnType<Expedition['view']> = this.ex.view();
     if (this.chapter >= 33 || this.yard.touched()) v.y = this.yard.row();
     if (this.chapter >= 35 || this.ship.touched()) v.sh = this.ship.launch === 2 ? [...this.ship.row(), ...this.nav.row()] : this.ship.row();
     if (v.sh && !this.ship.done()) v.sd = [...this.ship.delivered];
+    const g = this.ship.dinghy;
+    if (g.open) v.dg = [g.stage, this.dinghyBoat() ? 1 : 0, ...g.delivered];
     return v;
   }
 
@@ -1919,6 +2038,8 @@ export class KingdomRoom {
     room.ex = Expedition.restore(room.exHost(), p.ex);
     room.yard = Shipyard.restore(room.yardHost(), p.yard);
     room.ship = ShipBuild.restore(room.shipHost(), p.ship);
+    const dg = room.ship.dinghy.open && room.ship.dinghy.done() ? p.ship?.g?.o : undefined;
+    if (Array.isArray(dg) && dg.length === 3 && dg.every((v) => Number.isFinite(v))) room.boats.push({ id: DINGHY.id, x: dg[0], y: dg[1], ang: (dg[2] * Math.PI) / 180, lostAt: 0, back: null, moved: false });
     room.nav = ShipNav.restore(room.navHost(), room.ship.launch === 2 ? p.ship?.n : undefined);
     room.deckMode = room.ship.launch === 2 && !room.nav.atBerth();
     room.shipSlipWas = room.shipWalkKey();
@@ -2052,7 +2173,7 @@ export class KingdomRoom {
       story15: this.story15 >= 2 ? this.story15 : undefined,
       rod: this.rod || undefined,
       boat: this.boatBuilt ? [Math.round(this.boat.x), Math.round(this.boat.y), Math.round(((this.boat.ang * 180) / Math.PI + 360) % 360)] : undefined,
-      boats: this.boatBuilt ? this.boats.map((b) => [b.id, Math.round(b.x), Math.round(b.y), this.deg(b.ang)]) : undefined,
+      boats: this.boatBuilt ? this.boats.filter((b) => b.id !== DINGHY.id).map((b) => [b.id, Math.round(b.x), Math.round(b.y), this.deg(b.ang)]) : undefined,
       cart: this.cart && { ...this.cart, cargo: [...this.cart.cargo] },
       helper: this.sites[HELPER_SITE]?.built ? this.helper.save() : undefined,
       chests: this.chests.length ? this.chests.map((c) => this.chestRow(c)) : undefined,
@@ -2503,6 +2624,7 @@ export class KingdomRoom {
       // вернулся в воду рядом с лодкой (рестарт сервера в плавании): садится обратно, иначе его вытянет на берег
       const near = this.boats.filter((b) => this.crewOf(b).length < 2 && Math.hypot(b.x - p.x, b.y - p.y) <= BOAT.boardRange * 1.5).sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0];
       if (near) this.seat(p, near);
+      else if (this.dinghyBoat() && !this.nav.atBerth() && this.seaClear(p.x, p.y)) this.toDeck(p, this.dinghySide(this.dinghyBoat()!));
     }
     this.posDirty = true;
   }
@@ -2971,6 +3093,7 @@ export class KingdomRoom {
       this.emit('Wx', -1);
       this.ex.set(ISLE.storm);
       this.releaseHelm();
+      this.stowDinghy();
       this.nav.homeNow();
       return;
     }
@@ -3011,6 +3134,9 @@ export class KingdomRoom {
       if (Math.hypot(pos[0] - v, pos[1] - u) > STORM.reach) return 'far';
       return this.storm.take(slot, task.id) ? 'ok' : 'bad';
     }
+    if (op === 'dinghy') return this.dinghyCmd(p, arg);
+    // пока шлюпка на воде, корабль стоит: иначе она останется брошенной в море
+    if (this.dinghyBoat() && (op === 'anchor' || op === 'sail' || op === 'dock' || op === 'cast' || op === 'thr')) return 'busy';
     // в шторм к причалу не вернуться
     if (this.storm && op === 'dock') return 'busy';
     switch (op) {
@@ -6224,7 +6350,7 @@ export class KingdomRoom {
   }
 
   private buildBoat(p: Player): UseResult {
-    if (this.boats.length >= BOATS.max) return 'cap';
+    if (this.boats.filter((b) => b.id !== DINGHY.id).length >= BOATS.max) return 'cap';
     if (this.chapter < 18) return 'locked';
     const cost = Object.entries(BOAT.cost).map(([c, n]) => [c, scaled(n, this.solo)] as [string, number]);
     if (!this.spend(p, cost)) return 'poor';
@@ -6308,7 +6434,8 @@ export class KingdomRoom {
     this.posDirty = true;
     this.dirty = true;
     if (boat) {
-      if (this.crewOf(boat).length === 0) this.moorBoat(boat);
+      // шлюпка остаётся там, где её оставили
+      if (this.crewOf(boat).length === 0 && boat.id !== DINGHY.id) this.moorBoat(boat);
       this.handOver(boat, role);
     }
     return 'ok';
@@ -6364,7 +6491,9 @@ export class KingdomRoom {
         boat.ang += Math.sign(da) * turn;
         const align = Math.max(0.25, Math.cos(Math.min(Math.abs(da), Math.PI / 2)));
         const sp = BOAT.speed * BOAT.levels[this.boatLvl - 1].speedMul * p.pw * align * (dt / 1000);
-        const [nx, ny] = moveBoat(this.boatObstacles(), boat.x, boat.y, boat.x + Math.cos(boat.ang) * sp, boat.y + Math.sin(boat.ang) * sp, this.chapter);
+        const tx = boat.x + Math.cos(boat.ang) * sp;
+        const ty = boat.y + Math.sin(boat.ang) * sp;
+        const [nx, ny] = boat.id === DINGHY.id ? this.moveDinghy(boat.x, boat.y, tx, ty) : moveBoat(this.boatObstacles(), boat.x, boat.y, tx, ty, this.chapter);
         boat.x = nx;
         boat.y = ny;
         this.posDirty = true;
@@ -6486,7 +6615,7 @@ export class KingdomRoom {
     let held = false;
     let sent = 0;
     for (const b of this.boats) {
-      if (this.crewOf(b).length > 0 || b.back || this.atBerth(b)) continue;
+      if (b.id === DINGHY.id || this.crewOf(b).length > 0 || b.back || this.atBerth(b)) continue;
       if (this.boatHeld(b, p)) {
         held = true;
         continue;
