@@ -7096,6 +7096,7 @@
         "far": "Move closer to the bench"
       }
     },
+    "cine": { "collision": "The ship hits the reef! Cabin boy overboard!", "dive": "Anchor down. Something is down there…" },
     "ship": {
       "dinghyLower": "Lower the dinghy", "dinghyBoard": "Get in the dinghy", "dinghyLadder": "Climb the ladder", "dinghyHoist": "Hoist the dinghy",
       "helm": "Take the helm",
