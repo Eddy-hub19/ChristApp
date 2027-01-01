@@ -446,7 +446,7 @@ export class KingdomClient {
   }
 
   /** Управление кораблём: `helm`, `unhelm`, `pass`, `anchor`, `sail`, `dock`, `cast`, `gw` (у части есть аргумент 0/1). Отказ - `ue`. */
-  ship(op: string, arg?: number) {
+  ship(op: string, arg?: number | string) {
     if (this.socket.connected && this.joined) this.socket.emit("sh", arg === undefined ? [op] : [op, arg]);
   }
 

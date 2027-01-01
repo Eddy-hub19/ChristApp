@@ -31,6 +31,7 @@ import { WOOL_SKINS, residentColor } from "./kingdomPeople";
 import { bayPierDecor, shipGhostLayer, BAY_PIER_LAMPS } from "./kingdomBay";
 import { anchorStep, beginShipBuild, buildShipSprites, drawMoorLines, drawRipple, drawSailBundles, drawSailsLive, drawShipAnchor, drawShipFlag, drawShipGangway, drawShipIdleWater, drawShipWake, freeShipSprites, headPos, HEADINGS, shipDeckLift, RAIL_SLICES, railSlice, shipPlace, shipScreenOffset, deckU, DECK_SPOTS, LANTERNS, MAST_TOP, WL, WAKE_LIFE, WAKE_STEP, type ShipPlace, type ShipSprites, type WakePt } from "./kingdomShip";
 import { drawShipBlueprint, drawShipHaul, drawShipSite } from "./kingdomShipSite";
+import { DINGHY_BUILD, dinghyPart, drawDavits, drawDinghyBuild, drawRopeLadder } from "./kingdomDinghy";
 import { shipyardSprite, shipstoreSprite, bigpierSprite, bayLights, drawBayLive, drawShipwrightProp } from "./kingdomBayBuildings";
 import { drawSmelterLive, smelterLights, smelterSprite } from "./kingdomSmelter";
 import { mountainPieces } from "./kingdomMountain";
@@ -43,7 +44,7 @@ import { ZONE_ART } from "./kingdomZoneArt";
 import { CUB_KIND, drawBearCub } from "./kingdomBearCub";
 import { MineDark, drawCaveMob, drawMineFloor, tintGlow, zoneLights, zonePieces } from "./kingdomMine";
 import { SKINS } from "../FlockMiniGame/flockSkins";
-import { BAY, BIGPIER_SITE, SHIP, SHIP_STAGES, type ShipCode, SHIPWRIGHT_JOB, ANCIENT, HEN, MOUNTAIN, TEMPLE_ENTRANCE, TEMPLE_ZONE, TEMPLE_BOSS_BIT, TEMPLE_CROWN_POINT, TEMPLE_WARD_FIRST, BOSS_ARENA, BOAT_DOCK, CAMP, RECIPES, FOREST, FORT, FORT_BIT, FOX_HP, DOCK_SITE, FOX_PIER, PIER, BOW, FOX_ISLE, FOX_TOWN, RES_BOAT, RES_FOX, RES_HOME, RES_WAIT, captivePos, waitPos, ALPHA_VIEW, BOSS, INTERIORS, ISLE, MINE_ENTRANCE, CAMPAIGN_DONE, CHAPTERS, ISO_X, ISO_Y, LAIRS, PLAYER_RADIUS, interiorAt, RES_TAKEN, RES_WOUNDED, RESIDENT_POS, POP, SITES, TERRITORIES, LANDINGS, RIVER, openLandings, WORLD, maxLevelOf, nodeMax, outdoorK, warmthOf, reachOf, STORE_BUILT, TRAVELER, type BuildingType, type ResCode, STOCK_CAP, TRIAL, deckToWorld, PRODUCT_ICON } from "./kingdomMap";
+import { BAY, BIGPIER_SITE, DINGHY, SHIP, SHIP_STAGES, type ShipCode, SHIPWRIGHT_JOB, ANCIENT, HEN, MOUNTAIN, TEMPLE_ENTRANCE, TEMPLE_ZONE, TEMPLE_BOSS_BIT, TEMPLE_CROWN_POINT, TEMPLE_WARD_FIRST, BOSS_ARENA, BOAT_DOCK, CAMP, RECIPES, FOREST, FORT, FORT_BIT, FOX_HP, DOCK_SITE, FOX_PIER, PIER, BOW, FOX_ISLE, FOX_TOWN, RES_BOAT, RES_FOX, RES_HOME, RES_WAIT, captivePos, waitPos, ALPHA_VIEW, BOSS, INTERIORS, ISLE, MINE_ENTRANCE, CAMPAIGN_DONE, CHAPTERS, ISO_X, ISO_Y, LAIRS, PLAYER_RADIUS, interiorAt, RES_TAKEN, RES_WOUNDED, RESIDENT_POS, POP, SITES, TERRITORIES, LANDINGS, RIVER, openLandings, WORLD, maxLevelOf, nodeMax, outdoorK, warmthOf, reachOf, STORE_BUILT, TRAVELER, type BuildingType, type ResCode, STOCK_CAP, TRIAL, deckToWorld, worldToDeck, PRODUCT_ICON } from "./kingdomMap";
 import { drawWoolArmor } from "./kingdomArmor";
 import { MS } from "./campaign/block2";
 import { isleGoal } from "./kingdomIsleGoal";
@@ -178,6 +179,8 @@ const smoothstep = (a: number, b: number, x: number) => {
 
 /** С этой подглавы корабль строят (стройплощадка видна). */
 const SHIP_SITE_CHAPTER = 35;
+/** Высота палубы над водой на экране: отсюда спускают шлюпку. */
+const DINGHY_HIGH = 44;
 
 export class KingdomRenderer {
   private ctx: CanvasRenderingContext2D;
@@ -765,8 +768,15 @@ export class KingdomRenderer {
     }
     this.prepShip(world, now);
     const building = world.chapter >= SHIP_SITE_CHAPTER && world.ship.launch === 0 && world.ship.stage < SHIP_STAGES.length;
-    if (building) drawShipSite(c, this.pointer, this.zoom, now);
-    if (building && !this.shipP) this.add(SHIP.slip.cx + SHIP.slip.y0 - 5, 46, 0, null);
+    const dinghyBuilding = world.ship.launch === 2 && world.dinghy.open && world.dinghy.stage < DINGHY.stages.length;
+    if (building || dinghyBuilding) drawShipSite(c, this.pointer, this.zoom, now);
+    if (dinghyBuilding) this.add(DINGHY_BUILD.x + DINGHY_BUILD.y + DINGHY_BUILD.len, 51, 0, null);
+    // построенная шлюпка висит на балках у борта, обращённого к зрителю; поднятая только что - ещё ползёт вверх
+    if (world.ship.launch === 2 && world.dinghy.open && !dinghyBuilding && !world.boatById(DINGHY.id)) {
+      const [lx, ly] = this.dinghySpot(world, this.nearSide(world));
+      this.add(lx + ly, 52, this.nearSide(world), null);
+    }
+    if (building && !this.shipP) this.add(SHIP.slip.cx + SHIP.slip.y0 - 5, 50, 0, null);
     if (this.shipP) {
       const sp = this.shipP;
       const F = this.shipF;
@@ -1291,8 +1301,16 @@ export class KingdomRenderer {
         const z = this.zoom;
         const margin = 108 * z;
         if (p.X < -margin || p.Y < -margin || p.X > this.W + margin || p.Y > this.H + margin) break;
-        const project = (x: number, y: number) => this.scrPt(x, y);
         const hour = world.hour(now);
+        // шлюпка спускается с балок: первые секунды висит на канатах между палубой и водой
+        const down = b.id === DINGHY.id ? Math.min(1, (performance.now() - world.dinghyDownAt) / DINGHY.lowerMs) : 1;
+        const hang = down < 1 ? (1 - down * down * (3 - 2 * down)) * DINGHY_HIGH : 0;
+        const project = (x: number, y: number) => {
+          const q = this.scrPt(x, y);
+          return hang ? { X: q.X, Y: q.Y - hang * z } : q;
+        };
+        if (hang) this.dinghyRopes(world, b.x, b.y, b.sang, hang);
+        else if (b.id === DINGHY.id) this.dinghyLadder(world, b.x, b.y, now);
         drawBoatBack(this.ctx, project, z, b, now, hour, world.boatLvl);
         const ca = Math.cos(b.sang), sa = Math.sin(b.sang);
         const lift = 3 - Math.sin(now / 640 + b.id * 1.7) * 1.5;
@@ -1319,8 +1337,14 @@ export class KingdomRenderer {
         if (X > -60 && X < this.W + 60 && Y > -80 && Y < this.H + 80) drawHelper(this.ctx, h, X, Y, this.zoom, now);
         break;
       }
-      case 46:
+      case 50:
         drawShipBlueprint(this.ctx, this.pointer, this.zoom);
+        break;
+      case 51:
+        drawDinghyBuild(this.ctx, this.pointer, this.zoom, world.dinghy.stage, dinghyPart(world.dinghy.stage, world.dinghy.sd));
+        break;
+      case 52:
+        this.hungDinghy(world, now, it.i, 1);
         break;
       case 40:
         this.drawShip(false, world, now);
@@ -3129,6 +3153,65 @@ export class KingdomRenderer {
   }
 
   /** Корабль: `rig` - мачты, паруса, такелаж и ближний борт (над персонажами палубы), иначе корпус, палуба и каюта (под ними). Качка - смещение и крен целого спрайта. */
+  /** Борт (+1/-1), обращённый к зрителю: шлюпка на балках и спуск хорошо видны. */
+  private nearSide(world: KingdomWorld): number {
+    const a = this.dinghySpot(world, 1);
+    const b = this.dinghySpot(world, -1);
+    return a[0] + a[1] >= b[0] + b[1] ? 1 : -1;
+  }
+
+  /** Точка воды у трапа с выбранного борта. */
+  private dinghySpot(world: KingdomWorld, side: number): [number, number] {
+    const nv = world.navNow;
+    return deckToWorld(nv.x, nv.y, nv.h, (SHIP.beam / 2 + DINGHY.ladder.off) * side, DINGHY.ladder.u);
+  }
+
+  /** Шлюпка на канатах: на балках (`up` = 1) или по пути наверх после подъёма. */
+  private hungDinghy(world: KingdomWorld, now: number, side: number, up: number) {
+    const z = this.zoom;
+    const [x, y] = this.dinghySpot(world, side);
+    const u = world.dinghyUp;
+    const k = u ? Math.min(1, (performance.now() - u.at) / 1500) : up;
+    const hang = DINGHY_HIGH * k * k * (3 - 2 * k);
+    const boat = world.ghostBoat(x, y, world.navNow.h);
+    const project = (px: number, py: number) => {
+      const q = this.scrPt(px, py);
+      return { X: q.X, Y: q.Y - hang * z };
+    };
+    this.dinghyRopes(world, x, y, boat.sang, hang);
+    drawBoatBack(this.ctx, project, z, boat, now, world.hour(now), 1);
+    drawBoatFront(this.ctx, project, z, boat, now, world.hour(now), 1);
+  }
+
+  private dinghyRopes(world: KingdomWorld, x: number, y: number, ang: number, hang: number) {
+    const z = this.zoom;
+    const nv = world.navNow;
+    const side = worldToDeck(nv.x, nv.y, nv.h, x, y)[0] < 0 ? -1 : 1;
+    const ends = [-34, 34];
+    const deck = ends.map((d) => {
+      const [wx, wy] = deckToWorld(nv.x, nv.y, nv.h, (SHIP.beam / 2 - 6) * side, DINGHY.ladder.u + d);
+      const q = this.scrPt(wx, wy);
+      return [q.X, q.Y - DINGHY_HIGH * z] as [number, number];
+    });
+    const boat = ends.map((d) => {
+      const q = this.scrPt(x + Math.cos(ang) * d, y + Math.sin(ang) * d);
+      return [q.X, q.Y - (hang + 8) * z] as [number, number];
+    });
+    drawDavits(this.ctx, z, deck, boat);
+  }
+
+  /** Верёвочный трап: виден, когда шлюпка стоит у борта под ним. */
+  private dinghyLadder(world: KingdomWorld, x: number, y: number, now: number) {
+    const nv = world.navNow;
+    const side = worldToDeck(nv.x, nv.y, nv.h, x, y)[0] < 0 ? -1 : 1;
+    const [lx, ly] = this.dinghySpot(world, side);
+    if (Math.hypot(x - lx, y - ly) > DINGHY.ladder.reach) return;
+    const [wx, wy] = deckToWorld(nv.x, nv.y, nv.h, (SHIP.beam / 2 - 4) * side, DINGHY.ladder.u);
+    const top = this.scrPt(wx, wy);
+    const bottom = this.scrPt(lx, ly);
+    drawRopeLadder(this.ctx, this.zoom, [top.X, top.Y - DINGHY_HIGH * this.zoom], [bottom.X, bottom.Y - 6 * this.zoom], now);
+  }
+
   private drawShip(rig: boolean, world: KingdomWorld, now: number, railIdx = 0, cab = false) {
     const P = this.shipP;
     if (!P) return;
@@ -3711,7 +3794,7 @@ export class KingdomRenderer {
       const t = (now - f.born) / f.life;
       if (t < 0 || t > 1) continue;
       if (f.kind === "haul") {
-        drawShipHaul(c, this.pointer, z, f.x, f.y, f.vx, f.code as ShipCode, f.n ?? 0, t);
+        drawShipHaul(c, this.pointer, z, f.x, f.y, f.vx, f.code as ShipCode, f.n ?? 0, t, f.vy === 1);
       } else if (f.kind === "chip") {
         const x = f.x + f.vx * t * 0.6;
         const y = f.y + f.vy * t * 0.6;

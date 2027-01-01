@@ -651,6 +651,15 @@ export const SHIP_STAGES: readonly ShipStage[] = [
   { need: { P: 4, F: 4, R: 4 } },
   { need: { P: 2, F: 2 } },
 ];
+/** Шлюпка большого корабля (зеркало DINGHY сервера): части, спуск и трап. */
+export const DINGHY = {
+  id: 900,
+  stages: [{ P: 4 }, { P: 6, F: 4 }, { P: 4, F: 2 }, { P: 2, F: 4 }] as readonly Partial<Record<ShipCode, number>>[],
+  lowerMs: 3000,
+  ladder: { v: 36, u: 215, off: 30, reach: 70 },
+  stillV: 1.5,
+} as const;
+
 export const SHIP = {
   len: 460, beam: 156, slip: { cx: -440, y0: 2110 }, site: { x0: -360, x1: -270, y0: 2180, y1: 2450 }, dropMs: 150, berth: { cx: -252, y0: 2630 }, crewRef: 5, launchMs: 9000,
   /** Палуба у причала (проходимая часть): полуширина по длине с шагом `step` от кормы, препятствия (v0,u0,v1,u1) и трап к настилу причала. */
