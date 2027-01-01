@@ -386,6 +386,11 @@ export class KingdomClient {
   }
 
   /** Кафе в Варрене: дверь, кухня, зал и отплытие домой. */
+  /** Принять приглашение кроликов (старые сохранения после 50-й подглавы). */
+  acceptInvite() {
+    if (this.socket.connected && this.joined) this.socket.emit("zn", ["invite"]);
+  }
+
   cafe(op: string) {
     if (this.socket.connected && this.joined) this.socket.emit("zn", ["cafe", op]);
   }
