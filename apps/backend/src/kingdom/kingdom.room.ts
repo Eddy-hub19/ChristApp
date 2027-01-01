@@ -16,6 +16,7 @@ import { SQUID, SquidFight } from './kingdom.squid';
 import { PIRATES, PirateFight, type PirateEvent } from './kingdom.pirates';
 import { RABBIT_SHIP } from './kingdom.block3';
 import { MAZE, Warren, WARREN_OPS, WARREN_POINTS, WARREN_ZONE, type PersistedWarren, type WarrenEvent, type WarrenOp } from './kingdom.warren';
+import { RACE, type TrialEvent } from './kingdom.warren.trials';
 import { freshPrison, Prison, PRISON, PRISON_OPS, type PrisonEvent, type PrisonOp } from './kingdom.prison';
 import { ShipBuild, type PersistedShip, type ShipHost, type ShipResult } from './kingdom.ship';
 import { ShipNav, BERTH_H, BERTH_X, BERTH_Y, angDiff, type NavHost, type NavResult } from './kingdom.sail';
@@ -1695,13 +1696,16 @@ export class KingdomRoom {
   }
 
   /** Состояние главы 10 для клиентов: вехи экспедиции и верфь (строка верфи только когда она есть). */
-  exView(): ({ y?: number[]; sh?: number[]; sd?: number[]; dg?: number[]; gr?: number[]; pf?: number[]; tr?: number[]; sw?: 1; wp?: number[] } & ReturnType<Expedition['view']>) | undefined {
+  exView(): ({ y?: number[]; sh?: number[]; sd?: number[]; dg?: number[]; gr?: number[]; pf?: number[]; tr?: number[]; sw?: 1; wp?: number[]; wq?: number[] } & ReturnType<Expedition['view']>) | undefined {
     const live = this.chapter >= 31 || this.ex.touched();
     if (!live) return undefined;
-    const v: { y?: number[]; sh?: number[]; sd?: number[]; dg?: number[]; gr?: number[]; pf?: number[]; tr?: number[]; sw?: 1; wp?: number[] } & ReturnType<Expedition['view']> = this.ex.view();
+    const v: { y?: number[]; sh?: number[]; sd?: number[]; dg?: number[]; gr?: number[]; pf?: number[]; tr?: number[]; sw?: 1; wp?: number[]; wq?: number[] } & ReturnType<Expedition['view']> = this.ex.view();
     if (this.chapter >= 33 || this.yard.touched()) v.y = this.yard.row();
     if (this.ship.wrecked) v.sw = 1;
-    if (storyOfChapter(this.chapter)?.zone === WARREN_ZONE) v.wp = this.warren.row();
+    if (storyOfChapter(this.chapter)?.zone === WARREN_ZONE) {
+      v.wp = this.warren.row();
+      v.wq = this.warren.trials.row(this.time);
+    }
     if (this.chapter >= 35 || this.ship.touched()) v.sh = this.ship.launch === 2 ? [...this.ship.row(), ...this.nav.row()] : this.ship.row();
     if (v.sh && !this.ship.done()) v.sd = [...this.ship.delivered];
     const g = this.ship.dinghy;
@@ -2639,6 +2643,7 @@ export class KingdomRoom {
       this.squid?.leave(this.slotIndex(p));
       this.pirates?.boarders.delete(this.slotIndex(p));
       if (this.warren.maze.has(this.slotIndex(p))) [p.x, p.y] = MAZE.back;
+      if (this.warren.trials.race.has(this.slotIndex(p))) [p.x, p.y] = RACE.enter;
       this.warren.drop(this.slotIndex(p));
       this.trophyLeave(this.slotIndex(p));
       if (this.nav.helm === this.slotIndex(p)) this.releaseHelm();
@@ -2953,6 +2958,7 @@ export class KingdomRoom {
     // здоровье не восстанавливается само: только едой (плоды, еда, хлеб) или отдыхом в доме за еду со склада
     if (this.prison) return; // в плену: позиции ведёт `stepPrison`
     if (this.warren.maze.has(this.slotIndex(p))) return this.stepMaze(p, dt, T); // в лабиринте своя карта
+    if (this.warren.trials.race.has(this.slotIndex(p))) return this.stepRace(p, dt, T); // и у гонок
     if (this.rabbit.aboard.has(this.slotIndex(p))) return; // на плоту: ведёт `stepFerry`
     if (this.trophyCrew.has(this.slotIndex(p))) return; // на трофее: ведёт `stepTrophy`
     if (p.boat) {
@@ -3083,6 +3089,12 @@ export class KingdomRoom {
     this.stepTrophy(dt, T);
     this.stepPrison(dt, T);
     for (const p of this.players) if (this.warren.walk(this.slotIndex(p), p.x, p.y)) this.exDirty = true;
+    // мостик и плоты трассы меняются сами: клиенту, пока кто-то бежит
+    if (this.warren.trials.race.size) {
+      const key = (this.warren.trials.bridgeDown(T) ? 2 : 0) + (this.warren.trials.platformUp(T) ? 1 : 0);
+      if (key !== this.raceKey) this.exDirty = true;
+      this.raceKey = key;
+    }
     // пока идёт маршрут с затонувшим кораблём, шторм главы не начинается
     const q = this.ex.sq();
     if ((q < SQ.collision || q >= SQ.treasure) && !(this.ex.route() === ROUTE.pirates && !this.ex.po())) this.stepStorm(dt);
@@ -8874,14 +8886,18 @@ export class KingdomRoom {
     return 'bad';
   }
 
+  private raceKey = 0;
   /** Головоломки Варрена (kingdom.warren.ts). */
   warren = new Warren();
 
   private warrenCmd(p: Player, what: unknown): UseResult {
     const slot = this.slotIndex(p);
-    if (!WARREN_OPS.includes(what as WarrenOp) || !storyOfChapter(this.chapter) || storyOfChapter(this.chapter)!.zone !== WARREN_ZONE) return 'bad';
+    if (typeof what !== 'string' || !storyOfChapter(this.chapter) || storyOfChapter(this.chapter)!.zone !== WARREN_ZONE) return 'bad';
     const inside = this.warren.maze.has(slot);
-    if (!inside && interiorAt(p.x, p.y) !== WARREN_ZONE) return 'far';
+    const racing = this.warren.trials.race.has(slot);
+    if (!inside && !racing && interiorAt(p.x, p.y) !== WARREN_ZONE) return 'far';
+    if (racing || (!inside && !WARREN_OPS.includes(what as WarrenOp))) return this.trialCmd(p, slot, what);
+    if (!WARREN_OPS.includes(what as WarrenOp)) return 'bad';
     const def = INTERIORS[WARREN_ZONE];
     const map = def.points[3];
     if (what === 'enter' && !this.zoneOpen(WARREN_ZONE, map.section)) return 'locked';
@@ -8891,10 +8907,37 @@ export class KingdomRoom {
     return 'ok';
   }
 
-  private warrenOut(events: readonly WarrenEvent[]) {
+  /** Головоломки 54-58: участок каждой должен быть открыт. */
+  private trialCmd(p: Player, slot: number, op: string): UseResult {
+    const name = op.split(':')[0];
+    const point = name === 'rot' || name === 'compost' || name === 'valve' || name === 'fan' ? 9 : name === 'race' ? 12 : name === 'moon' || name === 'mirror' ? 15 : name === 'torch' || name === 'mount' ? 18 : name === 'accuse' ? 23 : -1;
+    if (point >= 0 && !this.zoneOpen(WARREN_ZONE, INTERIORS[WARREN_ZONE].points[point].section)) return 'locked';
+    const res = this.warren.trials.command(slot, op, p.x, p.y, (id) => this.zoneSeen(WARREN_ZONE, id), this.time);
+    if (res.r === 'ok') this.warrenOut(res.events);
+    return res.r;
+  }
+
+  private stepRace(p: Player, dt: number, T: number) {
+    const slot = this.slotIndex(p);
+    const c = this.warren.trials.race.get(slot)!;
+    const move = p.pw > 0 && T >= p.stunUntil ? KINGDOM.player.speed * p.speedMul * p.pw * (dt / 1000) : 0;
+    const events = this.warren.trials.step(slot, p.ang, move, T);
+    if (this.warren.trials.race.has(slot)) {
+      p.x = RACE.origin.x + c.x;
+      p.y = RACE.origin.y + c.y;
+    }
+    this.posDirty = true;
+    if (events.length) this.warrenOut(events);
+  }
+
+  private warrenOut(events: readonly (WarrenEvent | TrialEvent)[]) {
     for (const e of events) {
       if (e.k === 'point') {
         if (!this.zoneSeen(WARREN_ZONE, e.id)) this.completePoint(WARREN_ZONE, e.id);
+        continue;
+      }
+      if (e.k === 'fall') {
+        this.emit('wf', e.slot);
         continue;
       }
       const p = this.players[e.slot];
@@ -9039,7 +9082,7 @@ export class KingdomRoom {
   private onExpedition(): boolean {
     const zone = storyOfChapter(this.chapter)?.zone;
     const online = this.players.filter((p) => p.online);
-    return zone !== undefined && online.length > 0 && online.every((p) => interiorAt(p.x, p.y) === zone || this.warren.maze.has(this.slotIndex(p)));
+    return zone !== undefined && online.length > 0 && online.every((p) => interiorAt(p.x, p.y) === zone || this.warren.maze.has(this.slotIndex(p)) || this.warren.trials.race.has(this.slotIndex(p)));
   }
 
   /** Зона, в которой идёт бой по волнам (-1 - боя нет): незаконченный бой не сохраняется пройденным. */
@@ -9134,7 +9177,7 @@ export class KingdomRoom {
     this.stepFerry(target, T);
     for (const p of this.players) {
       if (!p.online || p.deadUntil > 0) continue;
-      if (this.warren.maze.has(this.slotIndex(p))) continue;
+      if (this.warren.maze.has(this.slotIndex(p)) || this.warren.trials.race.has(this.slotIndex(p))) continue;
       const z = interiorAt(p.x, p.y);
       // с острова потерпевших в Варрен только на кроличьем корабле (stepFerry)
       if (target && z !== target.zone) {
