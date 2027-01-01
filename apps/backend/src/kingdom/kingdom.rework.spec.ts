@@ -144,3 +144,38 @@ describe('достижения пиратов', () => {
     expect(Object.keys(defended.achieved)).toEqual(['newCaptain']);
   });
 });
+
+describe('путь на юг после Варрена', () => {
+  type Inner = { storyTarget(): unknown; stepSouth(): void; nav: { moored: boolean; docking: boolean } };
+  const at61 = () => {
+    const room = new KingdomRoom(1);
+    room.chapter = 61;
+    room.addPlayer('a', 'A', 0);
+    room.setOnline('a', true);
+    return { room, inner: room as unknown as Inner };
+  };
+
+  it('старое сохранение без крушения не задерживается', () => {
+    const { room, inner } = at61();
+    expect(room.southPending()).toBe(false);
+    expect(inner.storyTarget()).toBeDefined();
+  });
+
+  it('с разбитым кораблём путь закрыт, пока новый не куплен, не побывал дома и не вышел из гавани', () => {
+    const { room, inner } = at61();
+    room.ship.wrecked = true;
+    expect(inner.storyTarget()).toBeUndefined();
+    room.ship.wrecked = false;
+    room.cafe.bought = true;
+    Object.defineProperty(room, 'nav', { value: { moored: false, docking: false, helm: -1, homeNow() {} }, writable: true });
+    inner.stepSouth();
+    expect(room.south).toBe(0);
+    inner.nav.moored = true;
+    inner.stepSouth();
+    expect([room.south, room.southPending()]).toEqual([1, true]);
+    inner.nav.moored = false;
+    inner.stepSouth();
+    expect([room.south, room.southPending()]).toEqual([2, false]);
+    expect(inner.storyTarget()).toBeDefined();
+  });
+});

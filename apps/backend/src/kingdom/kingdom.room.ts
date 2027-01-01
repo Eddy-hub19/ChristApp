@@ -20,6 +20,9 @@ import { CAFE_LAYOUT } from './kingdom.cafe.layout';
 import { CafeKitchen } from './kingdom.cafe.stations';
 import { RACE, type TrialEvent } from './kingdom.warren.trials';
 import { CAFE, Cafe, type PersistedCafe } from './kingdom.cafe';
+
+/** Последняя подглава Королевства кроликов: дальше - только после выхода на юг. */
+const WARREN_LAST = 60;
 import { freshPrison, Prison, PRISON, PRISON_OPS, type PrisonEvent, type PrisonOp } from './kingdom.prison';
 import { ShipBuild, type PersistedShip, type ShipHost, type ShipResult } from './kingdom.ship';
 import { ShipNav, BERTH_H, BERTH_X, BERTH_Y, angDiff, type NavHost, type NavResult } from './kingdom.sail';
@@ -801,6 +804,8 @@ export interface PersistedRoom {
   wp?: PersistedWarren;
   /** Кафе в Варрене (`kingdom.cafe.ts`). */
   cafe?: PersistedCafe;
+  /** Путь на юг после нового корабля: 1 - он побывал дома, 2 - вышел из гавани. */
+  so?: 1 | 2;
   winter?: PersistedWinter;
   camps?: (number | string)[][];
   beds?: [number, number, number, number][];
@@ -1701,12 +1706,13 @@ export class KingdomRoom {
   }
 
   /** Состояние главы 10 для клиентов: вехи экспедиции и верфь (строка верфи только когда она есть). */
-  exView(): ({ y?: number[]; sh?: number[]; sd?: number[]; dg?: number[]; gr?: number[]; pf?: number[]; tr?: number[]; sw?: 1; wp?: number[]; wq?: number[]; cr?: number[]; cs?: number[] } & ReturnType<Expedition['view']>) | undefined {
+  exView(): ({ y?: number[]; sh?: number[]; sd?: number[]; dg?: number[]; gr?: number[]; pf?: number[]; tr?: number[]; sw?: 1; sg?: 1; wp?: number[]; wq?: number[]; cr?: number[]; cs?: number[] } & ReturnType<Expedition['view']>) | undefined {
     const live = this.chapter >= 31 || this.ex.touched();
     if (!live) return undefined;
-    const v: { y?: number[]; sh?: number[]; sd?: number[]; dg?: number[]; gr?: number[]; pf?: number[]; tr?: number[]; sw?: 1; wp?: number[]; wq?: number[]; cr?: number[]; cs?: number[] } & ReturnType<Expedition['view']> = this.ex.view();
+    const v: { y?: number[]; sh?: number[]; sd?: number[]; dg?: number[]; gr?: number[]; pf?: number[]; tr?: number[]; sw?: 1; sg?: 1; wp?: number[]; wq?: number[]; cr?: number[]; cs?: number[] } & ReturnType<Expedition['view']> = this.ex.view();
     if (this.chapter >= 33 || this.yard.touched()) v.y = this.yard.row();
     if (this.ship.wrecked) v.sw = 1;
+    if (this.chapter > WARREN_LAST && this.southPending()) v.sg = 1;
     if (storyOfChapter(this.chapter)?.zone === WARREN_ZONE) {
       v.wp = this.warren.row();
       v.wq = this.warren.trials.row(this.time);
@@ -1727,6 +1733,32 @@ export class KingdomRoom {
 
   /** Сообщение `ex` клиентам нужно (состояние экспедиции изменилось): забирается менеджером один раз. */
   cafe = new Cafe();
+  south: 0 | 1 | 2 = 0;
+
+  /**
+   * Корабль разбивался (или куплен новый), а на юг команда ещё не вышла: следующая территория после Варрена закрыта.
+   * В сохранениях без крушения таких признаков нет - их это не касается.
+   */
+  southPending(): boolean {
+    return (this.ship.wrecked || this.cafe.bought) && this.south < 2;
+  }
+
+  /** Новый корабль побывал в родной гавани и вышел из неё с ключом - путь на юг открыт. */
+  private stepSouth() {
+    if (!this.cafe.bought || this.south === 2 || this.chapter <= WARREN_LAST || !this.players.some((p) => p.online)) return;
+    if (this.nav.moored && !this.nav.docking) {
+      if (!this.south) {
+        this.south = 1;
+        this.dirty = true;
+      }
+    } else if (this.south === 1 && !this.nav.moored) {
+      this.south = 2;
+      this.releaseHelm();
+      this.nav.homeNow();
+      this.dirty = true;
+      this.exDirty = true;
+    }
+  }
 
   /** Кафе открыто с этой подглавы и остаётся после главы. */
   cafeReady(): boolean {
@@ -2173,6 +2205,7 @@ export class KingdomRoom {
     room.winter.load(p.winter);
     room.warren = Warren.restore(p.wp);
     room.cafe = Cafe.restore(p.cafe);
+    room.south = p.so ?? 0;
     room.spotRand = rng(p.seed ^ 0x5eed ^ Math.round(room.totalMs));
     room.settleNodes(saved);
     return room;
@@ -2256,6 +2289,7 @@ export class KingdomRoom {
       winter: this.winter.serialize(),
       wp: this.warren.serialize(),
       cafe: this.cafe.serialize(this.time),
+      so: this.south || undefined,
       camps: this.camps.length ? this.camps.map((c) => [c.id, Math.round(c.x), Math.round(c.y), Math.round(c.fuel), c.lit ? 1 : 0, c.pot ? 1 : 0, c.cook ? c.cook.recipe : -1, c.cook ? Math.round(c.cook.ms) : 0, c.ready.join(''), c.cook ? c.cook.spent.join('') : '']) : undefined,
       fort: this.fort || undefined,
       beds: this.beds.some((b) => b.soil || b.c) ? this.beds.map((b) => [b.c, b.soil, Math.round(b.g), Math.max(0, Math.round(b.w - this.time))]) : undefined,
@@ -8921,6 +8955,7 @@ export class KingdomRoom {
   }
 
   private stepWarren(T: number) {
+    this.stepSouth();
     for (const p of this.players) if (this.warren.walk(this.slotIndex(p), p.x, p.y)) this.exDirty = true;
     // мостик и плоты трассы меняются сами: клиенту, пока кто-то бежит
     if (!this.warren.trials.race.size) return;
@@ -9256,6 +9291,7 @@ export class KingdomRoom {
     const rule = storyOfChapter(this.chapter);
     if (!rule) return undefined;
     if (rule.gate !== undefined && !this.ex.has(rule.gate)) return undefined;
+    if (this.chapter > WARREN_LAST && this.southPending()) return undefined;
     return rule;
   }
 
