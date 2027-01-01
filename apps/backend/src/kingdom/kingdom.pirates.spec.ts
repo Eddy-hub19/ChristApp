@@ -3,6 +3,7 @@ import { DINGHY, MS, ROUTE_ZONES, SHIP, SHIP_CODES, TROPHY } from './kingdom.blo
 import { PRODUCTION_CAMPAIGN } from './kingdom.campaign';
 import { PO, PQ, ROUTE } from './kingdom.expedition';
 import { PIRATES } from './kingdom.pirates';
+import { PRISON, PRISON_ACTS } from './kingdom.prison';
 import { GEAR_BOW } from './kingdom.config';
 import { STORM } from './kingdom.storm';
 import { KingdomRoom } from './kingdom.room';
@@ -250,5 +251,36 @@ describe('трофейный корабль', () => {
     Object.assign(nav, { moored: true, docking: null });
     r.step(DT);
     expect(r.achieved.fleet).toEqual(['a']);
+  });
+});
+
+describe('пираты: побег из плена', () => {
+  it('из клетки до своего корабля: позиции в лагере, перезапуск хранит сделанное, побег ставит исход', () => {
+    const r = atSea('solo');
+    Object.assign(r.ex as unknown as { pirate: unknown }, { pirate: { q: PQ.battle, o: 0, c: true } });
+    r.step(DT);
+    const camp = r.prison!;
+    expect(r.players[0].x).toBeGreaterThanOrEqual(PRISON.origin.x);
+    expect(r.shipCmd('a', 'anchor')).toBe('held');
+    camp.guards.length = 0;
+    expect(r.shipCmd('a', 'prison', 'key')).toBe('ok');
+    run(r, PRISON_ACTS.key + 200);
+    expect(camp.inmate(0).caged).toBe(false);
+    Object.assign(camp.progress, { gear: true, gate: true, anchor: true, ropes: 3 });
+
+    const again = restore(r.serialize());
+    again.setOnline('a', true);
+    again.step(DT);
+    expect(again.prison!.progress).toMatchObject({ gear: true, gate: true, ropes: 3 });
+    expect(again.prison!.inmate(0).caged).toBe(true);
+
+    Object.assign(camp.inmate(0), { x: PRISON.ship[0], y: PRISON.ship[1] });
+    expect(r.shipCmd('a', 'prison', 'sail')).toBe('ok');
+    expect(r.ex.po()).toBe(PO.escaped);
+    expect(r.ex.captive()).toBe(false);
+    expect(r.prison).toBeNull();
+    expect(r.players[0].x).toBeLessThan(PRISON.origin.x);
+    run(r, 500);
+    expect(r.players[0].deck).toBe(true);
   });
 });
