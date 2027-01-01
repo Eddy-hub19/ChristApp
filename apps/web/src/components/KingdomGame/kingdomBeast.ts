@@ -249,6 +249,7 @@ export function drawBear(c: CanvasRenderingContext2D, X: number, Y: number, z: n
     return { ex, ey };
   };
   const idle = moving ? leg * 0.35 : 0;
+  const pawing = !cave && pose.code === 1 && b.atk && now < b.atk.until ? Math.sin(pose.wind * Math.PI * 5) : 0;
   armBase(pose.code >= 0 && (pose.code === 0 || pose.code === 2) ? Math.max(0.1, 0.3 + pose.raise * 0.3) : 0.1 + idle, 0);
   // туловище и холка
   ell(c, 0, -1.15 * u, 1.45 * u, 1.0 * u, fur);
@@ -368,13 +369,17 @@ export function drawBear(c: CanvasRenderingContext2D, X: number, Y: number, z: n
   // ближняя передняя лапа: главная в ударах
   const swingA = pose.code === 0 || pose.code === 2 ? pose.swing : pose.code === 1 ? 0.2 : 0;
   const k = pose.code === 0 || pose.code === 2 ? (swingA + 1) / 2.3 : 0.12 + idle;
-  const { ex, ey } = armBase(k + (pose.code === 0 || pose.code === 2 ? 0.1 : 0), 1);
+  const { ex, ey } = armBase(k + (pose.code === 0 || pose.code === 2 ? 0.1 : 0) + Math.max(0, pawing) * 0.45, 1);
   claws(c, ex, ey, u);
   if (pose.slash > 0 && pose.code === 0) clawArcs(c, ex + 0.4 * u, ey - 0.2 * u, u, pose.slash);
   c.restore();
   c.restore();
-  // удар по площади: расходящееся кольцо пыли на земле (в мировом масштабе)
   const a = b.atk;
+  if (!cave && !fall) {
+    bearFx(c, X, Y, z, u, face, b, now);
+    c.globalAlpha = alpha;
+  }
+  // удар по площади: расходящееся кольцо пыли на земле (в мировом масштабе)
   if (a && a.code === 2 && now >= a.until && now - a.until < 520 && !fall) {
     const k2 = (now - a.until) / 520;
     const r = 135 * k2;
@@ -394,6 +399,71 @@ export function drawBear(c: CanvasRenderingContext2D, X: number, Y: number, z: n
     c.restore();
   }
   c.globalAlpha = 1;
+}
+
+/** Эффекты атак лесного медведя: комья земли перед рывком, полосы скорости, дуга удара лапой, пар и вспышка ярости. */
+function bearFx(c: CanvasRenderingContext2D, X: number, Y: number, z: number, u: number, face: number, b: BeastView, now: number) {
+  const a = b.atk;
+  c.save();
+  c.translate(X, Y);
+  if (a?.code === 1) {
+    if (now < a.until) {
+      // скребёт лапой: комья летят назад, всё чаще к моменту броска
+      const p = clamp01((now - a.from) / Math.max(1, a.until - a.from));
+      for (let i = 0; i < 7; i++) {
+        const ph = (now / (260 - 120 * p) + i / 7) % 1;
+        c.globalAlpha = (1 - ph) * p;
+        ell(c, face * u * (1.1 - ph * 2.2), -Math.sin(ph * Math.PI) * u * (0.4 + (i % 3) * 0.25), (3 - ph) * z, (2.4 - ph) * z, i % 2 ? "#8a6a44" : "#cdbb94");
+      }
+    } else if (now - a.until < 430) {
+      c.strokeStyle = "rgba(255,244,214,0.8)";
+      c.lineCap = "round";
+      c.lineWidth = 2.4 * z;
+      for (let i = 0; i < 4; i++) {
+        const ly = -u * (0.5 + i * 0.5);
+        const off = ((now / 60 + i * 0.37) % 1) * u;
+        c.beginPath();
+        c.moveTo(-face * (u * 1.9 + off), ly);
+        c.lineTo(-face * (u * 3.2 + off), ly);
+        c.stroke();
+      }
+    }
+  }
+  if (a?.code === 0 && now >= a.until && now - a.until < 260) {
+    // дуга по траве в сторону удара: по мировому углу, как сектор предупреждения (радиус 88)
+    const k = (now - a.until) / 260;
+    c.globalAlpha = (1 - k) * 0.85;
+    c.strokeStyle = "#fff2d6";
+    c.lineCap = "round";
+    c.lineWidth = (6 - 4 * k) * z;
+    c.beginPath();
+    for (let i = 0; i <= 10; i++) {
+      const ang = b.ang - 0.85 + 1.7 * k * 0.4 + (1.7 * 0.6 * i) / 10;
+      const x = (Math.cos(ang) - Math.sin(ang)) * ISO_X * 82 * z;
+      const y = (Math.cos(ang) + Math.sin(ang)) * ISO_Y * 82 * z;
+      if (i) c.lineTo(x, y);
+      else c.moveTo(x, y);
+    }
+    c.stroke();
+  }
+  if (b.phase >= 2) {
+    // пар из ноздрей
+    for (let i = 0; i < 3; i++) {
+      const ph = (now / 620 + i / 3) % 1;
+      c.globalAlpha = (1 - ph) * 0.55;
+      ell(c, face * u * (2.35 + ph * 0.9), -u * (1.45 + ph * 0.7), u * (0.12 + ph * 0.28), u * (0.1 + ph * 0.22), "#f4eee6");
+    }
+    const burst = b.phaseAt > 0 ? (now - b.phaseAt) / 700 : 1;
+    if (burst < 1) {
+      c.globalAlpha = 1 - burst;
+      c.strokeStyle = "#ff6a45";
+      c.lineWidth = (8 - 6 * burst) * z;
+      c.beginPath();
+      c.ellipse(0, 0, u * (1.5 + burst * 5), u * (0.7 + burst * 2.4), 0, 0, Math.PI * 2);
+      c.stroke();
+    }
+  }
+  c.restore();
 }
 
 /** Огненная аура и искры короля. */

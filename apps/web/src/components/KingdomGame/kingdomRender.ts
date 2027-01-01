@@ -39,9 +39,10 @@ import { HEN_COUNT } from "./kingdomHenLayout";
 import { HOUSE_WINDOW, buildingFx, forgeSprite, hasLeveled, houseSprite, leveledSprite, storageSprite } from "./kingdomBuildings";
 import { drawDiamondGuardian, drawEnergyCrystal, drawKeyFound, secretPieces } from "./kingdomSecret";
 import { ZONE_ART } from "./kingdomZoneArt";
+import { CUB_KIND, drawBearCub } from "./kingdomBearCub";
 import { MineDark, drawCaveMob, drawMineFloor, tintGlow, zoneLights, zonePieces } from "./kingdomMine";
 import { SKINS } from "../FlockMiniGame/flockSkins";
-import { BAY, BIGPIER_SITE, SHIP, SHIPWRIGHT_JOB, ANCIENT, HEN, MOUNTAIN, TEMPLE_ENTRANCE, TEMPLE_ZONE, TEMPLE_BOSS_BIT, TEMPLE_CROWN_POINT, TEMPLE_WARD_FIRST, BOSS_ARENA, BOAT_DOCK, CAMP, CLUES, RECIPES, FORT, FORT_BIT, FOX_HP, DOCK_SITE, FOX_PIER, PIER, BOW, FOX_ISLE, FOX_TOWN, RES_BOAT, RES_FOX, RES_HOME, RES_WAIT, captivePos, waitPos, ALPHA_VIEW, BOSS, INTERIORS, ISLE, MINE_ENTRANCE, CAMPAIGN_DONE, CHAPTERS, ISO_X, ISO_Y, LAIRS, PLAYER_RADIUS, interiorAt, RES_TAKEN, RES_WOUNDED, RESIDENT_POS, POP, SITES, TERRITORIES, LANDINGS, RIVER, openLandings, WORLD, maxLevelOf, nodeMax, outdoorK, warmthOf, reachOf, STORE_BUILT, TRAVELER, type BuildingType, type ResCode, STOCK_CAP, TRIAL, deckToWorld, PRODUCT_ICON } from "./kingdomMap";
+import { BAY, BIGPIER_SITE, SHIP, SHIPWRIGHT_JOB, ANCIENT, HEN, MOUNTAIN, TEMPLE_ENTRANCE, TEMPLE_ZONE, TEMPLE_BOSS_BIT, TEMPLE_CROWN_POINT, TEMPLE_WARD_FIRST, BOSS_ARENA, BOAT_DOCK, CAMP, RECIPES, FOREST, FORT, FORT_BIT, FOX_HP, DOCK_SITE, FOX_PIER, PIER, BOW, FOX_ISLE, FOX_TOWN, RES_BOAT, RES_FOX, RES_HOME, RES_WAIT, captivePos, waitPos, ALPHA_VIEW, BOSS, INTERIORS, ISLE, MINE_ENTRANCE, CAMPAIGN_DONE, CHAPTERS, ISO_X, ISO_Y, LAIRS, PLAYER_RADIUS, interiorAt, RES_TAKEN, RES_WOUNDED, RESIDENT_POS, POP, SITES, TERRITORIES, LANDINGS, RIVER, openLandings, WORLD, maxLevelOf, nodeMax, outdoorK, warmthOf, reachOf, STORE_BUILT, TRAVELER, type BuildingType, type ResCode, STOCK_CAP, TRIAL, deckToWorld, PRODUCT_ICON } from "./kingdomMap";
 import { drawWoolArmor } from "./kingdomArmor";
 import { MS } from "./campaign/block2";
 import { isleGoal } from "./kingdomIsleGoal";
@@ -895,7 +896,7 @@ export class KingdomRenderer {
         if (X < -m || Y < -m * 1.4 || X > this.W + m || Y > this.H + m) continue;
         this.add(pc.d, 24, i, null);
       }
-      // каменные стражи руин (моб сервера, виды 2 и 3)
+      // мобы под открытым небом: стражи руин (виды 2 и 3), медвежата главы 23 (вид 4)
       for (const m of world.caveMobs.values()) if (m.kind >= 2) this.add(m.x + m.y + 2, 17, m.id, m as unknown as PlayerView);
     }
     this.addLoot(world);
@@ -1456,6 +1457,7 @@ export class KingdomRenderer {
         const m = it.o as unknown as CaveMobView;
         const p = this.scr(m.x, m.y);
         if (m.kind === 6) drawEnergyCrystal(this.ctx, p.X, p.Y, this.zoom, m, now);
+        else if (m.kind === CUB_KIND) drawBearCub(this.ctx, p.X, p.Y, this.zoom, m, now);
         else if (m.kind >= 2) drawAncientGuard(this.ctx, p.X, p.Y, this.zoom, m, now);
         else drawCaveMob(this.ctx, p.X, p.Y, this.zoom, m, now);
         break;
@@ -3881,7 +3883,7 @@ export class KingdomRenderer {
     return inside ? { x: def.exit.x, y: def.exit.y } : null;
   }
 
-  /** Подсказка-стрелка для глав 23-25: следы и пещера, охрана, ворота, клетки, главный двор, король, лодка с освобождёнными. */
+  /** Подсказка-стрелка для глав 23-25: медвежата и медведь, охрана, ворота, клетки, главный двор, король, лодка с освобождёнными. */
   private templeObjective(world: KingdomWorld): { x: number; y: number } | null {
     const def = INTERIORS[TEMPLE_ZONE];
     if (world.myZone !== TEMPLE_ZONE) return world.templeOpen ? TEMPLE_ENTRANCE : null;
@@ -3906,14 +3908,22 @@ export class KingdomRenderer {
     if (ch === 27) return this.mineObjective(world);
     if (ch === 30) return this.templeObjective(world);
     if (ch < 23 || ch > 25) return null;
-    const clue = (id: number) => (world.clues >> id) & 1;
     if (ch === 23) {
-      for (const id of [15, 16, 17, 18]) if (!clue(id)) return { x: CLUES[id].x, y: CLUES[id].y };
       if (world.beast) return { x: world.beast.x, y: world.beast.y };
-      return { x: 1540, y: 3950 };
+      // сначала медвежата: стрелка ведёт к ближайшему, пока их нет - к пещере
+      let cub: { x: number; y: number } | null = null;
+      let cd = Infinity;
+      for (const m of world.caveMobs.values()) {
+        if (m.kind !== CUB_KIND || !world.me) continue;
+        const d = Math.hypot(m.x - world.me.x, m.y - world.me.y);
+        if (d < cd) {
+          cd = d;
+          cub = m;
+        }
+      }
+      return cub ?? { x: FOREST.cave.x, y: FOREST.cave.y };
     }
     if (ch === 24) {
-      if (!clue(19)) return { x: CLUES[19].x, y: CLUES[19].y };
       if (!(world.fort & FORT_BIT.yard)) {
         let best: { x: number; y: number } | null = null;
         let bd = Infinity;
