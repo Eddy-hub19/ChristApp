@@ -1322,3 +1322,40 @@ html[data-theme="dark"] .profile {
   .userInfo .userHandle { font-size: 15px; }
   .userInfo .userBio { font-size: 15px; }
 }
+
+/* Телефоны: компактнее шапка и блок пользователя. ПК не затрагивается. */
+@media (max-width: 767px) {
+  :global(html) .profile.concept {
+    gap: 8px;
+
+    .header .profileHeaderBar { padding-block: 8px; align-items: center; }
+    .header h1 { font-size: 20px; line-height: 1.2; }
+    .header .headerActions { align-items: center; gap: 8px; }
+    /* язык, друзья и настройки: один размер и одна линия */
+    .header .headerActions button[aria-haspopup] {
+      box-sizing: border-box;
+      flex: none;
+      justify-content: center;
+      width: 42px;
+      min-width: 42px;
+      height: 42px;
+      min-height: 42px;
+      margin: 0;
+      padding: 0;
+      gap: 2px;
+      border-radius: 50%;
+      letter-spacing: 0.04em;
+    }
+    .header .settingsIcon { width: 21px; height: 21px; }
+
+    .userInfo { gap: 10px; padding-top: 2px; }
+    .avatarColumn { width: 92px; }
+    .userInfo .avatarButton { width: 86px; height: 86px; }
+    .userInfo .streakUnder { margin-top: -11px; }
+    .userInfo .username { font-size: 22px; }
+    .userInfo .userHandle { font-size: 13px; }
+    .userInfo .userBio { margin-top: 5px; font-size: 13.5px; line-height: 1.4; }
+    /* плашка роли (CreatorBadge) */
+    .userInfo .info > span:not(.username):not(.userHandle) { margin-top: 3px; padding: 3px 10px; font-size: 11.5px; }
+  }
+}
