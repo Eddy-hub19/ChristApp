@@ -17,7 +17,7 @@ import { Shipyard, type PersistedYard, type YardHost, type YardResult } from './
 import { SHIP, SHIP_CODES, SHIPWRIGHT_JOB } from './kingdom.block2';
 import { Passage, Storm, STORM } from './kingdom.storm';
 import { PRODUCTION_CAMPAIGN, availableEnd, bigRangeOf, blockOf, campaignView, chapterDefOf, endForSaved, publishedEnd, reachedUnpublished, noBackpayOf, REWARD_REVISION, type CampaignRegistry, type CampaignView } from './kingdom.campaign';
-import { BAY, BEAR, FOE_SHOT_RADIUS, FOREST, FORT, FORT_BIT, FOX_FORT, KING } from './kingdom.config';
+import { BAY, BEAR, BEAR_CUBS, FOE_SHOT_RADIUS, FOREST, FORT, FORT_BIT, FOX_FORT, KING } from './kingdom.config';
 import {
   BOSS,
   BARRACKS_HOUSING,
@@ -7805,6 +7805,7 @@ export class KingdomRoom {
     if (m.kind === 2) return ANCIENT.guards.golem.radius;
     if (m.kind === 3) return ANCIENT.guards.sentinel.radius;
     if (m.kind === 6) return DIAMOND_GUARDIAN.crystal.radius;
+    if (m.kind === BEAR_CUBS.kind) return BEAR_CUBS.radius;
     if (m.maxHp >= BIG_HP && m.x >= ISLE.x) return 36;
     return m.kind === 1 ? CAVE_MOB.bat.radius : CAVE_MOB.rat.radius;
   }
@@ -8339,6 +8340,8 @@ export class KingdomRoom {
       this.emit('Xw', this.guardianWards);
     }
     if (m.slot >= 0) this.caveBack[m.slot] = T + CAVE_MOB.respawnMs;
+    // последний медвежонок побеждён: этап пройден, дальше выходит большой медведь
+    if (m.slot === BEAR_CUBS.slot && !this.cave.some((x) => x.slot === BEAR_CUBS.slot)) this.bearCubsDone = true;
     this.emit('Ck', m.id, Math.round(m.x), Math.round(m.y), m.kind);
     this.dirty = true;
   }
@@ -8464,7 +8467,9 @@ export class KingdomRoom {
       return;
     }
     if (this.chapter === 23 && !(this.beasts & 1)) {
-      if (this.liveNear(FOREST.cave.x, FOREST.cave.y, BEAR.wake).length) this.spawnBeast(0, T);
+      if (!this.liveNear(FOREST.cave.x, FOREST.cave.y, BEAR.wake).length) return;
+      if (this.bearCubsDone) this.spawnBeast(0, T);
+      else if (!this.cave.some((m) => m.slot === BEAR_CUBS.slot)) this.spawnCubs(T);
     } else if (this.chapter === 25 && !(this.beasts & 2)) {
       if (this.liveNear(FORT.arena.x, FORT.arena.y, KING.wake).length) this.spawnBeast(1, T);
     } else if (this.chapter === GOLD.chapter && !(this.beasts & 4) && this.zoneOpen(0, 3)) {
@@ -8480,7 +8485,6 @@ export class KingdomRoom {
       b.gcd = T + 1800;
       b.cd.pattern = 0;
     } else if (type === 0) {
-      b.cd.slam = T + 7000;
       b.cd.charge = T + 4500;
     } else if (type === 2) {
       b.cd.rocks = T + 6000;
@@ -8517,7 +8521,74 @@ export class KingdomRoom {
     this.foeShots = [];
   }
 
+  /** Глава 23: медвежата у пещеры. Не сохраняются: после перезапуска сервера выходят заново, пока этап не пройден. */
+  private spawnCubs(T: number) {
+    const C = BEAR_CUBS;
+    for (const q of C.spots.slice(0, this.solo ? C.countSolo : C.spots.length)) {
+      const x = FOREST.cave.x + q.dx;
+      const y = FOREST.cave.y + q.dy;
+      this.cave.push({ id: this.nextGuardMobId++, slot: C.slot, kind: C.kind, x, y, hx: x, hy: y, hp: C.hp, maxHp: C.hp, atkAt: T + 900, face: Math.PI / 2, mode: 0, until: 0, tx: x, ty: y });
+    }
+    this.dirty = true;
+  }
+
+  /** Медвежата: бегут к ближнему игроку и кусают после замаха; без целей возвращаются к пещере и залечиваются. */
+  private stepCubs(dt: number, T: number) {
+    const C = BEAR_CUBS;
+    const cubs = this.cave.filter((m) => m.slot === C.slot);
+    if (!cubs.length) return;
+    if (this.chapter !== 23 || this.beasts & 1) {
+      this.cave = this.cave.filter((m) => m.slot !== C.slot);
+      this.dirty = true;
+      return;
+    }
+    const alive = this.players.filter((p) => p.online && p.deadUntil <= 0 && !p.boat && Math.hypot(p.x - FOREST.cave.x, p.y - FOREST.cave.y) <= BEAR.leash);
+    const step = (C.speed * dt) / 1000;
+    const reach = C.biteRange + KINGDOM.player.radius * 0.5;
+    for (const m of cubs) {
+      const go = (x: number, y: number, st: number) => {
+        const d = Math.hypot(x - m.x, y - m.y) || 1;
+        [m.x, m.y] = moveWithin(this.walk, m.x, m.y, m.x + ((x - m.x) / d) * Math.min(st, d), m.y + ((y - m.y) / d) * Math.min(st, d));
+        m.face = Math.atan2(y - m.y, x - m.x);
+      };
+      let tgt: Player | null = null;
+      let td = Infinity;
+      for (const p of alive) {
+        const d = Math.hypot(p.x - m.x, p.y - m.y);
+        if (d < td) {
+          td = d;
+          tgt = p;
+        }
+      }
+      if (!tgt) {
+        m.mode = 0;
+        m.hp = Math.min(m.maxHp, m.hp + (m.maxHp * BEAR.resetHealPerSec * dt) / 1000);
+        if (Math.hypot(m.hx - m.x, m.hy - m.y) > 6) go(m.hx, m.hy, step);
+        continue;
+      }
+      if (m.mode === 1) {
+        m.face = Math.atan2(tgt.y - m.y, tgt.x - m.x);
+        if (T < m.until) continue;
+        m.mode = 0;
+        m.atkAt = T + C.biteMs;
+        // от замаха можно отойти
+        if (td <= reach + 16) {
+          this.emit('Cv', m.id);
+          this.hurtPlayer(tgt, C.dmg, T, m.x, m.y);
+        }
+        continue;
+      }
+      if (td > reach * 0.8) go(tgt.x, tgt.y, step);
+      else m.face = Math.atan2(tgt.y - m.y, tgt.x - m.x);
+      if (td <= reach && T >= m.atkAt) {
+        m.mode = 1;
+        m.until = T + C.windupMs;
+      }
+    }
+  }
+
   private stepBeast(dt: number, T: number) {
+    this.stepCubs(dt, T);
     if (!this.beast) {
       this.trySpawnBeast(T);
       if (!this.beast) return;
@@ -8797,7 +8868,7 @@ export class KingdomRoom {
   private chooseBear(b: Beast, T: number, tgt: Player, td: number, alive: Player[]) {
     const ph = b.phase;
     const ang = Math.atan2(tgt.y - b.y, tgt.x - b.x);
-    if (T >= (b.cd.slam ?? 0) && alive.some((p) => Math.hypot(p.x - b.x, p.y - b.y) <= BEAR.slam.radius + 90)) {
+    if (ph === 2 && T >= (b.cd.slam ?? 0) && alive.some((p) => Math.hypot(p.x - b.x, p.y - b.y) <= BEAR.slam.radius + 90)) {
       this.beginAttack(b, 'slam', T, BEAR.slam.windupMs, ang, b.x, b.y);
       this.emit('Z', Math.round(b.x), Math.round(b.y), BEAR.slam.radius, BEAR.slam.windupMs);
     } else if (T >= (b.cd.charge ?? 0) && td > BEAR.charge.minDist && td < BEAR.charge.dist + 140) {
@@ -8810,7 +8881,6 @@ export class KingdomRoom {
       this.beginAttack(b, 'swipe', T, BEAR.swipe.windupMs, ang, 0, 0);
       this.emit('Zk', Math.round(b.x), Math.round(b.y), this.deg(ang), BEAR.swipe.range, Math.round((BEAR.swipe.arc * 180) / Math.PI), BEAR.swipe.windupMs);
     }
-    void ph;
   }
 
   private kTel(b: Beast, ms: number): number {
