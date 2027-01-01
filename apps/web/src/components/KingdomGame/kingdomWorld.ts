@@ -829,7 +829,7 @@ export function decodeStorm(e: readonly (string | number)[]): StormView | null {
 export interface IsleHud {
   storm: (Omit<StormView, "tasks"> & { tasks: (StormView["tasks"][number] & { near: boolean })[] }) | null;
   /** Нужная сейчас точка острова (null - не на острове) и её участок. */
-  goal: number | null;
+  goal: number | "Ship" | null;
   section: number;
   /** Готовность начатой работы в этой точке, % (null - работа не начата). */
   work: number | null;
@@ -3114,6 +3114,8 @@ export class KingdomWorld {
     const sea = this.seaProgress();
     if (sea !== null) return { storm: null, goal: null, section: 0, work: null, sea, fight: false };
     if (this.myZone !== ISLE.zone) return null;
+    // после 50 на острове остаётся одно: идти к плоту на кроличий корабль
+    if (this.chapter > ISLE.last) return { storm: null, goal: "Ship" as const, section: 9, work: null, sea: null, fight: false };
     const goal = isleGoal(this.chapter, this.storySeen(ISLE.zone));
     if (!goal) return null;
     return { storm: null, goal: goal.id, section: goal.section, work: this.isleWork.get(goal.id) ?? null, sea: null, fight: this.fightPoint(ISLE.zone) === goal.id };
