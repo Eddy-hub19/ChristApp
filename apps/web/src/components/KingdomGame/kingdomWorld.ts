@@ -20,6 +20,7 @@ import { FIR_TREES } from "./winter/scene";
 import { FIR_TRUNK, inValley } from "./winter/config";
 import { swingLift, type ToolKind, type WorkPose } from "./kingdomTools";
 import { parsePirates, parseTrophy, pirateActions, trophyActions, PirateScene, type PirateAction, type TrophyAction, type TrophyView } from "./kingdomRaiders";
+import { campActions, CampScene, parseCamp, type CampAction } from "./kingdomIsland";
 import { DiveScene, parseRescue, parseSquid, WRECK_ZONE } from "./kingdomDive";
 import type { SeaAction } from "./KingdomDiveBar";
 import { FARM_MS, FARM_PENDING_MS, nearOpenBed, pickBed, type FarmTool } from "./kingdomFarm";
@@ -2757,11 +2758,19 @@ export class KingdomWorld {
     return pirateActions(this.pirates, performance.now(), me, this.navNow, this.flames, DINGHY.id);
   }
 
+  /** Лагерь пиратов (плен). */
+  readonly camp = new CampScene();
+
+  campButtons(): CampAction[] {
+    return this.ex.cp ? campActions(this.camp.row, this.you) : [];
+  }
+
   /** Подводная сцена (спасение и кальмар). */
   readonly sea = new DiveScene();
 
   /** Кнопки моря: под водой - действия пловца, на палубе и в шлюпке - нырнуть и лебёдка. */
   seaActions(): SeaAction[] {
+    if (this.ex.cp) return [];
     const me = this.me;
     if (!me?.online || me.hp <= 0) return [];
     const now = performance.now();
@@ -2777,6 +2786,7 @@ export class KingdomWorld {
 
   /** Действия со шлюпкой, доступные своему игроку (те же условия, что у сервера). */
   dinghyActions(): DinghyAction[] {
+    if (this.ex.cp) return [];
     if (this.trophyHand(this.you)) return [];
     if (this.pirates.boarder(this.you, performance.now())) return [];
     if (this.sea.inWater(this.you, performance.now())) return [];
@@ -2833,6 +2843,7 @@ export class KingdomWorld {
    * трап - с палубы у штурвала или с причала у трапа), а отказ сервера всё равно приходит текстом.
    */
   shipControls(): ShipControls | null {
+    if (this.ex.cp) return null;
     if (this.trophyHand(this.you)) return null;
     if (this.sea.inWater(this.you, performance.now())) return null;
     const me = this.me;
@@ -2870,6 +2881,7 @@ export class KingdomWorld {
 
   /** Кнопки трюма, ремонта и вечера прощания: считаем так же, как проверяет сервер (близость к кораблю/причалу), отказ всё равно придёт текстом. */
   voyageControls(): VoyageControls | null {
+    if (this.ex.cp) return null;
     if (this.trophyHand(this.you)) return null;
     if (this.sea.inWater(this.you, performance.now())) return null;
     const me = this.me;
@@ -3794,6 +3806,27 @@ export class KingdomWorld {
         break;
       case "Jh":
         this.onSfx?.("chapter");
+        break;
+      // плен и побег (m*)
+      case "mr":
+        this.camp.set(parseCamp(e));
+        break;
+      case "mc":
+        if (e[1] === this.you) this.onSfx?.("hurt");
+        break;
+      case "mo":
+        this.onSfx?.("drop");
+        break;
+      case "mp":
+        this.camp.stone(e[1] as number, e[2] as number, performance.now());
+        this.onSfx?.("tap");
+        break;
+      case "mw":
+        this.onSfx?.("wolf");
+        break;
+      case "me":
+        this.camp.clear();
+        this.onSfx?.("rescue");
         break;
       case "Bg": {
         // материал на шлюпку: летит к козлам на стапеле
