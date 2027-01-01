@@ -3835,7 +3835,7 @@ export class KingdomWorld {
       case "Xd":
         this.onWinter?.("stage");
         break;
-      case "Xh": {
+      case "Xi": {
         const [, slot, i, left] = e as number[];
         const fir = FIR_TREES[i];
         if (!fir) return;
