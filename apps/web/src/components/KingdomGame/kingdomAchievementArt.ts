@@ -1,8 +1,9 @@
 /** Значки достижений: у каждого свой рисунок на медали. Всё рисуется кодом; закрытое достижение - серое, с замком. */
 import { drawPirateShip } from "./kingdomPirateArt";
+import { drawRabbit } from "./kingdomRabbitArt";
 import { glow, TAU } from "./tutorial/intro/cinematic/iso";
 
-const RIBBON: Record<string, string> = { boardingFirst: "#b52f3c", fireSea: "#e0701f", newCaptain: "#6b3fa0", fleet: "#2f7fa3", outfoxed: "#3f8f4f", quietShadow: "#33406a" };
+const RIBBON: Record<string, string> = { boardingFirst: "#b52f3c", fireSea: "#e0701f", newCaptain: "#6b3fa0", fleet: "#2f7fa3", outfoxed: "#3f8f4f", quietShadow: "#33406a", mazeMaster: "#6e8b3d", hareRacer: "#c2556f" };
 
 function flame(c: CanvasRenderingContext2D, x: number, y: number, s: number) {
   for (const [k, color] of [[1, "#d8431f"], [0.68, "#ff9a2a"], [0.38, "#ffe27a"]] as const) {
@@ -73,6 +74,31 @@ const EMBLEMS: Record<string, (c: CanvasRenderingContext2D) => void> = {
   fleet: (c) => {
     boat(c, -9, 8, 12, "#f4ead2");
     boat(c, 11, 16, 10, "#3a3f48");
+  },
+  // ходы норы сверху, путь к выходу и гриб-ключ
+  mazeMaster: (c) => {
+    c.fillStyle = "#c9a06a";
+    c.fillRect(-25, -25, 50, 50);
+    for (const wall of [[-18, -18, 18, -18, 18, 18, -18, 18, -18, -8], [-18, 2, -6, 2, -6, -8, 8, -8], [18, 4, 6, 4, 6, 12, -8, 12]]) line(c, wall, "#5a3b28", 4);
+    c.setLineDash([3, 4]);
+    line(c, [-22, -3, -12, -3, -12, -13, 12, -13, 12, -1, 0, -1, 0, 5], "#fff6dd", 2.4);
+    c.setLineDash([]);
+    c.fillStyle = "#f4ead2";
+    c.fillRect(-2, 3, 4, 6);
+    c.fillStyle = "#d8433f";
+    c.beginPath();
+    c.arc(0, 4, 6, Math.PI, TAU);
+    c.fill();
+  },
+  // заяц обгоняет всех у клетчатого флага
+  hareRacer: (c) => {
+    line(c, [13, 20, 13, -19], "#5a3b28", 3);
+    for (let i = 0; i < 12; i++) {
+      c.fillStyle = (i + Math.floor(i / 4)) % 2 ? "#23262b" : "#ffffff";
+      c.fillRect(-3 + (i % 4) * 4, -19 + Math.floor(i / 4) * 4, 4, 4);
+    }
+    for (const y of [3, 10, 17]) line(c, [-24, y, -16, y], "#5f8fa6", 2.6);
+    drawRabbit(c, -3, 21, 11, { role: "folk", time: 0.4, joy: true, seed: 3 });
   },
   // овечка крадётся под луной: следы копыт и месяц
   quietShadow: (c) => {

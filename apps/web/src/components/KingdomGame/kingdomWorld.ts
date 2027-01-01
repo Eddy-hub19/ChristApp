@@ -321,6 +321,8 @@ export interface ExState {
   sw?: number;
   /** Путь на юг после Варрена ещё не открыт. */
   sg?: number;
+  /** Кролики зовут: старое сохранение прошло 50-ю подглаву до выпуска и ждёт согласия. */
+  iv?: number;
   /** Головоломки Варрена (kingdomMaze.ts). */
   wp?: number[];
   /** Головоломки 54-58 (kingdomTrials.ts). */
@@ -3080,6 +3082,7 @@ export class KingdomWorld {
       cp: m?.cp === 1 ? 1 : undefined,
       sw: m?.sw === 1 ? 1 : undefined,
       sg: m?.sg === 1 ? 1 : undefined,
+      iv: m?.iv === 1 ? 1 : undefined,
       wp: Array.isArray(m?.wp) ? m!.wp : undefined,
       wq: Array.isArray(m?.wq) ? m!.wq : undefined,
       cr: Array.isArray(m?.cr) ? m!.cr : undefined,
