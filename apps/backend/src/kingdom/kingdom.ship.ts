@@ -2,7 +2,7 @@
  * Корабль экспедиции на стапеле (глава 10): этапы постройки из материалов, которые приносят овечки, и спуск на воду.
  * Не знает про комнату: нужное берёт через `ShipHost`, поэтому проверяется без сети и таймеров.
  */
-import { SHIP, SHIP_CODES, SHIP_STAGES, type ShipCode } from './kingdom.block2';
+import { DINGHY, SHIP, SHIP_CODES, SHIP_STAGES, type ShipCode } from './kingdom.block2';
 import type { PersistedNav } from './kingdom.sail';
 
 export type ShipResult = 'ok' | 'bad' | 'poor' | 'busy' | 'none' | 'locked';
@@ -28,10 +28,65 @@ export interface PersistedShip {
   t?: number;
   /** Ход корабля после спуска (положение, якорь, паруса, швартовка). */
   n?: PersistedNav;
+  /** Шлюпка (открыта сюжетом). */
+  g?: PersistedDinghy;
+}
+
+export interface PersistedDinghy {
+  /** Построено частей. */
+  s?: number;
+  /** Сдано в текущую часть, по порядку SHIP_CODES. */
+  d?: number[];
+  /** Спущена на воду: [x, y, угол в градусах]. Нет - на борту. */
+  o?: number[];
 }
 
 const STAGES = SHIP_STAGES.length;
 const none = (): number[] => SHIP_CODES.map(() => 0);
+
+/** Постройка шлюпки по частям. Где она сейчас (на борту или на воде) знает комната: на воде она обычная лодка с id `DINGHY.id`. */
+export class DinghyBuild {
+  open = false;
+  stage = 0;
+  delivered: number[] = none();
+
+  constructor(private readonly touch: () => void) {}
+
+  restore(s?: PersistedDinghy) {
+    if (!s || typeof s !== 'object') return;
+    const int = (v: unknown, max: number) => (typeof v === 'number' && Number.isFinite(v) ? Math.max(0, Math.min(max, Math.floor(v))) : 0);
+    this.open = true;
+    this.stage = int(s.s, DINGHY.stages.length);
+    const need = DINGHY.stages[this.stage];
+    if (need && Array.isArray(s.d)) this.delivered = SHIP_CODES.map((c, i) => int(s.d![i], need[c] ?? 0));
+  }
+
+  serialize(): PersistedDinghy | undefined {
+    if (!this.open) return undefined;
+    return { s: this.stage || undefined, d: this.delivered.some((n) => n > 0) ? [...this.delivered] : undefined };
+  }
+
+  done(): boolean {
+    return this.stage >= DINGHY.stages.length;
+  }
+
+  remaining(code: string): number {
+    const i = (SHIP_CODES as readonly string[]).indexOf(code);
+    const need = DINGHY.stages[this.stage];
+    return !this.open || i < 0 || !need ? 0 : (need[SHIP_CODES[i]] ?? 0) - this.delivered[i];
+  }
+
+  add(code: string): boolean {
+    if (this.remaining(code) <= 0) return false;
+    this.delivered[(SHIP_CODES as readonly string[]).indexOf(code)]++;
+    if (SHIP_CODES.every((c) => this.remaining(c) <= 0)) {
+      this.stage++;
+      this.delivered = none();
+    }
+    this.touch();
+    return true;
+  }
+}
 
 export class ShipBuild {
   /** Законченные этапы 0..9. */
@@ -41,8 +96,11 @@ export class ShipBuild {
   /** 0 на стапеле, 1 спускается, 2 на воде. */
   launch: 0 | 1 | 2 = 0;
   launchT = 0;
+  readonly dinghy: DinghyBuild;
 
-  constructor(private readonly host: ShipHost) {}
+  constructor(private readonly host: ShipHost) {
+    this.dinghy = new DinghyBuild(() => host.touch());
+  }
 
   static restore(host: ShipHost, s?: PersistedShip): ShipBuild {
     const b = new ShipBuild(host);
@@ -61,6 +119,7 @@ export class ShipBuild {
       b.launch = s.l;
       b.launchT = b.launch === 1 ? Math.min(SHIP.launchMs - 1, int(s.t, 1e9)) : 0;
     }
+    if (b.launch === 2) b.dinghy.restore(s.g);
     return b;
   }
 
@@ -70,7 +129,7 @@ export class ShipBuild {
 
   serialize(): PersistedShip | undefined {
     if (!this.touched()) return undefined;
-    return { v: 2, s: this.stage || undefined, d: this.delivered.some((n) => n > 0) ? [...this.delivered] : undefined, l: this.launch || undefined, t: this.launch === 1 ? Math.round(this.launchT) : undefined };
+    return { v: 2, s: this.stage || undefined, d: this.delivered.some((n) => n > 0) ? [...this.delivered] : undefined, l: this.launch || undefined, t: this.launch === 1 ? Math.round(this.launchT) : undefined, g: this.dinghy.serialize() };
   }
 
   /** Строка для клиента: [этапов, 0, 0, спуск, прошло мс спуска, 0]. Сданное в этап идёт отдельным полем (`delivered`). */

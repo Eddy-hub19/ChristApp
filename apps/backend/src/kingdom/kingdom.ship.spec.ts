@@ -1,7 +1,7 @@
 import { BAY, SITES, SHIPYARD_SITE, SHIPSTORE_SITE, BIGPIER_SITE } from './kingdom.config';
-import { BLOCK2_CHAPTERS, SHIP, SHIP_NEEDS, SHIP_STAGES, SHIP_CODES, type ShipCode } from './kingdom.block2';
+import { BLOCK2_CHAPTERS, DINGHY, SHIP, SHIP_NEEDS, SHIP_STAGES, SHIP_CODES, type ShipCode } from './kingdom.block2';
 import { PRODUCTION_CAMPAIGN } from './kingdom.campaign';
-import { insideRects, shipwrightPos, walkRects } from './kingdom.map';
+import { insideRects, shipwrightPos, walkRects, worldToDeck } from './kingdom.map';
 import { ShipBuild, type ShipHost } from './kingdom.ship';
 import { KingdomRoom } from './kingdom.room';
 
@@ -300,5 +300,93 @@ describe('палуба и трап у причала', () => {
     touch();
     expect(insideRects(W.cx - 36, W.y0 + 152, walk())).toBe(true);
     expect(insideRects(SHIP.deck.ramp.x0 + 6, W.y0 + SHIP.deck.ramp.u, walk())).toBe(true);
+  });
+});
+
+describe('шлюпка', () => {
+  type Any = { nav: Record<string, unknown> & { x: number; y: number; h: number }; deckSync(): void };
+  function atSea(mode: 'solo' | 'coop' = 'coop') {
+    const base = new KingdomRoom(7, () => 0.1, mode);
+    base.addPlayer('a', 'A', 0);
+    const r = KingdomRoom.restore({ ...base.serialize(), chapter: 39, mode }, () => 0.1, { registry: PRODUCTION_CAMPAIGN, now: () => T0, preview: true });
+    r.addPlayer('a', 'A', 0);
+    r.setOnline('a', true);
+    for (const id of [BIGPIER_SITE, SHIPYARD_SITE, SHIPSTORE_SITE]) (r as unknown as { finishBuild(i: number): void }).finishBuild(id);
+    r.ship.stage = 9;
+    r.ship.launch = 2;
+    const x = r as unknown as Any;
+    Object.assign(x.nav, { moored: false, x: -420, y: 3000, h: 0, v: 0, anchorWant: true, anchorK: 1 });
+    x.deckSync();
+    const p = r.players[0];
+    p.deck = true;
+    p.lv = DINGHY.ladder.v;
+    p.lu = DINGHY.ladder.u;
+    return r;
+  }
+  const build = (r: KingdomRoom) => {
+    r.openDinghy();
+    for (const need of DINGHY.stages) for (const c of SHIP_CODES) for (let i = 0; i < (need[c] ?? 0); i++) expect(r.ship.dinghy.add(c)).toBe(true);
+  };
+  const wait = (r: KingdomRoom) => {
+    for (let t = 0; t <= DINGHY.lowerMs; t += DT) r.step(DT);
+  };
+
+  it('закрыта до сюжета, потом строится овечкой в той же зоне по частям', () => {
+    const r = atSea('solo');
+    expect(r.shipCmd('a', 'dinghy', 'lower')).toBe('locked');
+    expect(r.ship.dinghy.add('P')).toBe(false);
+    r.openDinghy();
+    const p = r.players[0];
+    p.deck = false;
+    p.x = SHIP.site.x0 + 40;
+    p.y = SHIP.site.y0 + 100;
+    p.carry = ['P', 'P', 'F'];
+    for (let t = 0; t < 1000; t += DT) r.step(DT);
+    expect(p.carry).toEqual(['F']);
+    expect(r.exView()?.dg).toEqual([0, 0, 2, 0, 0, 0]);
+  });
+
+  it('спуск только на якоре; посадка, трап и подъём; корабль не уходит без шлюпки', () => {
+    const r = atSea();
+    build(r);
+    const x = r as unknown as Any;
+    x.nav.anchorK = 0;
+    expect(r.shipCmd('a', 'dinghy', 'lower')).toBe('anchor');
+    x.nav.anchorK = 1;
+    expect(r.shipCmd('a', 'dinghy', 'lower')).toBe('ok');
+    expect(r.shipCmd('a', 'dinghy', 'board')).toBe('busy');
+    wait(r);
+    expect(r.shipCmd('a', 'anchor', false)).toBe('busy');
+    expect(r.shipCmd('a', 'dinghy', 'board')).toBe('ok');
+    expect(r.players[0].boatId).toBe(DINGHY.id);
+    expect(r.shipCmd('a', 'dinghy', 'ladder')).toBe('ok');
+    expect(r.players[0].deck).toBe(true);
+    expect(r.shipCmd('a', 'dinghy', 'hoist')).toBe('ok');
+    expect(r.boats.some((b) => b.id === DINGHY.id)).toBe(false);
+  });
+
+  it('гребля не проходит сквозь корабль; спущенная шлюпка переживает перезапуск и не теряется', () => {
+    const r = atSea();
+    build(r);
+    r.shipCmd('a', 'dinghy', 'lower');
+    wait(r);
+    r.shipCmd('a', 'dinghy', 'board');
+    const p = r.players[0];
+    const boat = r.boats.find((b) => b.id === DINGHY.id)!;
+    const start = { x: boat.x, y: boat.y };
+    boat.ang = Math.PI;
+    for (let t = 0; t < 2000; t += DT) {
+      p.pw = 1;
+      p.ang = Math.PI;
+      (r as unknown as { stepAboard(q: unknown, dt: number, T: number): void }).stepAboard(p, DT, t + 10_000);
+    }
+    const nav = (r as unknown as Any).nav;
+    const [v, u] = worldToDeck(nav.x, nav.y, nav.h, boat.x, boat.y);
+    expect(Math.abs(v) >= SHIP.beam / 2 || u < 0 || u > SHIP.len).toBe(true);
+    expect(Math.hypot(boat.x - start.x, boat.y - start.y)).toBeGreaterThan(0);
+    const back = KingdomRoom.restore(JSON.parse(JSON.stringify(r.serialize())), () => 0.1, { registry: PRODUCTION_CAMPAIGN, now: () => T0, preview: true });
+    const saved = back.boats.find((b) => b.id === DINGHY.id)!;
+    expect([Math.round(saved.x), Math.round(saved.y)]).toEqual([Math.round(boat.x), Math.round(boat.y)]);
+    expect(back.ship.dinghy.done()).toBe(true);
   });
 });
