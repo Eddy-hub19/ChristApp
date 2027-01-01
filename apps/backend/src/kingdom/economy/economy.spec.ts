@@ -29,7 +29,7 @@ import {
 } from './economy.defaults';
 
 describe('экономика королевства: значения по умолчанию', () => {
-  it('полное прохождение всех глав и секрета даёт ровно 3065', () => {
+  it('полное прохождение всех глав и секрета даёт ровно 3100', () => {
     const chapters = CAMPAIGN_BLOCKS.flatMap((b) =>
       b.chapters.map((c) => c.id),
     );
@@ -41,7 +41,7 @@ describe('экономика королевства: значения по ум�
         SECRET_REWARD,
       ),
     ).toBe(CAMPAIGN_RUBIES_TOTAL);
-    expect(DEFAULT_PRICES.rewardTotal()).toBe(3065);
+    expect(DEFAULT_PRICES.rewardTotal()).toBe(3100);
     for (const n of Object.keys(CHAPTER_REWARDS))
       expect(chapters).toContain(Number(n));
   });
@@ -207,7 +207,7 @@ describeWithDb('экономика королевства в PostgreSQL', () => 
     expect(await balanceOf(u)).toBe(600);
   });
 
-  it('админ меняет цену: действует сразу, пишется в историю; сумма наград остаётся 3065', async () => {
+  it('админ меняет цену: действует сразу, пишется в историю; сумма наград остаётся 3100', async () => {
     const admin = await mkUser(0);
     await economy.update({ parrot: 700 }, admin);
     expect((await shop.state(admin)).parrotPrice).toBe(700);
@@ -226,7 +226,7 @@ describeWithDb('экономика королевства в PostgreSQL', () => 
       { 'reward:190': 500, 'reward:180': 80 },
       admin,
     );
-    expect(after.rewardTotal).toBe(3065);
+    expect(after.rewardTotal).toBe(3100);
     expect(after.history.map((h) => h.key).sort()).toEqual([
       'parrot',
       'reward:180',

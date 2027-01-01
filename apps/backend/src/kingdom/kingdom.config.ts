@@ -528,8 +528,8 @@ export const CHAPTERS: readonly ChapterDef[] = [
   { id: 21, goals: [{ kind: 'stat', key: 'wait', need: 2 }, { kind: 'stat', key: 'loaded', need: 2 }, { kind: 'stat', key: 'arr', need: 1 }, { kind: 'stat', key: 'homed', need: 2 }] },
   { id: 22, goals: [{ kind: 'build', site: 16 }, { kind: 'stat', key: 'plant', need: 3 }, { kind: 'stat', key: 'watered', need: 3 }, { kind: 'stat', key: 'harvest', need: 3 }, { kind: 'stat', key: 'wool', need: 2 }, { kind: 'provisions', need: 20 }] },
   // 1.2, этап 4: лес, крепость, король лисиц. Все цели выполнимы после поражения: зверь лечится, игроки оживают у дома.
-  { id: 23, goals: [{ kind: 'clue', id: 15 }, { kind: 'clue', id: 16 }, { kind: 'clue', id: 17 }, { kind: 'clue', id: 18 }, { kind: 'beast', id: 0 }] },
-  { id: 24, goals: [{ kind: 'clue', id: 19 }, { kind: 'fort', bit: 1 }, { kind: 'fort', bit: 2 }, { kind: 'fort', bit: 4 }, { kind: 'fort', bit: 8 }] },
+  { id: 23, goals: [{ kind: 'beast', id: 0 }] },
+  { id: 24, goals: [{ kind: 'fort', bit: 1 }, { kind: 'fort', bit: 2 }, { kind: 'fort', bit: 4 }, { kind: 'fort', bit: 8 }] },
   { id: 25, goals: [{ kind: 'beast', id: 1 }, { kind: 'fort', bit: 16 }] },
   // Главы 26-30 (наследие древних). 26: процветание - накопленное засчитывается, улучшения, Великая ратуша.
   {
@@ -1233,11 +1233,11 @@ export const CLUES: readonly { id: number; chapter: number; x: number; y: number
   { id: 13, chapter: 20, x: 1610, y: 2950, r: 120 },
   { id: 14, chapter: 20, x: 1560, y: 3180, r: 110 },
   // глава 23: следы медведя по лесной тропе и пещера; глава 24: вид на крепость
-  { id: 15, chapter: 23, x: 1500, y: 3560, r: 110 },
-  { id: 16, chapter: 23, x: 1430, y: 3700, r: 110 },
-  { id: 17, chapter: 23, x: 1570, y: 3820, r: 110 },
-  { id: 18, chapter: 23, x: 1540, y: 3900, r: 120 },
-  { id: 19, chapter: 24, x: 1500, y: 4260, r: 150 },
+  { id: 15, chapter: 23, x: 1500, y: 3560, r: 110, off: true },
+  { id: 16, chapter: 23, x: 1430, y: 3700, r: 110, off: true },
+  { id: 17, chapter: 23, x: 1570, y: 3820, r: 110, off: true },
+  { id: 18, chapter: 23, x: 1540, y: 3900, r: 120, off: true },
+  { id: 19, chapter: 24, x: 1500, y: 4260, r: 150, off: true },
   // глава 27: вход в заброшенную шахту на горном острове
   { id: 20, chapter: 27, x: 2810, y: 1838, r: 120 },
   // глава 28: берег королевства курочек (причал и начало дороги)

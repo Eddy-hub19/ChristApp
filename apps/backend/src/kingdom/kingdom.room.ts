@@ -777,6 +777,8 @@ export interface PersistedRoom {
   foxCleared?: number;
   /** Главы 23-25: побеждённые звери (1 медведь, 2 король) и этапы крепости (FORT_BIT). Нет в старых сохранениях. */
   beasts?: number;
+  /** Глава 7: медвежата перед большим медведем побеждены. */
+  bc?: 1;
   fort?: number;
   /** Костры: [id, x, y, мс топлива, горит, казан, рецепт (-1), мс варки, готовые блюда, потраченные ингредиенты]. Нет в старых сохранениях. */
   weather?: SavedWeather;
@@ -1671,6 +1673,7 @@ export class KingdomRoom {
   static restore(p: PersistedRoom, rand?: () => number, campaign?: { registry?: CampaignRegistry; now?: () => number; preview?: boolean; sandbox?: boolean }): KingdomRoom {
     const room = new KingdomRoom(p.seed, rand, p.mode === 'solo' ? 'solo' : 'coop', campaign);
     room.beasts = Number.isInteger(p.beasts) ? Math.max(0, p.beasts!) & 15 : 0;
+    room.bearCubsDone = p.bc === 1;
     room.templeGuardClear = p.templeGuardClear === true;
     room.zones = INTERIORS.map((d, i) => cleanZone(d, Array.isArray(p.zn) ? p.zn[i] : undefined));
     room.fort = Number.isInteger(p.fort) ? Math.max(0, p.fort!) & 15 : 0;
@@ -2037,6 +2040,7 @@ export class KingdomRoom {
       clues: this.clues || undefined,
       foxCleared: this.foxCleared || undefined,
       beasts: this.beasts || undefined,
+      bc: this.bearCubsDone ? 1 : undefined,
       weather: this.weather.save(this.clock()),
       bellLeft: Math.max(0, this.bellReadyAt - this.time) || undefined,
       benches: this.benches.length ? this.benches.map(b => b.slice() as Bench) : undefined,
@@ -6572,6 +6576,8 @@ export class KingdomRoom {
   foxCleared = 0;
   /** Главы 23-25: побеждённые звери (биты 1 медведь, 2 король), этапы крепости (FORT_BIT), текущий зверь и снаряды лис. */
   beasts = 0;
+  /** Медвежата (этап перед большим медведем, `stepCubs`) побеждены. */
+  bearCubsDone = false;
   fort = 0;
   beast: Beast | null = null;
   camps: Camp[] = [];
@@ -11012,6 +11018,7 @@ export class KingdomRoom {
     this.storyWave = 0;
     this.storyMax = 0;
     this.storyAt = 0;
+    this.bearCubsDone = false;
     this.releaseHelm();
     if (this.ship.launch === 2 && (!this.nav.moored || this.nav.docking)) {
       this.nav.homeNow();
