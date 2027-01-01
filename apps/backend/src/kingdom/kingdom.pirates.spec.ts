@@ -1,0 +1,195 @@
+import { BIGPIER_SITE, KINGDOM, SHIPSTORE_SITE, SHIPYARD_SITE, SITES } from './kingdom.config';
+import { DINGHY, MS, ROUTE_ZONES, SHIP, SHIP_CODES } from './kingdom.block2';
+import { PRODUCTION_CAMPAIGN } from './kingdom.campaign';
+import { PO, PQ, ROUTE } from './kingdom.expedition';
+import { PIRATES } from './kingdom.pirates';
+import { GEAR_BOW } from './kingdom.config';
+import { STORM } from './kingdom.storm';
+import { KingdomRoom } from './kingdom.room';
+
+const DT = 100;
+const T0 = Date.parse('2030-01-01T00:00:00Z');
+type Any = { nav: Record<string, unknown> & { x: number; y: number }; deckSync(): void };
+const restore = (data: unknown) => KingdomRoom.restore(JSON.parse(JSON.stringify(data)), () => 0.1, { registry: PRODUCTION_CAMPAIGN, now: () => T0, preview: true });
+
+function atSea(mode: 'solo' | 'coop' = 'coop') {
+  const base = new KingdomRoom(7, () => 0.1, mode);
+  base.addPlayer('a', 'A', 0);
+  const r = KingdomRoom.restore({ ...base.serialize(), chapter: 40, mode }, () => 0.1, { registry: PRODUCTION_CAMPAIGN, now: () => T0, preview: true });
+  (mode === 'coop' ? ['a', 'b'] : ['a']).forEach((u, i) => {
+    r.addPlayer(u, u, i);
+    r.setOnline(u, true);
+  });
+  for (const id of [BIGPIER_SITE, SHIPYARD_SITE, SHIPSTORE_SITE]) (r as unknown as { finishBuild(i: number): void }).finishBuild(id);
+  r.ship.stage = 9;
+  r.ship.launch = 2;
+  r.ex.ms |= 1 << MS.plan;
+  (r.ex as unknown as { rt: number }).rt = ROUTE.pirates;
+  Object.assign((r as unknown as Any).nav, { moored: false, x: ROUTE_ZONES.pirates.x, y: ROUTE_ZONES.pirates.y, h: 0, v: 0, sailWant: false, sailK: 0 });
+  (r as unknown as Any).deckSync();
+  r.players.forEach((p, i) => {
+    p.deck = true;
+    p.lv = i ? -36 : 36;
+    p.lu = 250;
+  });
+  return r;
+}
+const run = (r: KingdomRoom, ms: number) => {
+  for (let t = 0; t < ms; t += DT) r.step(DT);
+};
+const intro = (r: KingdomRoom) => run(r, PIRATES.introMs + DT * 2);
+/** Бить ближайшего врага, стоя рядом с ним, пока враги не кончатся. */
+const clearDeck = (r: KingdomRoom, slot: number, theirs: boolean) => {
+  const p = r.players[slot];
+  for (let i = 0; i < 600 && r.pirates?.foes.length; i++) {
+    const f = r.pirates.foes[0];
+    const at = theirs ? r.pirates.boarders.get(slot)! : null;
+    if (at) Object.assign(at, { v: f.v, u: f.u });
+    else Object.assign(p, { lv: f.v, lu: f.u });
+    p.hp = KINGDOM.player.maxHp;
+    r.swing(p.uid);
+    r.step(DT);
+  }
+};
+
+describe('пираты: перехват и погоня', () => {
+  it('катсцена, потом погоня; пробоины заделываются; ушли домой - исход «fled»', () => {
+    const r = atSea();
+    r.step(DT);
+    expect(r.ex.pq()).toBe(PQ.spotted);
+    expect(r.ship.dinghy.open).toBe(true);
+    const x0 = r.pirates!.x;
+    run(r, 2000);
+    expect(r.pirates!.x).toBe(x0);
+    intro(r);
+    expect(r.ex.pq()).toBe(PQ.chase);
+    expect(r.pirates!.x).toBeLessThan(x0);
+    const nav = (r as unknown as Any).nav;
+    r.pirates!.x = nav.x + PIRATES.ramDist - 10;
+    r.pirates!.y = nav.y;
+    nav.v = 30;
+    r.step(DT);
+    const [spot] = [...r.pirates!.leaks.keys()];
+    const p = r.players[1];
+    expect(r.shipCmd(p.uid, 'patch')).toBe('far');
+    p.lv = STORM.spots[spot][0];
+    p.lu = STORM.spots[spot][1];
+    for (let i = 0; i < 3; i++) {
+      expect(r.shipCmd(p.uid, 'patch')).toBe('ok');
+      run(r, PIRATES.patchMs + DT);
+    }
+    expect(r.pirates!.leaks.has(spot)).toBe(false);
+    nav.moored = true;
+    r.step(DT);
+    expect(r.ex.po()).toBe(PO.fled);
+    expect(r.pirates).toBeNull();
+  });
+
+  it('огненные стрелы: нужен лук и запас; корабль сгорает и не достаётся', () => {
+    const r = atSea('solo');
+    r.step(DT);
+    intro(r);
+    const nav = (r as unknown as Any).nav;
+    r.pirates!.x = nav.x + 400;
+    r.pirates!.y = nav.y;
+    expect(r.shipCmd('a', 'flame')).toBe('locked');
+    r.players[0].gear |= GEAR_BOW;
+    expect(r.shipCmd('a', 'flame')).toBe('none');
+    r.ship.gear.flames = 20;
+    expect(r.shipCmd('a', 'flame')).toBe('ok');
+    expect(r.ex.pq()).toBe(PQ.battle);
+    for (let i = 0; i < 60 && r.pirates; i++) {
+      if (r.pirates.fire < 100) r.shipCmd('a', 'flame');
+      run(r, PIRATES.flame.reloadMs + DT);
+    }
+    expect(r.ex.po()).toBe(PO.sunk);
+    expect(r.ship.trophy).toBeNull();
+  });
+});
+
+describe('пираты: абордаж и плен', () => {
+  it.each(['solo', 'coop'] as const)('они лезут на стоящий корабль, капитан повержен - корабль захвачен: %s', (mode) => {
+    const r = atSea(mode);
+    r.step(DT);
+    intro(r);
+    const nav = (r as unknown as Any).nav;
+    r.pirates!.x = nav.x + 210;
+    r.pirates!.y = nav.y;
+    run(r, PIRATES.boardStillMs + DT * 3);
+    expect(r.pirates!.mode).toBe(2);
+    expect(r.pirates!.foes).toHaveLength(mode === 'solo' ? PIRATES.raidersSolo : PIRATES.raiders);
+    clearDeck(r, 0, false);
+    expect(r.ex.po()).toBe(PO.captured);
+    expect(r.ship.trophy).not.toBeNull();
+    expect(restore(r.serialize()).ship.trophy).not.toBeNull();
+  });
+
+  it('первыми на абордаж из шлюпки', () => {
+    const r = atSea('solo');
+    r.step(DT);
+    for (const need of DINGHY.stages) for (const c of SHIP_CODES) for (let i = 0; i < (need[c] ?? 0); i++) r.ship.dinghy.add(c);
+    intro(r);
+    const nav = (r as unknown as Any).nav;
+    Object.assign(nav, { anchorWant: true, anchorK: 1 });
+    r.pirates!.x = nav.x + 450;
+    r.pirates!.y = nav.y;
+    const p = r.players[0];
+    p.lv = DINGHY.ladder.v;
+    p.lu = DINGHY.ladder.u;
+    expect(r.shipCmd('a', 'dinghy', 'lower')).toBe('ok');
+    run(r, DINGHY.lowerMs + DT);
+    expect(r.shipCmd('a', 'dinghy', 'board')).toBe('ok');
+    const boat = r.boats.find((b) => b.id === DINGHY.id)!;
+    expect(r.shipCmd('a', 'raid')).toBe('far');
+    boat.x = r.pirates!.x - 100;
+    boat.y = r.pirates!.y;
+    expect(r.shipCmd('a', 'raid')).toBe('ok');
+    expect([r.pirates!.mode, r.ex.pq()]).toEqual([1, PQ.battle]);
+    clearDeck(r, 0, true);
+    expect(r.ex.po()).toBe(PO.captured);
+    expect(p.boatId).toBe(DINGHY.id);
+  });
+
+  it('связанный не гибнет и не действует; напарник побеждает и освобождает; оба связаны - плен сохраняется', () => {
+    const board = () => {
+      const r = atSea('coop');
+      r.step(DT);
+      intro(r);
+      r.pirates!.startBoarding(2);
+      r.step(DT);
+      return r;
+    };
+    const tie = (r: KingdomRoom, slot: number) => {
+      const p = r.players[slot];
+      p.hp = 1;
+      p.invulnUntil = 0;
+      (r as unknown as { pirateHit(f: unknown, s: number, d: number, T: number): void }).pirateHit(r.pirates, slot, 5, 1e9);
+    };
+    const a = board();
+    tie(a, 1);
+    expect(a.players[1].deadUntil).toBeLessThanOrEqual(0);
+    expect(a.shipCmd('b', 'patch')).toBe('held');
+    clearDeck(a, 0, false);
+    expect(a.ex.po()).toBe(PO.captured);
+    expect(a.players[1].hp).toBeGreaterThanOrEqual(KINGDOM.player.maxHp / 2);
+    const b = board();
+    tie(b, 1);
+    tie(b, 0);
+    b.step(DT);
+    expect(b.ex.captive()).toBe(true);
+    expect(b.pirates).toBeNull();
+    expect(b.ex.po()).toBe(0);
+    expect(restore(b.serialize()).ex.captive()).toBe(true);
+  });
+
+  it('отключился свободный напарник связанного - это плен, а не победа', () => {
+    const r = atSea('coop');
+    r.step(DT);
+    intro(r);
+    r.pirates!.startBoarding(2);
+    r.pirates!.tied.add(1);
+    r.setOnline('a', false);
+    r.step(DT);
+    expect(r.ex.captive()).toBe(true);
+  });
+});

@@ -104,6 +104,8 @@ export const DIVE_GEAR = {
   spears: { w: 3, i: 3 },
   spearsBatch: 10,
   spearsMax: 200,
+  /** Огненные стрелы против пиратов: цена связки и её размер. */
+  flames: { w: 3, l: 3 },
   /** Лебёдка: прибавка за одно действие, не чаще `winchMs`. */
   winchStep: 5,
   winchMs: 300,
