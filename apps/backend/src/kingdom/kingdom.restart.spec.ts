@@ -19,7 +19,7 @@ function roomAt(chapter: number, mode: 'coop' | 'solo' = 'coop') {
     r.addPlayer('b', 'B', 1);
     r.setOnline('b', true);
   }
-  r.ship.stage = 8;
+  r.ship.stage = 9;
   r.ship.launch = 2;
   (r.ship as unknown as { host: { touch(): void } }).host.touch();
   return r;
@@ -51,7 +51,7 @@ describe('Начать заново (глава 10.8, корабль постр�
     expect(r.nav.moored).toBe(true);
     expect([r.nav.x, r.nav.y]).toEqual([BERTH_X, BERTH_Y]);
     expect(r.ex.hold.every((n) => n === 3)).toBe(true);
-    expect(r.ship.stage).toBe(8);
+    expect(r.ship.stage).toBe(9);
     expect([...r.done]).toEqual(doneBefore);
     expect(JSON.stringify(r.rewardees)).toBe(rewardees);
     const sig = r.drainSignals();
@@ -102,7 +102,7 @@ describe('Начать заново (глава 10.8, корабль постр�
     r.restartCmd('a', 'ask', 'b');
     expect(r.chapter).toBe(31);
     expect([...r.done]).toEqual(done);
-    expect(r.ship.stage).toBe(8);
+    expect(r.ship.stage).toBe(9);
   });
 
   it('кооп: нужно согласие второго игрока; отказ и просроченный запрос ничего не меняют', () => {

@@ -224,7 +224,7 @@ describe('корабль в комнате: штурвал, палуба, син
     r.addPlayer('b', 'B', 1);
     r.setOnline('a', true);
     r.setOnline('b', true);
-    r.ship.stage = 8;
+    r.ship.stage = 9;
     r.ship.launch = 2;
     (r.ship as unknown as { host: { touch(): void } }).host.touch();
     return r;
@@ -440,7 +440,7 @@ describe('корабль в комнате: штурвал, палуба, син
     for (const id of [BIGPIER_SITE, SHIPYARD_SITE, SHIPSTORE_SITE]) (r as unknown as { finishBuild(i: number): void }).finishBuild(id);
     r.addPlayer('a', 'A', 0);
     r.setOnline('a', true);
-    r.ship.stage = 8;
+    r.ship.stage = 9;
     r.ship.launch = 2;
     (r.ship as unknown as { host: { touch(): void } }).host.touch();
     const p = r.players[0];
@@ -475,7 +475,7 @@ describe('корабль в комнате: штурвал, палуба, син
     for (const id of [BIGPIER_SITE, SHIPYARD_SITE, SHIPSTORE_SITE]) (r as unknown as { finishBuild(i: number): void }).finishBuild(id);
     r.addPlayer('a', 'A', 0);
     r.setOnline('a', true);
-    r.ship.stage = 8;
+    r.ship.stage = 9;
     r.ship.launch = 2;
     (r.ship as unknown as { host: { touch(): void } }).host.touch();
     const p = r.players[0];

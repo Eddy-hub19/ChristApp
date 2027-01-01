@@ -1424,9 +1424,6 @@ export class KingdomRoom {
   private shipHost(): ShipHost {
     return {
       yardReady: () => this.built(SHIPYARD_SITE) && this.built(SHIPSTORE_SITE),
-      spend: (need) => this.yard.spend(need),
-      have: (code) => this.yard.depotOf(code),
-      crew: () => this.crew.shipyard ?? 0,
       touch: () => {
         this.dirty = true;
         this.exDirty = true;
@@ -1439,6 +1436,30 @@ export class KingdomRoom {
     };
   }
   private shipSlipWas = 0;
+  /** Когда игрок (слот) сможет сдать следующий предмет на стройку корабля. */
+  private shipDropAt: number[] = [];
+
+  /** Стройка корабля: овечка в строительной зоне сдаёт из рюкзака по одному нужному предмету. Корабелы за игроков не достраивают. */
+  private stepShipSite(T: number) {
+    if (this.ship.done() || (this.chapter < 35 && !this.ship.touched())) return;
+    for (const p of this.players) {
+      const slot = this.slotIndex(p);
+      if (!p.online || p.deadUntil > 0 || p.boat || p.carry.length === 0 || T < (this.shipDropAt[slot] ?? 0) || !insideRects(p.x, p.y, [SHIP.site])) continue;
+      for (let k = p.carry.length - 1; k >= 0; k--) {
+        const code = p.carry[k];
+        const stage = this.ship.stage;
+        const i = (SHIP_CODES as readonly string[]).indexOf(code);
+        if (i < 0) continue;
+        const count = this.ship.delivered[i] + 1;
+        if (!this.ship.add(code)) continue;
+        p.carry.splice(k, 1);
+        this.shipDropAt[slot] = T + SHIP.dropMs;
+        this.posDirty = true;
+        this.emit('Bs', slot, code, stage, count);
+        break;
+      }
+    }
+  }
 
   private shipPersist(): PersistedShip | undefined {
     const s = this.ship.serialize();
@@ -1538,12 +1559,13 @@ export class KingdomRoom {
   }
 
   /** Состояние главы 10 для клиентов: вехи экспедиции и верфь (строка верфи только когда она есть). */
-  exView(): ({ y?: number[]; sh?: number[] } & ReturnType<Expedition['view']>) | undefined {
+  exView(): ({ y?: number[]; sh?: number[]; sd?: number[] } & ReturnType<Expedition['view']>) | undefined {
     const live = this.chapter >= 31 || this.ex.touched();
     if (!live) return undefined;
-    const v: { y?: number[]; sh?: number[] } & ReturnType<Expedition['view']> = this.ex.view();
+    const v: { y?: number[]; sh?: number[]; sd?: number[] } & ReturnType<Expedition['view']> = this.ex.view();
     if (this.chapter >= 33 || this.yard.touched()) v.y = this.yard.row();
     if (this.chapter >= 35 || this.ship.touched()) v.sh = this.ship.launch === 2 ? [...this.ship.row(), ...this.nav.row()] : this.ship.row();
+    if (v.sh && !this.ship.done()) v.sd = [...this.ship.delivered];
     return v;
   }
 
@@ -2588,7 +2610,8 @@ export class KingdomRoom {
     this.stepApoth(dt, T);
     this.stepSmelter(dt, T);
     this.yard.step(dt, T);
-    this.ship.step(dt, T);
+    this.ship.step(dt);
+    this.stepShipSite(T);
     this.stepRestartAsk();
     if (this.ship.launch === 2) this.stepNav(dt, T);
     if (this.chapter >= 38) this.ex.step(dt);
@@ -5425,8 +5448,6 @@ export class KingdomRoom {
         return def.type === 'apothecary' ? this.apothStore(a) : def.type === 'smelter' ? this.smeltStore() : 'bad';
       case 'L':
         return def.type === 'house' ? this.healResident(siteId, a, b) : 'bad';
-      case 'Sb':
-        return def.type === 'shipyard' ? this.shipCode(this.ship.start()) : 'bad';
       case 'Sl':
         return def.type === 'shipyard' ? this.shipCode(this.ship.launchNow()) : 'bad';
       case 'Yo':
@@ -9579,7 +9600,7 @@ export class KingdomRoom {
     for (let i = 0; i < this.shown.length; i++) {
       const r = this.shown[i];
       if (yardOn && !r.kid && r.job === SHIPWRIGHT_JOB && r.st === RES_OK) {
-        const W = shipwrightPos(r.id, swSlot++, T, hour, this.ship.building);
+        const W = shipwrightPos(r.id, swSlot++, T, hour, this.ship.touched() && !this.ship.done());
         this.shownX[i] = W.x;
         this.shownY[i] = W.y;
         this.shownIn[i] = W.o < 0.15;

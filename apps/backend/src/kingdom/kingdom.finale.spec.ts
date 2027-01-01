@@ -20,7 +20,7 @@ function roomAt(chapter: number, mode: 'coop' | 'solo' = 'coop') {
     r.addPlayer('b', 'B', 1);
     r.setOnline('b', true);
   }
-  r.ship.stage = 8;
+  r.ship.stage = 9;
   r.ship.launch = 2;
   (r.ship as unknown as { host: { touch(): void } }).host.touch();
   return r;
