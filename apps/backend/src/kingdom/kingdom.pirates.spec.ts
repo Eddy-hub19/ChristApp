@@ -1,4 +1,5 @@
-import { BAY, BIGPIER_SITE, KINGDOM, SHIPSTORE_SITE, SHIPYARD_SITE, SITES } from './kingdom.config';
+import { BAY, BIGPIER_SITE, ISLE, KINGDOM, SHIPSTORE_SITE, SHIPYARD_SITE, SITES } from './kingdom.config';
+import { interiorAt } from './kingdom.interior';
 import { DINGHY, MS, ROUTE_ZONES, SHIP, SHIP_CODES, TROPHY } from './kingdom.block2';
 import { PRODUCTION_CAMPAIGN } from './kingdom.campaign';
 import { PO, PQ, ROUTE } from './kingdom.expedition';
@@ -282,5 +283,36 @@ describe('пираты: побег из плена', () => {
     expect(r.players[0].x).toBeLessThan(PRISON.origin.x);
     run(r, 500);
     expect(r.players[0].deck).toBe(true);
+  });
+});
+
+describe('крушение главы 12 и корабли главы 11', () => {
+  it.each(['solo', 'coop'] as const)('(%s) с трофея и буксира все попадают на остров, трофей остаётся в сохранении, второй аварии нет', (mode) => {
+    const base = atSea(mode);
+    const r = restore({ ...base.serialize(), chapter: 41 });
+    const uids = mode === 'coop' ? ['a', 'b'] : ['a'];
+    uids.forEach((u) => r.setOnline(u, true));
+    r.testOpenSea();
+    const nav = (r as unknown as Any).nav;
+    Object.assign(r.ex as unknown as { pirate: unknown }, { pirate: { q: PQ.battle, o: PO.captured, c: false } });
+    Object.assign(nav, { moored: false, docking: null, x: -600, y: 4200 });
+    r.ship.trophy = { x: -400, y: 4200, h: 0, towed: true, home: false };
+    if (mode === 'coop') expect(r.shipCmd('b', 'trophy', 'man')).toBe('ok');
+    r.step(DT);
+    const storm = (r as unknown as { storm: { step: () => string } }).storm;
+    storm.step = () => 'crash';
+    r.step(DT);
+    r.step(DT);
+    expect(r.ex.has(ISLE.storm)).toBe(true);
+    expect(r.trophyCrew.size).toBe(0);
+    for (const p of r.players.slice(0, uids.length)) expect(interiorAt(p.x, p.y)).toBe(ISLE.zone);
+    const kept = { ...r.ship.trophy! };
+    expect(kept.towed).toBe(false);
+    run(r, 1000);
+    expect(r.ship.trophy).toMatchObject({ x: kept.x, y: kept.y, home: false });
+    const again = restore(r.serialize());
+    expect(again.ship.trophy).not.toBeNull();
+    expect(again.ship.launch).toBe(2);
+    expect(again.ex.has(ISLE.storm)).toBe(true);
   });
 });
