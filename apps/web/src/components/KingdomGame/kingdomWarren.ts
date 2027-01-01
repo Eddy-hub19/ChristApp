@@ -9,6 +9,7 @@ import type { MineLight } from "./kingdomMine";
 import { drawRabbit, type RabbitRole } from "./kingdomRabbitArt";
 import { drawGateHint, drawWarrenGate } from "./kingdomWarrenGate";
 import { drawGateItems, GATE } from "./kingdomMaze";
+import { drawBeamBoard, drawCarry, drawCompost, drawFan, drawMirror, drawMoonDial, drawRotBox, drawTorchHolder, drawTorchStand, drawValve, drawValveScheme, MIRRORS, TORCHES, VENT, type TrialRow } from "./kingdomTrials";
 
 type PFn = (x: number, y: number) => { X: number; Y: number };
 const mk = (x: number, y: number, margin: number, draw: Piece["draw"], dd = 0): Piece => ({ d: x + y + dd, x, y, ch: 51, terr: -1, margin, draw });
@@ -279,6 +280,45 @@ function marker(x: number, y: number, id: number, kind: string, seen: boolean): 
 
 const cache = new Map<string, Piece[]>();
 
+/** Предметы головоломок 54-58: стоят на своих местах из геометрии сервера и читают состояние каждый кадр. */
+function trialPieces(world: KingdomWorld, def: InteriorDef, opened: (s: number) => boolean, sees: (id: number) => boolean, out: Piece[]) {
+  type Draw = (c: CanvasRenderingContext2D, X: number, Y: number, z: number, t: TrialRow, now: number) => void;
+  const put = (at: readonly [number, number], draw: Draw, margin = 140, dd = 0) =>
+    out.push(mk(at[0], at[1], margin, ({ c, P, z, now, world: w }) => {
+      if (!w.trials) return;
+      const p = P(at[0], at[1]);
+      draw(c, p.X, p.Y, z, w.trials, now);
+    }, dd));
+  if (opened(3)) {
+    VENT.rot.forEach((p, n) => put(p, (c, X, Y, z, t, now) => {
+      if (!(t.rot & (1 << n)) && ![...t.hands.values()].some((h) => h.what === 1 && h.rot === n)) drawRotBox(c, X, Y, z, now);
+    }));
+    put(VENT.compost, (c, X, Y, z) => drawCompost(c, X, Y, z));
+    VENT.valves.forEach((p, i) => put(p, (c, X, Y, z, t) => drawValve(c, X, Y, z, t.valves[i])));
+    put([16275, 780], (c, X, Y, z) => drawValveScheme(c, X, Y - 70 * z, z), 160);
+    put(VENT.fan, (c, X, Y, z, _t, now) => drawFan(c, X, Y, z, sees(11), now), 170);
+  }
+  if (opened(5)) {
+    put(MIRRORS.dial, (c, X, Y, z, t) => drawMoonDial(c, X, Y, z, t.moon));
+    MIRRORS.spots.forEach((p, i) => put(p, (c, X, Y, z, t) => drawMirror(c, X, Y, z, !!(t.mirrors & (1 << i)))));
+    put([16920, 660], (c, X, Y, z, t) => drawBeamBoard(c, X, Y - 110 * z, z, t, sees), 240);
+  }
+  if (opened(6)) {
+    put(TORCHES.stand, (c, X, Y, z) => drawTorchStand(c, X, Y, z));
+    TORCHES.holders.forEach((p, i) => put(p, (c, X, Y, z, t, now) => drawTorchHolder(c, X, Y, z, !!(t.torches & (1 << i)), now)));
+  }
+  // ноша рисуется после всех, чтобы не пряталась за соседними предметами
+  const mid = def.sections[4].checkpoint;
+  out.push({ ...mk(mid.x, mid.y, 4000, ({ c, P, z, now, world: w }) => {
+    for (const pl of w.players) {
+      const h = pl?.online ? w.trials?.hands.get(pl.slot) : undefined;
+      if (!h) continue;
+      const p = P(pl.x, pl.y);
+      drawCarry(c, p.X, p.Y, z, h.what, now);
+    }
+  }), d: 1e7 });
+}
+
 export function warrenPieces(world: KingdomWorld, def: InteriorDef): Piece[] {
   const [open, seen] = world.zones[def.id] ?? [1, 0];
   const key = `${open}:${seen}`;
@@ -322,6 +362,7 @@ export function warrenPieces(world: KingdomWorld, def: InteriorDef): Piece[] {
     out.push({ ...mk(GATE.socket[0], GATE.socket[1], 520, ({ c, P, z, now, world: w }) => {
       if (w.warren) drawGateItems(c, P, z, w.warren, w.players, now);
     }), d: GATE.gears[2][0] + GATE.gears[2][1] });
+  trialPieces(world, def, opened, sees, out);
   out.sort((a, b) => a.d - b.d);
   cache.set(key, out);
   return out;

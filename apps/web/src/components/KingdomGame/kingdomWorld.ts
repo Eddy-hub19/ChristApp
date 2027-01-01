@@ -176,9 +176,10 @@ import { SHIP_CODES,
   PLAYER_BORDER,
 } from "./kingdomMap";
 import { parseWarren, warrenActions, type WarrenAction, type WarrenRow } from "./kingdomMaze";
+import { parseTrials, trialActions, type TrialAction, type TrialRow } from "./kingdomTrials";
 
 const WARREN_ZONE = 5;
-const WARREN_PUZZLE_POINTS: readonly number[] = [0, 3, 4, 5];
+const WARREN_PUZZLE_POINTS: readonly number[] = [0, 3, 4, 5, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 23];
 
 export { SOLID_RADIUS };
 
@@ -318,6 +319,8 @@ export interface ExState {
   sw?: number;
   /** Головоломки Варрена (kingdomMaze.ts). */
   wp?: number[];
+  /** Головоломки 54-58 (kingdomTrials.ts). */
+  wq?: number[];
 }
 
 /** Разобранное состояние корабля на стапеле. `at` - локальное время получения. */
@@ -2972,6 +2975,28 @@ export class KingdomWorld {
     return !!this.warren && this.you >= 0 && !!(this.warren.inside & (1 << this.you));
   }
 
+  trials: TrialRow | null = null;
+  /** Выбранный подозреваемый: второй кнопкой называют улику. */
+  accusePick = "";
+
+  get inRace(): boolean {
+    return !!this.trials && this.you >= 0 && !!(this.trials.inside & (1 << this.you));
+  }
+
+  trialButtons(): TrialAction[] {
+    const me = this.me;
+    const t = this.trials;
+    if (!t || !me || me.hp <= 0) return [];
+    if (!this.inRace && interiorAt(me.x, me.y) !== WARREN_ZONE) return [];
+    const def = INTERIORS[WARREN_ZONE];
+    const out = trialActions(t, this.you, me.x, me.y, (id) => this.pointSeen(WARREN_ZONE, id), (s) => this.zoneOpen(WARREN_ZONE, s), def.points[23], this.accusePick);
+    if (!out.some((a) => a.startsWith("evidence:"))) {
+      // отошёл от доски обвинения - выбор забыт
+      if (!out.some((a) => a.startsWith("suspect:"))) this.accusePick = "";
+    }
+    return out;
+  }
+
   warrenButtons(): WarrenAction[] {
     const me = this.me;
     const w = this.warren;
@@ -3014,9 +3039,11 @@ export class KingdomWorld {
       cp: m?.cp === 1 ? 1 : undefined,
       sw: m?.sw === 1 ? 1 : undefined,
       wp: Array.isArray(m?.wp) ? m!.wp : undefined,
+      wq: Array.isArray(m?.wq) ? m!.wq : undefined,
     };
     this.finaleAt = this.ex.fn === undefined ? null : now - this.ex.fn;
     this.warren = this.ex.wp ? parseWarren(this.ex.wp) : null;
+    this.trials = this.ex.wq ? parseTrials(this.ex.wq) : null;
     this.yard = parseYard(this.ex.y, now);
     const walkKey = (sh: ShipView) => (sh.stage >= 1 && sh.launch === 0 ? 1 : 0) + this.deckModeOf(sh) * 2;
     const keyWas = walkKey(this.ship);
@@ -3097,7 +3124,7 @@ export class KingdomWorld {
   zoneButton(): { kind: "enter" | "exit" | "inspect"; zone: number; point: number } | null {
     const p = this.me;
     if (!p || p.hp <= 0 || p.boat) return null;
-    if (this.inMaze) return null;
+    if (this.inMaze || this.inRace) return null;
     const here = interiorAt(p.x, p.y);
     const range = STORY_RANGES[here];
     const stranded = !!range && this.chapter >= range[0] && this.chapter <= range[1];
