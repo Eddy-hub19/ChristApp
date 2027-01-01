@@ -7,7 +7,8 @@ import { ell, flame, post, prism, poly, WOOD, type Piece } from "./kingdomFort";
 import type { KingdomWorld } from "./kingdomWorld";
 import type { MineLight } from "./kingdomMine";
 import { drawRabbit, type RabbitRole } from "./kingdomRabbitArt";
-import { drawWarrenGate } from "./kingdomWarrenGate";
+import { drawGateHint, drawWarrenGate } from "./kingdomWarrenGate";
+import { drawGateItems, GATE } from "./kingdomMaze";
 
 type PFn = (x: number, y: number) => { X: number; Y: number };
 const mk = (x: number, y: number, margin: number, draw: Piece["draw"], dd = 0): Piece => ({ d: x + y + dd, x, y, ch: 51, terr: -1, margin, draw });
@@ -129,7 +130,7 @@ function root(x: number, y: number, seed: number): Piece {
 function marker(x: number, y: number, id: number, kind: string, seen: boolean): Piece[] {
   const col = seen ? "#74dbc6" : "#f8ba62";
   const wood = { l: "#8a5a34", r: "#6b4526", t: "#a8743f", line: "rgba(40,24,10,0.3)" };
-  const body = mk(x, y, 110, ({ c, P, z, now }) => {
+  const body = mk(x, y, kind === "gate" ? 170 : 110, ({ c, P, z, now, world }) => {
     const p = P(x, y);
     const pulse = 0.5 + 0.5 * Math.sin(now / 420 + x);
     if (!seen) {
@@ -140,7 +141,8 @@ function marker(x: number, y: number, id: number, kind: string, seen: boolean): 
     }
     switch (kind) {
       case "gate":
-        drawWarrenGate(c, p.X, p.Y, z * 0.8, { gears: seen ? 3 : 0, lever: seen, wedged: false, open: seen ? 1 : 0 }, now);
+        drawWarrenGate(c, p.X, p.Y, z * 0.8, { gears: seen ? 3 : (world.warren?.installed ?? 0), open: seen ? 1 : 0 }, now);
+        if (!seen) drawGateHint(c, p.X + 100 * z, p.Y - 70 * z, z);
         break;
       case "lantern":
         post(c, P, z, x, y, 0, 40, 2.5, WOOD);
@@ -315,6 +317,11 @@ export function warrenPieces(world: KingdomWorld, def: InteriorDef): Piece[] {
     if (pt.kind === "table") (rab(-56, 30, 0), rab(56, 30, 1), rab(-30, -32, 2), rab(30, -32, 3));
     if (pt.kind === "stage" || pt.kind === "feast") (rab(-70, 34, 0, 1), rab(70, 34, 1, 1), rab(0, 44, 2, 1));
   }
+  // рычаг, клин, шестерни и ноша овечек: всегда поверх пола и самих овечек у брамы
+  if (!sees(0))
+    out.push({ ...mk(GATE.socket[0], GATE.socket[1], 520, ({ c, P, z, now, world: w }) => {
+      if (w.warren) drawGateItems(c, P, z, w.warren, w.players, now);
+    }), d: GATE.gears[2][0] + GATE.gears[2][1] });
   out.sort((a, b) => a.d - b.d);
   cache.set(key, out);
   return out;

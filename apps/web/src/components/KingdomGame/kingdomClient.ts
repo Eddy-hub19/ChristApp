@@ -377,6 +377,11 @@ export class KingdomClient {
     this.ship("storm", id);
   }
 
+  /** Брама и лабиринт Варрена (глава 13). */
+  warren(op: string) {
+    if (this.socket.connected && this.joined) this.socket.emit("zn", ["warren", op]);
+  }
+
   zoneInspect(point: number) {
     if (this.socket.connected && this.joined) this.socket.emit("zn", ["inspect", point]);
   }

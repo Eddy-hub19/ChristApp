@@ -1,19 +1,16 @@
-/** Брама Варрена (51): две створки в земляной арке, три шестерни на стене и рычаг. Состояние приходит снаружи, здесь только рисунок. */
+/** Брама Варрена (51): две створки в земляной арке и три шестерни на стене; рычаг стоит отдельно. Состояние приходит снаружи, здесь только рисунок. */
 import { TAU } from "./tutorial/intro/cinematic/iso";
 
 export interface GateState {
   /** Сколько шестерён на местах, 0..3. */
   gears: number;
-  /** Рычаг удерживают или заклинили. */
-  lever: boolean;
-  wedged: boolean;
   /** Насколько открыты створки, 0..1. */
   open: number;
 }
 
 const SLOTS = [[-66, -86, 17], [-66, -52, 13], [66, -74, 19]] as const;
 
-function gear(c: CanvasRenderingContext2D, x: number, y: number, r: number, a: number, color: string) {
+export function drawGear(c: CanvasRenderingContext2D, x: number, y: number, r: number, a: number, color: string) {
   c.fillStyle = color;
   c.beginPath();
   for (let i = 0; i < 20; i++) {
@@ -66,7 +63,7 @@ export function drawWarrenGate(c: CanvasRenderingContext2D, x: number, y: number
   // шестерни: крутятся, пока ворота движутся
   const moving = s.open > 0 && s.open < 1;
   SLOTS.forEach(([px, py, r], i) => {
-    if (i < s.gears) gear(c, ...P(px, py), r * z, moving ? (now / 300) * (i % 2 ? -1 : 1) : 0, "#c9a15a");
+    if (i < s.gears) drawGear(c, ...P(px, py), r * z, moving ? (now / 300) * (i % 2 ? -1 : 1) : 0, "#c9a15a");
     else {
       c.strokeStyle = "rgba(255,225,150,0.5)";
       c.setLineDash([3 * z, 3 * z]);
@@ -77,22 +74,37 @@ export function drawWarrenGate(c: CanvasRenderingContext2D, x: number, y: number
       c.setLineDash([]);
     }
   });
+}
+
+/** Порядок установки из надписи на створке: большая, малая, средняя. */
+export function drawGateHint(c: CanvasRenderingContext2D, x: number, y: number, z: number) {
+  c.fillStyle = "#e8dcb8";
+  c.fillRect(x - 40 * z, y - 12 * z, 80 * z, 24 * z);
+  [10, 6, 8].forEach((r, i) => drawGear(c, x + (i - 1) * 26 * z, y, r * z, 0, "#7a5a34"));
+}
+
+/** Рычаг пружины: опущен, пока его держат или заклинили. */
+export function drawGateLever(c: CanvasRenderingContext2D, x: number, y: number, z: number, down: boolean, wedged: boolean) {
+  const tip = [x + (down ? 20 : -14) * z, y - 34 * z] as const;
+  c.fillStyle = "#4d341e";
+  c.fillRect(x - 12 * z, y - 8 * z, 24 * z, 8 * z);
   c.strokeStyle = "#7a5a34";
   c.lineWidth = 5 * z;
   c.beginPath();
-  c.moveTo(...P(98, -10));
-  c.lineTo(...P(s.lever ? 116 : 84, -44));
+  c.moveTo(x, y - 6 * z);
+  c.lineTo(...tip);
   c.stroke();
   c.fillStyle = "#d8485c";
   c.beginPath();
-  c.arc(...P(s.lever ? 116 : 84, -46), 6 * z, 0, TAU);
+  c.arc(tip[0], tip[1], 6 * z, 0, TAU);
   c.fill();
-  if (s.wedged) {
+  if (wedged) {
     c.fillStyle = "#b98a4a";
     c.beginPath();
-    c.moveTo(...P(96, -4));
-    c.lineTo(...P(120, -4));
-    c.lineTo(...P(120, -20));
+    c.moveTo(x + 8 * z, y);
+    c.lineTo(x + 30 * z, y);
+    c.lineTo(x + 30 * z, y - 18 * z);
+    c.closePath();
     c.fill();
   }
 }
