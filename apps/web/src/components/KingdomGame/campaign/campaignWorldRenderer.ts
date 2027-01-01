@@ -34,6 +34,7 @@ import {
   NAV,
   PIER,
   PLAYER_RADIUS,
+  ISLE,
   RESIDENT_POS,
   RIVER,
   SITES,
