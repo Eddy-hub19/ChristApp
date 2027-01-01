@@ -39,9 +39,9 @@ describe("корабль: состояние и положение", () => {
   it("строка сервера разбирается, мусор безопасен", () => {
     const v = parseShip([3, 4000, 1, 0, 0, 100], 500);
     expect(v).toMatchObject({ stage: 3, p: 4000, building: true, launch: 0, rate: 1, at: 500 });
-    expect(parseShip([8, 0, 1, 1, 2000, 0], 10_000).launchAt).toBe(8000);
+    expect(parseShip([9, 0, 1, 1, 2000, 0], 10_000).launchAt).toBe(8000);
     const junk = parseShip([99, -5, 1, 7, NaN, -3] as number[], 0);
-    expect(junk.stage).toBe(8);
+    expect(junk.stage).toBe(9);
     expect(junk.building).toBe(false);
     expect(junk.launch).toBe(0);
     expect(junk.rate).toBe(0);
@@ -53,7 +53,7 @@ describe("корабль: состояние и положение", () => {
     expect(shipPlace(parseShip([0, 0, 1, 0, 0, 100], 0), 0)).toMatchObject({ stage: 0, water: 0, afloat: false });
     const slip = shipPlace(parseShip([4, 0, 0, 0, 0, 0], 0), 0)!;
     expect([slip.x, slip.y, slip.stage]).toEqual([SHIP.slip.cx, SHIP.slip.y0, 4]);
-    const launch = parseShip([8, 0, 0, 1, 0, 0], 1000);
+    const launch = parseShip([9, 0, 0, 1, 0, 0], 1000);
     const at = (ms: number) => shipPlace(launch, 1000 + ms)!;
     expect(at(0).y).toBe(SHIP.slip.y0);
     expect(at(2000).y).toBeGreaterThan(SHIP.slip.y0);
@@ -115,7 +115,7 @@ describe("палуба, трап и якорь", () => {
   });
 
   it("корабль на ходу: скорость только при спуске, у причала след отсутствует", () => {
-    const mk = (launch: 0 | 1 | 2, k: number) => ({ stage: 8, p: 0, building: false, launch, launchT: 0, launchAt: launch === 1 ? 0 : null, rate: 1, at: 0, _k: k, nav: emptyNavState(), navRow: null });
+    const mk = (launch: 0 | 1 | 2, k: number) => ({ stage: 9, sd: [0, 0, 0, 0], p: 0, building: false, launch, launchT: 0, launchAt: launch === 1 ? 0 : null, rate: 1, at: 0, _k: k, nav: emptyNavState(), navRow: null });
     expect(shipPlace(mk(2, 0), 0)?.speed).toBe(0);
     expect(shipPlace(mk(1, 0), SHIP.launchMs * 0.8)?.speed).toBeGreaterThan(0.05);
     expect(shipPlace(mk(1, 0), SHIP.launchMs * 1.2)?.speed).toBe(0);

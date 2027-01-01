@@ -148,7 +148,7 @@ export default function KingdomSeaChart({ world, known, target, route, nameOf, w
         caption(c, known[i] ? names[i] : "?", x, y + 34);
       });
     }
-    const ship = buildShipSprites(8, true, 2, false);
+    const ship = buildShipSprites(9, true, 2, false);
     put(c, ship.base, HOME[0] + 34, HOME[1] - 12, 0.13);
     put(c, ship.rig, HOME[0] + 34, HOME[1] - 12, 0.13);
     freeShipSprites(ship);

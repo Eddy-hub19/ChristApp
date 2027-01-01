@@ -172,13 +172,13 @@ export default function KingdomPerfHarness() {
         S.x += Math.cos(S.h) * v * dt;
         S.y += Math.sin(S.h) * v * dt;
         const row = [Math.round(S.x), Math.round(S.y), Math.round(S.h * 1000), Math.round(v * 10), Math.round(ww * 1000), 0, 100, 8, 0, 0];
-        w.ship = { stage: 8, p: 0, building: false, launch: 2, launchT: 0, launchAt: null, rate: 1, at: now, nav: emptyNavState(), navRow: row };
+        w.ship = { stage: 9, sd: [0, 0, 0, 0], p: 0, building: false, launch: 2, launchT: 0, launchAt: null, rate: 1, at: now, nav: emptyNavState(), navRow: row };
         w.ship.nav.moored = false;
         w.navTrack.reset(row);
         w.navTrack.at(0);
         if (w.me) { w.me.x = S.x; w.me.y = S.y; w.me.online = false; }
       } else if (devShip) {
-        w.ship = { stage: 8, p: 0, building: false, launch: 2, launchT: 0, launchAt: null, rate: 1, at: now, nav: emptyNavState(), navRow: null };
+        w.ship = { stage: 9, sd: [0, 0, 0, 0], p: 0, building: false, launch: 2, launchT: 0, launchAt: null, rate: 1, at: now, nav: emptyNavState(), navRow: null };
         if (w.me) {
           w.me.x = -225 + Math.sin(now / 1500) * 12;
           w.me.y = 2810 + Math.cos(now / 1500) * 30;
@@ -278,7 +278,7 @@ export default function KingdomPerfHarness() {
               w.residents = w.residents.filter((r) => r.job === SHIPWRIGHT_JOB);
               w.residentsRev++;
             }
-            if (opts.ship) w.ship = { stage: opts.ship.stage, p: 0, building: !!opts.ship.building, launch: opts.ship.launch ?? 0, launchT: 0, launchAt: opts.ship.launch === 1 ? t - (opts.ship.lk ?? 0) * SHIP.launchMs : null, rate: 1, at: t, nav: emptyNavState(), navRow: null };
+            if (opts.ship) w.ship = { stage: opts.ship.stage, sd: [0, 0, 0, 0], p: 0, building: !!opts.ship.building, launch: opts.ship.launch ?? 0, launchT: 0, launchAt: opts.ship.launch === 1 ? t - (opts.ship.lk ?? 0) * SHIP.launchMs : null, rate: 1, at: t, nav: emptyNavState(), navRow: null };
             if (nvo && nvS) {
               const dts = 16.6667 / 1000;
               nvS.h += (nvo.w ?? 0) * dts;
@@ -308,7 +308,7 @@ export default function KingdomPerfHarness() {
       /** Лист поворотов корабля: base + каюта + оснастка каждого номера на фоне воды (проверка геометрии и сортировки). */
       shipSheet(idxs: number[], cols = 4, sc = 0.55, bare = false): { url: string; ms: number[] } {
         const ms: number[] = [];
-        const sprs = idxs.map((i) => { const t = performance.now(); const sp = buildShipSprites(8, true, i); ms.push(performance.now() - t); return sp; });
+        const sprs = idxs.map((i) => { const t = performance.now(); const sp = buildShipSprites(9, true, i); ms.push(performance.now() - t); return sp; });
         const b0 = sprs[0].base;
         const cw = Math.ceil(b0.cv.width * sc), ch = Math.ceil(b0.cv.height * sc);
         const c = document.createElement("canvas");
@@ -419,7 +419,7 @@ export default function KingdomPerfHarness() {
         const y = over.yard;
         if (y) w.yard = { p: y.p ?? 0, ready: y.ready ?? [0, 0, 0, 0], depot: y.depot ?? [0, 0, 0, 0], queue: y.queue ?? [], at: t };
         const o = over.ship;
-        if (o) w.ship = { stage: o.stage, p: o.p ?? 0, building: !!o.building, launch: o.launch ?? 0, launchT: 0, launchAt: null, rate: o.rate ?? 1, at: t, nav: emptyNavState(), navRow: null };
+        if (o) w.ship = { stage: o.stage, sd: [0, 0, 0, 0], p: o.p ?? 0, building: !!o.building, launch: o.launch ?? 0, launchT: 0, launchAt: null, rate: o.rate ?? 1, at: t, nav: emptyNavState(), navRow: null };
         setPreview({ world: w, site });
         await new Promise((r) => setTimeout(r, 700));
       },
