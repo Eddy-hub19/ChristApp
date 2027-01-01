@@ -7096,7 +7096,7 @@
         "far": "Move closer to the bench"
       }
     },
-    "cine": { "collision": "The ship hits the reef! Cabin boy overboard!", "dive": "Anchor down. Something is down there…" },
+    "cine": { "pirates": "Sails on the horizon! Raccoon pirates!", "captured": "The ship is taken. We are locked in the hold.", "collision": "The ship hits the reef! Cabin boy overboard!", "dive": "Anchor down. Something is down there…" },
     "ship": {
       "dive": "Dive", "plunge": "Dive", "grab": "Grab", "tie": "Tie", "climb": "Climb aboard", "shoot": "Harpoon", "struggle": "Break free!", "surface": "Surface", "hook": "Hook the treasure", "winch": "Winch",
       "dinghyLower": "Lower the dinghy", "dinghyBoard": "Get in the dinghy", "dinghyLadder": "Climb the ladder", "dinghyHoist": "Hoist the dinghy",
