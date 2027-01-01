@@ -15,7 +15,7 @@ const hash = (i: number) => {
   return v - Math.floor(v);
 };
 
-function flame(c: CanvasRenderingContext2D, x: number, y: number, s: number, time: number, seed: number) {
+export function flame(c: CanvasRenderingContext2D, x: number, y: number, s: number, time: number, seed: number) {
   glow(c, x, y - s * 0.4, s * 2.2, "255,140,40", 0.4);
   for (let i = 0; i < 3; i++) {
     const h = s * (1.1 + 0.45 * Math.sin(time * 11 + seed + i * 2)) * (1 - i * 0.25);
@@ -37,7 +37,7 @@ function flame(c: CanvasRenderingContext2D, x: number, y: number, s: number, tim
 }
 
 /** Мордочка енота на флаге и парусе. */
-function badge(c: CanvasRenderingContext2D, x: number, y: number, r: number) {
+export function badge(c: CanvasRenderingContext2D, x: number, y: number, r: number) {
   c.fillStyle = "#d8dde0";
   c.beginPath();
   c.moveTo(x - r, y - r);
