@@ -1,18 +1,18 @@
 import { Festive, type FestiveView } from "./festive";
-import { BRANCH_SLOTS, DECOR_COST, GARLANDS, GIFTS, ORNAMENTS, SKI, SKI_GATE, SKI_GATES, SKI_ROUTES, SLED, SLED_BASES, SNOWMAN_PARTS, SNOW_MAX, TREE, TREE_COSTS, TREE_DONE, VALLEY, heightAt, inValley, winterBit, type WinterFeature } from "./config";
+import { BRANCH_SLOTS, DECOR_COST, ORNAMENTS, SKI, SKI_GATE, SKI_GATES, SKI_ROUTES, SLED, SLED_BASES, SNOWMAN_PARTS, SNOW_MAX, TREE, TREE_BRANCHES, TREE_COSTS, TREE_DONE, TREE_LADDER, TREE_TRIMMED, VALLEY, heightAt, inValley, winterBit, type WinterFeature } from "./config";
 
 export interface TreeState {
   stage: number;
   have: Record<string, number>;
   /** [уровень, место, вид игрушки]. */
   orn: number[][];
-  gar: number;
-  gifts: number[];
   litAt: number;
 }
 
 interface View {
   f: number;
+  /** Тронутые ели: [номер, осталось ударов]. */
+  x?: number[][];
   t: TreeState;
   d: number[][];
   m: number[][];
@@ -33,23 +33,22 @@ export interface Snowball {
   ms: number;
 }
 
-const EMPTY: View = { f: 0, t: { stage: 0, have: {}, orn: [], gar: 0, gifts: [], litAt: 0 }, d: [], m: [], s: [], p: [] };
+const EMPTY: View = { f: 0, t: { stage: 0, have: {}, orn: [], litAt: 0 }, d: [], m: [], s: [], p: [] };
 
-/** Шаг карточки ёлки (1..8) для каждого этапа сервера 0..10. */
-const STEP_OF_STAGE = [1, 2, 3, 4, 4, 5, 5, 6, 6, 7, 8];
-export const TREE_STEPS = 8;
-
-/** Что осталось сделать на текущем этапе и общий прогресс стройки. */
+/** Что осталось сдать на текущую часть и общий прогресс стройки. */
 export function treeCard(t: TreeState) {
-  const needs: [string, number, number][] = [];
-  if (t.stage < TREE_COSTS.length) for (const [code, need] of Object.entries(TREE_COSTS[t.stage])) needs.push([code, t.have[code] ?? 0, need]);
-  else if (t.stage <= 6) needs.push(["toys", t.orn.filter((o) => o[0] === t.stage - 4).length, BRANCH_SLOTS[t.stage - 4]]);
-  else if (t.stage === 7) needs.push(["garlands", t.gar, GARLANDS]);
-  else if (t.stage === 8) needs.push(["gifts", t.gifts.length, GIFTS]);
-  else if (t.stage === 9) needs.push(["star", 0, 1]);
+  const needs: [string, number, number][] = Object.entries(TREE_COSTS[t.stage] ?? {}).map(([code, need]) => [code, t.have[code] ?? 0, need]);
   const need = needs.reduce((n, q) => n + q[2], 0);
   const part = need ? needs.reduce((n, q) => n + Math.min(q[1], q[2]), 0) / need : 0;
-  return { stage: t.stage, step: STEP_OF_STAGE[t.stage] ?? 1, percent: Math.round((Math.min(TREE_DONE, t.stage + part) / TREE_DONE) * 100), needs };
+  return { stage: t.stage, step: Math.min(TREE_DONE, t.stage + 1), part, percent: Math.round((Math.min(TREE_DONE, t.stage + part) / TREE_DONE) * 100), needs };
+}
+
+/** Порция ресурса, летящая от овечки к стройке. */
+export interface Flight {
+  x: number;
+  y: number;
+  code: string;
+  born: number;
 }
 
 /** Зимнее состояние клиента: то, что прислал сервер, и местные анимации. */
@@ -63,6 +62,9 @@ export class WinterClient {
   sleds: number[][] = [];
   players: number[][] = [];
   balls: Snowball[] = [];
+  flights: Flight[] = [];
+  /** Подписи таблички над стройкой: название части по этапу и ресурсов (их даёт интерфейс на своём языке). */
+  sign: { title: (stage: number) => string; res: (code: string) => string } | null = null;
   /** Где снежки только что разлетелись. */
   splashes: { x: number; y: number; born: number }[] = [];
   /** Когда овечка слепила снежок, по слотам. */
@@ -89,6 +91,19 @@ export class WinterClient {
   /** Куда ведёт стрелка «Показать на карте»; гаснет на месте или по времени. */
   nav: { x: number; y: number; born: number } | null = null;
 
+  /** Тронутые топором ели: номер -> сколько ударов осталось (0 - пень). */
+  firs = new Map<number, number>();
+  /** Когда по ели ударили и когда она начала падать: для анимации. */
+  firHit = new Map<number, number>();
+  firFell = new Map<number, number>();
+
+  /** Удар по ели от сервера; `left` 0 - срублена. */
+  fir(i: number, left: number, now: number) {
+    this.firs.set(i, left);
+    this.firHit.set(i, now);
+    if (left === 0) this.firFell.set(i, now);
+  }
+
   on(f: WinterFeature): boolean {
     return (this.flags & winterBit(f)) !== 0;
   }
@@ -98,6 +113,7 @@ export class WinterClient {
     const before = this.players;
     this.festive.apply(v as FestiveView, now);
     this.flags = v.f;
+    this.firs = new Map((v.x ?? []).map(([i, left]) => [i, left]));
     this.tree = v.t;
     this.decor = v.d;
     for (const m of v.m) if (m[3] > (this.men.find((q) => q[0] === m[0])?.[3] ?? m[3])) this.grownAt.set(m[0], now);
@@ -112,6 +128,11 @@ export class WinterClient {
       if (q[1] === 3) this.runAt[i] = now - q[2];
     });
     this.sleds = v.s;
+  }
+
+  /** Сервер забрал из рюкзака `n` единиц: они летят к стройке по одной. */
+  feed(x: number, y: number, code: string, n: number, now: number) {
+    for (let i = 0; i < Math.min(n, 5); i++) this.flights.push({ x, y, code, born: now + i * 70 });
   }
 
   level(slot: number): number {
@@ -210,14 +231,12 @@ export class WinterClient {
     const atTree = level > 0 || near(TREE.x, TREE.y, TREE.reach);
     const atLadder = near(TREE.ladder[0], TREE.ladder[1], TREE.ladderReach);
     const tree = this.on("tree");
-    const top = t.stage >= 9 ? 3 : 2;
     const sled = this.sledOf(slot);
     const free: number[] = [];
-    // игрушки можно вешать, как только стоит ель; на верхние ветви ведёт лестница
-    const trimming = t.stage >= 2 && t.stage <= 6;
-    const room = (l: number) => t.orn.filter((o) => o[0] === l).length < BRANCH_SLOTS[l];
-    if (held === 1 && trimming && level <= 2) for (let i = 0; i < BRANCH_SLOTS[level]; i++) if (!t.orn.some((o) => o[0] === level && o[1] === i)) free.push(i);
-    if (held === 3 && t.stage === 8 && !level) for (let i = 0; i < GIFTS; i++) if (!t.gifts.includes(i)) free.push(i);
+    // игрушки по желанию: на построенные ветви, пока ель не убрана целиком; на верхние ведёт лестница
+    const trimming = t.stage >= TREE_BRANCHES && t.stage < TREE_TRIMMED;
+    const room = (l: number) => t.stage >= TREE_BRANCHES + l && (!l || t.stage >= TREE_LADDER) && t.orn.filter((o) => o[0] === l).length < BRANCH_SLOTS[l];
+    if (held === 1 && trimming && level <= 2 && t.stage >= TREE_BRANCHES + level) for (let i = 0; i < BRANCH_SLOTS[level]; i++) if (!t.orn.some((o) => o[0] === level && o[1] === i)) free.push(i);
     const snow = this.players[slot]?.[4] ?? 0;
     const man = this.men.find((m) => m[3] < SNOWMAN_PARTS && near(m[1], m[2], 120));
     const mine = this.building(slot);
@@ -226,15 +245,12 @@ export class WinterClient {
       stage: t.stage,
       card: tree ? treeCard(t) : null,
       valleyFeature: this.on("valley"),
-      build: tree && atTree && t.stage < TREE_COSTS.length ? Object.entries(TREE_COSTS[t.stage]).map(([code, need]) => [code, t.have[code] ?? 0, need] as const) : null,
       held,
       variant,
       slots: tree && atTree ? free : [],
-      garland: tree && atTree && held === 2 && t.gar === level,
-      star: tree && atTree && held === 4 && level === 3,
-      take: tree && atTree && !level && !held && (trimming ? room(0) || (t.stage >= 3 && (room(1) || room(2))) : t.stage >= 7 && t.stage < TREE_DONE),
+      take: tree && atTree && !level && !held && trimming && (room(0) || room(1) || room(2)),
       atTree: tree && atTree,
-      up: tree && t.stage >= 3 && level < top && (level > 0 || (atLadder && sled < 0)),
+      up: tree && t.stage >= TREE_LADDER && level < 2 && (level > 0 || (atLadder && sled < 0)),
       down: level > 0,
       hand: tree && !!held && !level && atLadder && !!partner && this.level(partner.slot) > 0 && !this.held(partner.slot)[0],
       replay: t.stage >= TREE_DONE && near(TREE.x, TREE.y, TREE.reach),

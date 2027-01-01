@@ -1,3 +1,4 @@
+import { FIRS } from './kingdom.firs';
 /**
  * Зимний сезон в комнате королевства: большая ёлка, лестница, Снежная долина, сани, лыжи, снеговики, снежки и украшения.
  * Координаты и размеры повторяет клиент (winter/config.ts). Прогресс (`PersistedWinter`) переживает выключение сезона.
@@ -37,13 +38,21 @@ export const TREE = { x: 1090, y: 1000, reach: 180, ladder: [1166, 986] as const
 /** Праздничная площадь вокруг ели: центр города между складом, рынком и ратушей, свободный во всех королевствах. */
 export const PLAZA_R = 135;
 export const inPlaza = (x: number, y: number, pad = 0) => Math.hypot(x - TREE.x, y - TREE.y) < PLAZA_R + pad;
-/** Ресурсы первых четырёх этапов: основание, ель, лестница, игрушки. */
-export const TREE_COSTS: readonly Readonly<Record<string, number>>[] = [{ s: 20, w: 10 }, { w: 40 }, { w: 30, i: 6 }, { w: 15, s: 10, i: 8, f: 6 }];
+/**
+ * Ресурсы каждой части ели по порядку: основание, низ и верх ствола, три яруса веток, верхушка, лестница, украшения, звезда.
+ * `stage` - сколько частей уже построено.
+ */
+export const TREE_COSTS: readonly Readonly<Record<string, number>>[] = [
+  { s: 20, w: 10 }, { w: 8 }, { w: 8 }, { w: 8 }, { w: 6 }, { w: 6 }, { w: 4 }, { w: 30, i: 6 }, { w: 15, s: 10, i: 8, f: 6 }, { i: 4, f: 4 },
+];
 export const BRANCH_SLOTS = [6, 5, 4] as const;
-export const GARLANDS = 3;
-export const GIFTS = 5;
-/** Этапы: 0..3 стройка, 4..6 игрушки (нижние, средние, верхние ветки), 7 гирлянды, 8 подарки, 9 звезда, 10 готово. */
-export const TREE_DONE = 10;
+export const TREE_DONE = TREE_COSTS.length;
+/** Сколько частей должно стоять, чтобы были нижние ветви, лестница и всё убранство. */
+export const TREE_BRANCHES = 4;
+export const TREE_LADDER = 8;
+export const TREE_TRIMMED = 9;
+/** Сдача ресурсов с платформы: порция за раз, пауза между порциями и пауза на достройку части. */
+export const FEED = { chunk: 5, everyMs: 350, buildMs: 1400 } as const;
 export const ORNAMENTS = 24; // 4 формы по 6 цветов
 export const DECOR_COST = [4, 2, 6, 3, 3] as const; // гирлянда, венок, ёлочка, подарки, фонарь: дерево
 export const DECOR_MAX = 60;
@@ -55,11 +64,22 @@ export const PART_MS = 1400;
 /** Дальность броска, ширина попадания и помощь прицелу (радианы). */
 export const THROW = { range: 340, width: 46, aim: 0.35, cooldownMs: 900 } as const;
 
-export type HeldKind = 0 | 1 | 2 | 3 | 4; // пусто, игрушка, гирлянда, подарок, звезда
+export type HeldKind = 0 | 1; // пусто, игрушка
+
+export interface Tree {
+  /** Версия набора этапов: без неё это старое сохранение. */
+  v: 2;
+  stage: number;
+  have: Record<string, number>;
+  orn: number[][];
+  litAt: number;
+}
 
 export interface PersistedWinter extends FestiveSaved {
-  tree?: { stage: number; have: Record<string, number>; orn: number[][]; gar: number; gifts: number[]; litAt: number };
+  tree?: Omit<Tree, 'v'> & { v?: number };
   decor?: number[][];
+  /** Тронутые ели: [номер, осталось ударов, мс до отрастания]. */
+  firs?: number[][];
   men?: number[][];
   rec?: Record<string, number>;
   /** Рекорды лыжных трасс: `трасса:uid` -> мс. */
@@ -87,8 +107,10 @@ export interface WinterHost extends FestiveRoomHost {
   move: (slot: number, x: number, y: number) => void;
   emit: (...e: (string | number)[]) => void;
   dirty: () => void;
-  /** Сколько ресурса есть в рюкзаке и доступном складе. */
-  available: (slot: number, code: string) => number;
+  /** Сколько ресурса лежит в рюкзаке. */
+  carried: (slot: number, code: string) => number;
+  /** Забрать из рюкзака (не из склада). */
+  unload: (slot: number, code: string, n: number) => void;
   spend: (slot: number, cost: [string, number][]) => boolean;
   /** Можно ли поставить украшение (не дорога, не здание, не ресурс, не сюжетный объект). */
   spotOk: (x: number, y: number) => boolean;
@@ -197,7 +219,25 @@ export function heightAt(x: number, y: number): number {
 }
 
 const near = (p: { x: number; y: number }, x: number, y: number, r: number) => Math.hypot(p.x - x, p.y - y) <= r;
-const emptyTree = () => ({ stage: 0, have: {} as Record<string, number>, orn: [] as number[][], gar: 0, gifts: [] as number[], litAt: 0 });
+const emptyTree = (): Tree => ({ v: 2, stage: 0, have: {}, orn: [], litAt: 0 });
+
+/**
+ * Старые этапы (0 основание, 1 ель, 2 лестница, 3 игрушки, 4..9 украшение, 10 готово) -> части.
+ * Построенное и сданное остаётся: дерево на ель раскладывается по стволу и веткам.
+ */
+function migrateTree(t: NonNullable<PersistedWinter['tree']>): Tree {
+  const old = Math.max(0, t.stage | 0);
+  const out: Tree = { v: 2, stage: t.v === 2 ? Math.min(TREE_DONE, old) : [0, 1, 7, TREE_LADDER, 9, 9, 9, 9, 9, 9, TREE_DONE][Math.min(10, old)], have: { ...t.have }, orn: (t.orn ?? []).map((o) => [...o]), litAt: t.litAt || 0 };
+  if (t.v === 2) return out;
+  if (old === 1) {
+    let wood = t.have?.w ?? 0;
+    while (out.stage < 7 && wood >= TREE_COSTS[out.stage].w) wood -= TREE_COSTS[out.stage++].w;
+    out.have = wood > 0 ? { w: wood } : {};
+  } else if (old >= 4) out.have = {};
+  return out;
+}
+/** Радиус ствола ели на единицу размера: сквозь стоящую ель не пройти. */
+export const FIR_TRUNK = 13;
 
 export class Winter {
   flags = 0;
@@ -205,8 +245,13 @@ export class Winter {
   decor: number[][] = [];
   men: number[][] = [];
   records: Record<string, number> = {};
+  /** Тронутые топором ели: сколько ударов осталось и когда отрастёт. Целых в списке нет. */
+  private firs = new Map<number, { left: number; at: number }>();
   skiRecords: Record<string, number> = {};
   private next = 1;
+  /** Когда слот сдаст следующую порцию и когда стройка примет новые ресурсы. */
+  private feedAt: number[] = [];
+  private buildAt = 0;
   /** Накопленное время работы над снеговиком, по его id. */
   private work = new Map<number, number>();
   private status = new Map<string, Status>();
@@ -244,12 +289,12 @@ export class Winter {
 
   load(saved: PersistedWinter | undefined) {
     if (!saved) return;
-    const t = saved.tree;
-    if (t) this.tree = { stage: Math.max(0, Math.min(TREE_DONE, t.stage | 0)), have: { ...t.have }, orn: (t.orn ?? []).map((o) => [...o]), gar: t.gar | 0, gifts: [...(t.gifts ?? [])], litAt: t.litAt || 0 };
+    if (saved.tree) this.tree = migrateTree(saved.tree);
     this.decor = (saved.decor ?? []).map((d) => [...d]);
     this.men = (saved.men ?? []).map((d) => [...d]).filter((m) => m[3] > 0);
     this.records = { ...saved.rec };
     this.skiRecords = { ...saved.ski };
+    for (const [i, left, ms] of saved.firs ?? []) if (FIRS[i]) this.firs.set(i, { left: Math.max(0, left | 0), at: this.host.time() + Math.max(1, ms) });
     this.festive.load(saved);
     // то, что стояло там, где теперь ярмарка, отодвигаем от прилавков
     for (const [list, i] of [[this.decor, 2], [this.men, 1]] as const)
@@ -269,13 +314,14 @@ export class Winter {
     const t = this.tree;
     const used = t.stage > 0 || Object.keys(t.have).length > 0;
     const festive = this.festive.serialize();
-    if (!used && !this.decor.length && !this.men.length && !Object.keys(this.records).length && !Object.keys(this.skiRecords).length && !Object.keys(festive).length) return undefined;
+    if (!used && !this.firs.size && !this.decor.length && !this.men.length && !Object.keys(this.records).length && !Object.keys(this.skiRecords).length && !Object.keys(festive).length) return undefined;
     return {
-      tree: used ? { stage: t.stage, have: { ...t.have }, orn: t.orn.map((o) => [...o]), gar: t.gar, gifts: [...t.gifts], litAt: t.litAt } : undefined,
+      tree: used ? { v: t.v, stage: t.stage, have: { ...t.have }, orn: t.orn.map((o) => [...o]), litAt: t.litAt } : undefined,
       decor: this.decor.length ? this.decor.map((d) => [...d]) : undefined,
       men: this.men.length ? this.men.map((d) => [...d]) : undefined,
       rec: Object.keys(this.records).length ? { ...this.records } : undefined,
       ski: Object.keys(this.skiRecords).length ? { ...this.skiRecords } : undefined,
+      firs: this.firs.size ? [...this.firs].map(([i, q]) => [i, q.left, Math.max(1, Math.round(q.at - this.host.time()))]) : undefined,
       next: this.next,
       ...festive,
     };
@@ -302,7 +348,7 @@ export class Winter {
         ...SKI_ROUTES.map((_, r) => this.skiRecords[`${r}:${p.uid}`] ?? 0),
       ];
     });
-    return { f: this.flags, t: this.tree, d: this.decor, m: this.men, s: this.sleds.map((q) => [q.rider, q.phase, q.phase === 3 ? Math.round(this.host.time() - q.at) : 0]), p: players, ...this.festive.view() };
+    return { f: this.flags, x: [...this.firs].map(([i, q]) => [i, q.left]), t: this.tree, d: this.decor, m: this.men, s: this.sleds.map((q) => [q.rider, q.phase, q.phase === 3 ? Math.round(this.host.time() - q.at) : 0]), p: players, ...this.festive.view() };
   }
 
   private changed(save = true) {
@@ -514,7 +560,79 @@ export class Winter {
     return 'ok';
   }
 
+  /** Овечка на платформе сама отдаёт из рюкзака то, чего не хватает текущей части. */
+  private feed() {
+    const t = this.tree;
+    const now = this.host.time();
+    if (!this.on('tree') || now < this.buildAt) return;
+    for (let i = 0; i < this.host.count() && t.stage < TREE_DONE; i++) {
+      const p = this.host.player(i)!;
+      if (!p.online || !p.free || this.holds(i) || now < (this.feedAt[i] ?? 0) || !near(p, TREE.x, TREE.y, PLAZA_R)) continue;
+      const cost = Object.entries(TREE_COSTS[t.stage]);
+      for (const [code, need] of cost) {
+        const n = Math.min(FEED.chunk, need - (t.have[code] ?? 0), this.host.carried(i, code));
+        if (n <= 0) continue;
+        this.host.unload(i, code, n);
+        t.have[code] = (t.have[code] ?? 0) + n;
+        this.feedAt[i] = now + FEED.everyMs;
+        this.host.emit('Xt', i, code, n);
+        const built = cost.every(([c, m]) => (t.have[c] ?? 0) >= m);
+        if (built) this.advance(i);
+        this.changed();
+        if (built) return;
+        break;
+      }
+    }
+  }
+
+  /** Ближайшая стоящая ель в пределах удара топором; -1 - рядом нет. */
+  firNear(x: number, y: number, range: number): number {
+    let best = -1;
+    let bestD = range;
+    for (let i = 0; i < FIRS.length; i++) {
+      const [fx, fy, size] = FIRS[i];
+      if (Math.abs(fx - x) > range + 40 || Math.abs(fy - y) > range + 40 || this.firs.get(i)?.left === 0) continue;
+      const d = Math.hypot(fx - x, fy - y) - (FIR_TRUNK * size) / 100;
+      if (d < bestD) [bestD, best] = [d, i];
+    }
+    return best;
+  }
+
+  /** Удар по ели: запас и срок отрастания те же, что у деревьев королевства. */
+  chop(slot: number, i: number, hits: number, regrowMs: number) {
+    const q = this.firs.get(i) ?? { left: hits, at: 0 };
+    q.left = Math.max(0, q.left - 1);
+    q.at = this.host.time() + regrowMs;
+    this.firs.set(i, q);
+    this.host.emit('Xh', slot, i, q.left);
+    this.changed();
+  }
+
+  /** Вытолкнуть точку из стволов стоящих елей. */
+  firPush(x: number, y: number): [number, number] {
+    for (let i = 0; i < FIRS.length; i++) {
+      const [fx, fy, size] = FIRS[i];
+      const r = (FIR_TRUNK * size) / 100;
+      if (Math.abs(fx - x) >= r || Math.abs(fy - y) >= r || this.firs.get(i)?.left === 0) continue;
+      const d = Math.hypot(x - fx, y - fy) || 1;
+      if (d < r) [x, y] = [fx + ((x - fx) / d) * r, fy + ((y - fy) / d) * r];
+    }
+    return [x, y];
+  }
+
+  private regrow() {
+    let grown = false;
+    for (const [i, q] of this.firs) {
+      if (this.host.time() < q.at) continue;
+      this.firs.delete(i);
+      grown = true;
+    }
+    if (grown) this.changed();
+  }
+
   step(dt: number) {
+    this.regrow();
+    this.feed();
     this.build(dt);
     this.runs();
     this.festive.step(dt);
@@ -576,9 +694,8 @@ export class Winter {
     if (!p || !p.online || typeof op !== 'string') return 'bad';
     const n = typeof arg === 'number' && Number.isInteger(arg) ? arg : -1;
     switch (op) {
-      case 'give': return this.give(slot, p);
       case 'take': return this.take(p, n);
-      case 'put': return this.put(slot, p, n);
+      case 'put': return this.put(p, n);
       case 'drop': return this.drop(p);
       case 'climb': return this.climb(slot, p, n);
       case 'hand': return this.hand(slot, p);
@@ -596,77 +713,41 @@ export class Winter {
     }
   }
 
-  private give(slot: number, p: WinterPlayer): WinterResult {
+  private advance(slot: number) {
     const t = this.tree;
-    if (!this.on('tree') || t.stage >= TREE_COSTS.length || !p.free) return 'bad';
-    if (!near(p, TREE.x, TREE.y, TREE.reach)) return 'far';
-    const cost: [string, number][] = [];
-    for (const [code, need] of Object.entries(TREE_COSTS[t.stage])) {
-      const n = Math.min(need - (t.have[code] ?? 0), this.host.available(slot, code));
-      if (n > 0) cost.push([code, n]);
-    }
-    if (!cost.length || !this.host.spend(slot, cost)) return 'poor';
-    for (const [code, n] of cost) t.have[code] = (t.have[code] ?? 0) + n;
-    if (Object.entries(TREE_COSTS[t.stage]).every(([code, need]) => (t.have[code] ?? 0) >= need)) this.advance();
-    this.changed();
-    return 'ok';
+    t.stage++;
+    t.have = {};
+    this.buildAt = this.host.time() + FEED.buildMs;
+    this.host.emit('Xd', t.stage);
+    if (t.stage < TREE_DONE) return;
+    t.litAt = this.host.wallNow();
+    this.host.emit('Xc', slot);
   }
 
-  private full(level: number) {
-    return this.tree.orn.filter((o) => o[0] === level).length >= BRANCH_SLOTS[level];
-  }
-
-  private advance() {
-    this.tree.stage++;
-    this.tree.have = {};
-    this.host.emit('Xd', this.tree.stage);
-    // ветки, украшенные заранее, засчитываются сразу
-    if (this.tree.stage >= 4 && this.tree.stage <= 6 && this.full(this.tree.stage - 4)) this.advance();
-  }
-
+  /** Игрушки - по желанию: вешаются на построенные ветви, пока ель не убрана целиком. */
   private take(p: WinterPlayer, variant: number): WinterResult {
     const t = this.tree;
     const s = this.st(p.uid);
-    if (!this.on('tree') || !p.free || s.level > 0 || t.stage < 2 || t.stage >= TREE_DONE) return 'bad';
+    if (!this.on('tree') || !p.free || s.level > 0 || t.stage < TREE_BRANCHES || t.stage >= TREE_TRIMMED) return 'bad';
     if (!near(p, TREE.x, TREE.y, TREE.reach)) return 'far';
     if (s.held) return 'held';
-    // игрушки вешают, как только стоит ель; остальное - по своим этапам
-    const kind: HeldKind = t.stage <= 6 ? 1 : t.stage === 7 ? 2 : t.stage === 8 ? 3 : 4;
-    s.held = kind;
+    s.held = 1;
     s.hold = false;
     s.variant = Math.max(0, Math.min(ORNAMENTS - 1, variant));
     this.changed(false);
     return 'ok';
   }
 
-  private put(slot: number, p: WinterPlayer, place: number): WinterResult {
+  private put(p: WinterPlayer, place: number): WinterResult {
     const t = this.tree;
     const s = this.st(p.uid);
     if (!this.on('tree') || !s.held) return 'bad';
     if (!s.level && !near(p, TREE.x, TREE.y, TREE.reach)) return 'far';
-    if (s.held === 1) {
-      const level = s.level;
-      if (t.stage < 2 || t.stage > 6 || level > 2) return 'closed';
-      if (place < 0 || place >= BRANCH_SLOTS[level]) return 'bad';
-      if (t.orn.some((o) => o[0] === level && o[1] === place)) return 'busy';
-      t.orn.push([level, place, s.variant]);
-      if (t.stage >= 4 && this.full(t.stage - 4)) this.advance();
-    } else if (s.held === 2) {
-      // гирлянды идут снизу вверх: каждая со своей ступени
-      if (t.stage !== 7 || s.level !== t.gar) return 'closed';
-      if (++t.gar >= GARLANDS) this.advance();
-    } else if (s.held === 3) {
-      if (t.stage !== 8 || s.level !== 0) return 'closed';
-      if (place < 0 || place >= GIFTS) return 'bad';
-      if (t.gifts.includes(place)) return 'busy';
-      t.gifts.push(place);
-      if (t.gifts.length >= GIFTS) this.advance();
-    } else {
-      if (t.stage !== 9 || s.level !== 3) return 'closed';
-      this.advance();
-      t.litAt = this.host.wallNow();
-      this.host.emit('Xc', slot);
-    }
+    const level = s.level;
+    if (level > 2 || t.stage < TREE_BRANCHES + level || t.stage >= TREE_TRIMMED) return 'closed';
+    if (place < 0 || place >= BRANCH_SLOTS[level]) return 'bad';
+    if (t.orn.some((o) => o[0] === level && o[1] === place)) return 'busy';
+    t.orn.push([level, place, s.variant]);
     s.held = 0;
     this.changed();
     return 'ok';
@@ -683,14 +764,13 @@ export class Winter {
   private climb(slot: number, p: WinterPlayer, dir: number): WinterResult {
     const s = this.st(p.uid);
     if (dir !== 1 && dir !== -1) return 'bad';
-    if (!this.on('tree') || this.tree.stage < 3) return 'closed';
+    if (!this.on('tree') || this.tree.stage < TREE_LADDER) return 'closed';
     if (!s.level) {
       if (dir < 0 || !p.free || s.ski || this.sledOf(slot) >= 0 || this.festive.sleigh.involved(slot)) return 'bad';
       if (!near(p, TREE.ladder[0], TREE.ladder[1], TREE.ladderReach)) return 'far';
     }
-    const top = this.tree.stage >= 9 ? 3 : 2;
     const level = s.level + dir;
-    if (level < 0 || level > top) return 'bad';
+    if (level < 0 || level > 2) return 'bad';
     s.level = level;
     s.hold = false;
     this.host.move(slot, TREE.ladder[0], TREE.ladder[1]);

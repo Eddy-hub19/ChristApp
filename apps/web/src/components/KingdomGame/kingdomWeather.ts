@@ -49,12 +49,14 @@ export class KingdomWeatherFx {
       c.fillStyle = `rgba(34,53,89,${shade})`;
       c.fillRect(0, 0, width, height);
     }
-    const flash = flashes ? lightningStrength(clock - w.lightningAt) : 0;
+    // зимой дождя и молний нет
+    const winter = w.winter.on("look");
+    const flash = flashes && !winter ? lightningStrength(clock - w.lightningAt) : 0;
     if (flash > 0.002) {
       c.fillStyle = `rgba(153,176,225,${flash * 0.115})`;
       c.fillRect(0, 0, width, height);
     }
-    return rainStrength(w.weather, clock);
+    return winter ? 0 : rainStrength(w.weather, clock);
   }
 
   rain(c: CanvasRenderingContext2D, w: KingdomWorld, now: number, width: number, height: number, quality: GraphicsQuality,

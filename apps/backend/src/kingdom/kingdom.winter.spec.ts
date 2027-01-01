@@ -1,6 +1,6 @@
 import { KingdomRoom } from './kingdom.room';
 import { seasonFlags, parseSeason, winterBit, WINTER_FEATURES } from './kingdom.season';
-import { BRANCH_SLOTS, GIFTS, SLED_BASES, TREE, TREE_COSTS, TREE_DONE, VALLEY_HOME } from './kingdom.winter';
+import { BRANCH_SLOTS, SLED_BASES, TREE, TREE_COSTS, TREE_DONE, TREE_LADDER, VALLEY_HOME } from './kingdom.winter';
 
 const ALL = WINTER_FEATURES.reduce((m, f) => m | winterBit(f), 0);
 
@@ -19,13 +19,14 @@ const at = (r: KingdomRoom, i: number, x: number, y: number) => {
 };
 const act = (r: KingdomRoom, op: string, arg?: number, uid = 'a') => r.winterAct(uid, op, arg);
 
-function buildTree(r: KingdomRoom) {
-  at(r, 0, TREE.x, TREE.y + 100);
-  for (const cost of TREE_COSTS) {
-    r.players[0].carry = Object.entries(cost).flatMap(([c, n]) => Array<string>(n).fill(c));
-    expect(act(r, 'give')).toBe('ok');
+/** Стоим на платформе с полным рюкзаком, пока не построится `parts` частей. */
+function buildTree(r: KingdomRoom, parts = TREE_LADDER) {
+  for (let stage = r.winter.tree.stage; stage < parts; stage++) {
+    at(r, 0, TREE.x, TREE.y + 100);
+    r.players[0].carry = Object.entries(TREE_COSTS[stage]).flatMap(([c, n]) => Array<string>(n).fill(c));
+    for (let i = 0; i < 100 && r.winter.tree.stage === stage; i++) r.step(100);
   }
-  expect(r.winter.tree.stage).toBe(4);
+  expect(r.winter.tree.stage).toBe(parts);
 }
 
 describe('зимний сезон', () => {
@@ -37,45 +38,19 @@ describe('зимний сезон', () => {
     expect(seasonFlags({ ...s, enabled: false }, Date.parse('2026-12-31T00:00:00Z'))).toBe(0);
   });
 
-  it('ёлку можно достроить и украсить в одиночку', () => {
+  it('ёлка строится с платформы и украшается по желанию', () => {
     const r = setup();
     r.setOnline('b', false);
     buildTree(r);
-    const take = () => {
+    BRANCH_SLOTS.forEach((_, level) => {
       at(r, 0, TREE.x, TREE.y + 100);
       expect(act(r, 'take', 3)).toBe('ok');
-    };
-    const up = (n: number) => {
       at(r, 0, TREE.ladder[0], TREE.ladder[1]);
-      for (let i = 0; i < n; i++) expect(act(r, 'climb', 1)).toBe('ok');
-    };
-    const down = (n: number) => {
-      for (let i = 0; i < n; i++) expect(act(r, 'climb', -1)).toBe('ok');
-    };
-    BRANCH_SLOTS.forEach((slots, level) => {
-      for (let slot = 0; slot < slots; slot++) {
-        take();
-        if (level) up(level);
-        expect(act(r, 'put', slot)).toBe('ok');
-        if (level) down(level);
-      }
+      for (let i = 0; i < level; i++) expect(act(r, 'climb', 1)).toBe('ok');
+      expect(act(r, 'put', 0)).toBe('ok');
+      for (let i = 0; i < level; i++) expect(act(r, 'climb', -1)).toBe('ok');
     });
-    for (let g = 0; g < 3; g++) {
-      take();
-      if (g) up(g);
-      expect(act(r, 'put')).toBe('ok');
-      if (g) down(g);
-    }
-    for (let i = 0; i < GIFTS; i++) {
-      take();
-      expect(act(r, 'put', i)).toBe('ok');
-    }
-    take();
-    up(2);
-    expect(act(r, 'put')).toBe('closed'); // звезда - только с верхушки
-    expect(act(r, 'climb', 1)).toBe('ok');
-    expect(act(r, 'put')).toBe('ok');
-    expect(r.winter.tree.stage).toBe(TREE_DONE);
+    buildTree(r, TREE_DONE);
   });
 
   it('выключение сезона не теряет прогресс и возвращает игрока из долины', () => {
@@ -85,7 +60,7 @@ describe('зимний сезон', () => {
     r.setSeason(0);
     expect([r.players[0].x, r.players[0].y]).toEqual([...VALLEY_HOME]);
     const back = KingdomRoom.restore(r.serialize(), () => 0.5);
-    expect(back.winter.tree.stage).toBe(4);
+    expect(back.winter.tree.stage).toBe(TREE_LADDER);
   });
 
   it('сани не занимаются дважды и освобождаются при отключении', () => {

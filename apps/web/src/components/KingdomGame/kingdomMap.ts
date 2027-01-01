@@ -399,7 +399,6 @@ export const CHAPTERS: readonly ChapterDef[] = [
   {
     id: 27,
     goals: [
-      { kind: "clue", id: 20 },
       { kind: "explore", zone: 0 },
       { kind: "beast", id: 2 },
       { kind: "build", site: 20 },
@@ -3126,8 +3125,22 @@ export const fullMasks = (def: InteriorDef): ZoneState => [(1 << def.sections.le
 const floorOf = (s: InteriorDef["sections"][number]): readonly Rect[] => (s.gates ? [...s.walk, ...s.gates.map((g) => g.rect)] : s.walk);
 /** Зона, в которой лежит точка (-1 - снаружи). */
 export function interiorAt(x: number, y: number): number {
-  for (const d of INTERIORS) for (const s of d.sections) for (const r of floorOf(s)) if (x >= r.x0 - ZONE_MARGIN && x <= r.x1 + ZONE_MARGIN && y >= r.y0 - ZONE_MARGIN && y <= r.y1 + ZONE_MARGIN) return d.id;
+  // вызывается много раз за кадр, а почти всегда - снаружи: сначала общая рамка всех зон, без перебора и выделения памяти
+  const zones = (zoneFloors ??= buildZoneFloors());
+  if (x < zones.x0 || x > zones.x1 || y < zones.y0 || y > zones.y1) return -1;
+  for (const [id, r] of zones.list) if (x >= r.x0 - ZONE_MARGIN && x <= r.x1 + ZONE_MARGIN && y >= r.y0 - ZONE_MARGIN && y <= r.y1 + ZONE_MARGIN) return id;
   return -1;
+}
+let zoneFloors: (Rect & { list: readonly (readonly [number, Rect])[] }) | null = null;
+function buildZoneFloors() {
+  const list = INTERIORS.flatMap((d) => d.sections.flatMap((s) => floorOf(s).map((r) => [d.id, r] as const)));
+  return {
+    list,
+    x0: Math.min(...list.map(([, r]) => r.x0)) - ZONE_MARGIN,
+    x1: Math.max(...list.map(([, r]) => r.x1)) + ZONE_MARGIN,
+    y0: Math.min(...list.map(([, r]) => r.y0)) - ZONE_MARGIN,
+    y1: Math.max(...list.map(([, r]) => r.y1)) + ZONE_MARGIN,
+  };
 }
 export function interiorWalk(chapter: number, zones: readonly (readonly number[])[]): Rect[] {
   const out: Rect[] = [];

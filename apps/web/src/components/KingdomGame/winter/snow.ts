@@ -194,11 +194,14 @@ const TRACK_LIFE = 14_000;
 /** Лыжня держится дольше и потому тянется длинным следом. */
 const SKI_LIFE = 34_000;
 const TRACKS = 1600;
+/** Ступени таяния следа. */
+const FADES = 8;
 
 /** Следы на снегу: кольцевой буфер, следы разных игроков не выделяют память на каждом шаге. */
 export class Tracks {
   private ring: Track[] = [];
   private next = 0;
+  private paths: Path2D[] = [];
   private last: ({ x: number; y: number; side: number } | undefined)[] = [];
 
   step(slot: number, x: number, y: number, kind: 0 | 1 | 2, now: number) {
@@ -223,20 +226,18 @@ export class Tracks {
 
   draw(c: CanvasRenderingContext2D, pt: (x: number, y: number) => { X: number; Y: number }, z: number, W: number, H: number, now: number) {
     c.lineCap = "round";
+    // следы одного вида и одной степени таяния рисуются одним путём: вместо сотен stroke() за кадр - десяток-другой
+    const paths = this.paths;
     for (const q of this.ring) {
       const age = now - q.born;
       const life = q.kind === 1 ? SKI_LIFE : TRACK_LIFE;
       if (age > life) continue;
       const a = pt(q.x, q.y);
       if (a.X < -20 || a.Y < -20 || a.X > W + 20 || a.Y > H + 20) continue;
-      const alpha = 0.55 * (1 - age / life);
-      c.strokeStyle = `rgba(122,160,204,${alpha.toFixed(2)})`;
+      const path = (paths[q.kind * FADES + Math.min(FADES - 1, Math.floor((age / life) * FADES))] ??= new Path2D());
       if (!q.kind) {
-        c.lineWidth = 4 * z;
-        c.beginPath();
-        c.moveTo(a.X, a.Y);
-        c.lineTo(a.X + 0.1, a.Y);
-        c.stroke();
+        path.moveTo(a.X, a.Y);
+        path.lineTo(a.X + 0.1, a.Y);
         continue;
       }
       const len = q.kind === 1 ? 19 : 14;
@@ -245,14 +246,19 @@ export class Tracks {
       const s = pt(q.x - Math.sin(q.ang) * gap, q.y + Math.cos(q.ang) * gap);
       const ox = s.X - a.X;
       const oy = s.Y - a.Y;
-      c.lineWidth = (q.kind === 1 ? 2.4 : 3) * z;
-      c.beginPath();
-      c.moveTo(a.X + ox, a.Y + oy);
-      c.lineTo(b.X + ox, b.Y + oy);
-      c.moveTo(a.X - ox, a.Y - oy);
-      c.lineTo(b.X - ox, b.Y - oy);
-      c.stroke();
+      path.moveTo(a.X + ox, a.Y + oy);
+      path.lineTo(b.X + ox, b.Y + oy);
+      path.moveTo(a.X - ox, a.Y - oy);
+      path.lineTo(b.X - ox, b.Y - oy);
     }
+    paths.forEach((path, i) => {
+      const kind = Math.floor(i / FADES);
+      const alpha = 0.55 * (1 - ((i % FADES) + 0.5) / FADES);
+      c.strokeStyle = `rgba(122,160,204,${alpha.toFixed(2)})`;
+      c.lineWidth = (kind === 0 ? 4 : kind === 1 ? 2.4 : 3) * z;
+      c.stroke(path);
+    });
+    paths.length = 0;
   }
 }
 

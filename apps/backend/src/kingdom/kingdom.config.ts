@@ -550,7 +550,6 @@ export const CHAPTERS: readonly ChapterDef[] = [
   {
     id: 27,
     goals: [
-      { kind: 'clue', id: 20 },
       { kind: 'explore', zone: 0 },
       { kind: 'beast', id: 2 },
       { kind: 'build', site: 20 },

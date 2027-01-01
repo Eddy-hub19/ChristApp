@@ -1253,9 +1253,14 @@ export class KingdomRoom {
       dirty: () => {
         this.dirty = true;
       },
-      available: (slot, code) => {
+      carried: (slot, code) => this.players[slot]?.carry.filter((c) => c === code).length ?? 0,
+      unload: (slot, code, n) => {
         const p = this.players[slot];
-        return p ? p.carry.filter((c) => c === code).length + (this.storeFor(p)[code] ?? 0) : 0;
+        if (!p) return;
+        let left = n;
+        p.carry = p.carry.filter((c) => c !== code || left-- <= 0);
+        this.dirty = true;
+        this.posDirty = true;
       },
       spend: (slot, cost) => !!this.players[slot] && this.spend(this.players[slot], cost),
       spotOk: (x, y) => this.benchSpotOk(x, y),
@@ -2542,7 +2547,9 @@ export class KingdomRoom {
     this.spawnAlpha(T);
     this.stepTrap(T, this.players.filter((p) => p.online));
     this.stepBoats(dt);
-    for (const b of this.birds.step(T, this.players.filter((p) => p.online), isNightHour(this.hour()))) this.emit('Pt', b.id, b.x, b.y, b.vx, b.vy);
+    // зимой птиц на карте нет: ни стай, ни орла (уже летящие доживают свой вылет)
+    if (!this.winter.on('look'))
+      for (const b of this.birds.step(T, this.players.filter((p) => p.online), isNightHour(this.hour()))) this.emit('Pt', b.id, b.x, b.y, b.vx, b.vy);
     this.stepArrows(dt, T);
     this.stepFeathers(T);
     this.stepLoot(T);
@@ -2802,6 +2809,10 @@ export class KingdomRoom {
         } else this.pullIn(p);
       }
     }
+    if (this.winter.on('valley') && inValley(p.x, p.y)) {
+      const [nx, ny] = this.winter.firPush(p.x, p.y);
+      if ((nx !== p.x || ny !== p.y) && insideRects(nx, ny, this.walk)) [p.x, p.y] = [nx, ny];
+    }
     if (stunned) return;
     this.autoGather(p, T);
     this.autoDeliver(p, T);
@@ -3060,6 +3071,19 @@ export class KingdomRoom {
     if (T < p.gatherAt) return 'cooldown';
     if (this.hitSecretObject(p, T)) return 'ok';
     if (p.carry.length >= this.capacity()) return 'cap';
+    // ели Снежной долины: тот же топор, тот же темп и то же дерево в рюкзак
+    if (this.winter.on('valley') && inValley(p.x, p.y)) {
+      const fir = this.winter.firNear(p.x, p.y, C.gatherRange);
+      if (fir >= 0) {
+        p.gatherAt = T + this.gatherMs('tree');
+        p.carry.push('w');
+        this.bump('w');
+        this.dirty = true;
+        this.posDirty = true;
+        this.winter.chop(this.slotIndex(p), fir, nodeMax('tree'), regenOf('tree'));
+        return 'ok';
+      }
+    }
     let best = -1;
     let bestD: number = C.gatherRange;
     const nodes = this.map.nodes;
@@ -4753,7 +4777,7 @@ export class KingdomRoom {
   private stepEagle(dt: number, T: number) {
     const e = this.eagle;
     if (!e) {
-      if (this.chapter < RAID.fromChapter || this.siegeLive || this.onExpedition() || !this.players.some((p) => p.online)) {
+      if (this.winter.on('look') || this.chapter < RAID.fromChapter || this.siegeLive || this.onExpedition() || !this.players.some((p) => p.online)) {
         this.eagleAt = 0;
         return;
       }

@@ -1,10 +1,10 @@
 /** Зимние предметы мира: ель, лестница, украшения, снеговики, сани, долина. Всё рисуется кодом в стиле игры. */
 import { ISO_X, ISO_Y } from "../kingdomMap";
-import type { Layer } from "../kingdomSprites";
-import { BRANCH_SLOTS, ROUTE_COLORS, SKI_LINES, TRACK_LENGTH, VALLEY, heightAt, trackAt } from "./config";
+import { CABIN_CHIMNEY, CABIN_WINDOWS, cabinSprite, type Layer, type Sprite } from "../kingdomSprites";
+import { BRANCH_SLOTS, GARLANDS, GIFTS, ORNAMENTS, ROUTE_COLORS, SKI_LINES, TRACK_LENGTH, TREE_DONE, TREE_LADDER, VALLEY, heightAt, trackAt } from "./config";
 import { BRIDGES, DRIFTS, EXTRAS, FOREST, PATHS, ROCKS, streamX, type ExtraKind } from "./resort";
 import { noise } from "./snow";
-import type { TreeState } from "./state";
+import { treeCard, type TreeState } from "./state";
 
 const TAU = Math.PI * 2;
 type C = CanvasRenderingContext2D;
@@ -73,6 +73,28 @@ export function ornament(c: C, x: number, y: number, r: number, variant: number)
   c.fillRect(x - r * 0.22, y - r * 1.45, r * 0.44, r * 0.4);
 }
 
+/** Значок ресурса: бревно (w), камень (s), слиток (i), яблоко (f). */
+export function resource(c: C, x: number, y: number, r: number, code: string, turn: number) {
+  c.save();
+  c.translate(x, y);
+  c.rotate(turn);
+  if (code === "w") {
+    line(c, [-r, 0, r * 0.7, 0], "#8a5f3b", r * 1.1);
+    ell(c, r * 0.7, 0, r * 0.35, r * 0.55, "#d9ad74");
+  } else if (code === "s") {
+    poly(c, [-r, r * 0.4, -r * 0.6, -r * 0.6, r * 0.3, -r * 0.85, r, 0, r * 0.6, r * 0.7], "#9aa3ae");
+    poly(c, [-r * 0.6, -r * 0.6, r * 0.3, -r * 0.85, r * 0.1, -r * 0.1], "#c6cdd6");
+  } else if (code === "i") {
+    poly(c, [-r, r * 0.5, -r * 0.6, -r * 0.4, r * 0.6, -r * 0.4, r, r * 0.5], "#7f8b9a");
+    poly(c, [-r * 0.6, -r * 0.4, -r * 0.35, -r * 0.65, r * 0.35, -r * 0.65, r * 0.6, -r * 0.4], "#dfe6ee");
+  } else {
+    ell(c, 0, r * 0.1, r * 0.8, r * 0.75, "#e2574c");
+    ell(c, -r * 0.25, -r * 0.15, r * 0.22, r * 0.2, "rgba(255,255,255,0.6)");
+    line(c, [0, -r * 0.6, r * 0.2, -r], "#5c7a32", r * 0.22);
+  }
+  c.restore();
+}
+
 export function star(c: C, x: number, y: number, r: number) {
   c.fillStyle = "#ffd54a";
   c.strokeStyle = "#e09a1f";
@@ -117,56 +139,98 @@ export function branchSpot(level: number, slot: number): [number, number] {
 }
 const giftSpot = (i: number): [number, number] => [(i - 2) * 30, 34 - Math.abs(i - 2) * 6];
 
-function needles(g: C) {
-  // ярусы снизу вверх: каждый со своей тенью и снегом по зубцам
-  const tiers: [number, number, number][] = [[32, 112, 78], [68, 94, 76], [108, 76, 72], [150, 58, 62], [188, 40, 56]];
-  // ствол с корнями: светлый бок слева, тёмный справа
-  poly(g, [-26, 8, -16, -2, -13, -44, 13, -44, 16, -2, 26, 8, 9, 5, 0, 10, -9, 5], "#6b472b");
-  poly(g, [-26, 8, -16, -2, -13, -44, -3, -44, -5, 6, -9, 5], "#9a6d47");
-  poly(g, [6, -44, 13, -44, 16, -2, 26, 8, 8, 4], "#4c311d");
-  for (const [x, y] of [[-8, -6], [2, -16], [-2, 2], [9, -2]]) line(g, [x, y, x + 1, y - 11], "#4c311d", 1.6);
-  tiers.forEach(([h, w, tall], t) => {
-    const teeth = 9 - t;
-    const shape = (dy: number, color: string, k = 1) => {
-      g.fillStyle = color;
-      g.beginPath();
-      g.moveTo(0, -h - tall);
-      g.quadraticCurveTo(w * 0.35 * k, -h - tall * 0.45, w * k, -h + dy);
-      for (let i = teeth; i > 0; i--) {
-        const x = -w * k + (2 * w * k * (i - 0.5)) / teeth;
-        g.quadraticCurveTo(x + (w * k) / teeth / 2, -h + dy - 3, x, -h + dy + 9);
-        g.quadraticCurveTo(x - (w * k) / teeth / 2, -h + dy - 3, -w * k + (2 * w * k * (i - 1)) / teeth, -h + dy);
-      }
-      g.quadraticCurveTo(-w * 0.35 * k, -h - tall * 0.45, 0, -h - tall);
-      g.fill();
-    };
-    shape(12, "rgba(6,28,20,0.34)", 0.94); // тень яруса на ветвях под ним
-    shape(3, "#1d5138");
-    shape(-2, "#2a7049", 0.95);
-    // объём: свет слева, тень справа - только внутри яруса
-    const side = g.createLinearGradient(-w, 0, w, 0);
-    side.addColorStop(0, "rgba(190,240,200,0.2)");
-    side.addColorStop(0.5, "rgba(0,0,0,0)");
-    side.addColorStop(1, "rgba(3,20,26,0.42)");
-    g.save();
-    g.clip();
-    g.fillStyle = side;
-    g.fillRect(-w, -h - tall, w * 2, tall + 14);
-    g.restore();
-    g.save();
-    g.globalAlpha = 0.45;
-    shape(-14, "#3b8a57", 0.66);
-    g.restore();
-    for (let i = 0; i < teeth; i++) {
-      const x = -w + (2 * w * (i + 0.5)) / teeth;
-      ell(g, x * 0.92, -h + 1, (w / teeth) * 0.62, 4.5, "#eef7ff");
-    }
-    ell(g, 0, -h - tall + 14, 9 + w * 0.08, 5, "#f7fbff");
-  });
+const clamp01 = (n: number) => Math.max(0, Math.min(1, n));
+const ease = (n: number) => 1 - (1 - n) * (1 - n);
+
+/** Ствол с корнями: светлый бок слева, тёмный справа. Растёт снизу вверх до высоты `top`. */
+function trunk(g: C, top: number) {
+  if (top <= 0) return;
+  g.save();
+  g.beginPath();
+  g.rect(-40, -top, 80, top + 14);
+  g.clip();
+  poly(g, [-26, 8, -16, -2, -13, -44, -10, -110, -4, -215, 4, -215, 10, -110, 13, -44, 16, -2, 26, 8, 9, 5, 0, 10, -9, 5], "#6b472b");
+  poly(g, [-26, 8, -16, -2, -13, -44, -10, -110, -4, -215, -1, -215, -3, -44, -5, 6, -9, 5], "#9a6d47");
+  poly(g, [4, -215, 10, -110, 13, -44, 16, -2, 26, 8, 8, 4, 5, -44, 3, -110, 1, -215], "#4c311d");
+  for (const [x, y] of [[-8, -6], [2, -16], [-2, 2], [9, -2], [-4, -74], [3, -128], [-2, -172]]) line(g, [x, y, x + 1, y - 11], "#4c311d", 1.6);
+  g.restore();
+  // свежий спил, пока ствол не достроен
+  if (top < 215) ell(g, 0, -top, top < 110 ? 13 - top * 0.03 : Math.max(4, 16 - top * 0.056), 3.5, "#d9ad74");
 }
 
-/** До установки ели: её пунктирный силуэт со звездой, а рядом материалы или готовая опора. */
-function site(g: C, stage: number) {
+// ярусы снизу вверх: высота, ширина, рост
+const TIERS: [number, number, number][] = [[32, 112, 78], [68, 94, 76], [108, 76, 72], [150, 58, 62], [188, 40, 56]];
+/** Какие ярусы входят в нижние, средние, верхние ветви и верхушку. */
+const TIER_GROUPS = [[0, 1], [2], [3], [4]];
+
+/** Один ярус веток со своей тенью и снегом по зубцам; `q` 0..1 - насколько он разросся. */
+function tier(g: C, t: number, q: number) {
+  if (q <= 0) return;
+  const [h, w, tall] = TIERS[t];
+  const teeth = 9 - t;
+  g.save();
+  g.translate(0, -h);
+  g.scale(0.3 + 0.7 * ease(q), 0.5 + 0.5 * ease(q));
+  g.translate(0, h);
+  g.globalAlpha = Math.min(1, q * 1.6);
+  const shape = (dy: number, color: string, k = 1) => {
+    g.fillStyle = color;
+    g.beginPath();
+    g.moveTo(0, -h - tall);
+    g.quadraticCurveTo(w * 0.35 * k, -h - tall * 0.45, w * k, -h + dy);
+    for (let i = teeth; i > 0; i--) {
+      const x = -w * k + (2 * w * k * (i - 0.5)) / teeth;
+      g.quadraticCurveTo(x + (w * k) / teeth / 2, -h + dy - 3, x, -h + dy + 9);
+      g.quadraticCurveTo(x - (w * k) / teeth / 2, -h + dy - 3, -w * k + (2 * w * k * (i - 1)) / teeth, -h + dy);
+    }
+    g.quadraticCurveTo(-w * 0.35 * k, -h - tall * 0.45, 0, -h - tall);
+    g.fill();
+  };
+  shape(12, "rgba(6,28,20,0.34)", 0.94); // тень яруса на ветвях под ним
+  shape(3, "#1d5138");
+  shape(-2, "#2a7049", 0.95);
+  // объём: свет слева, тень справа - только внутри яруса
+  const side = g.createLinearGradient(-w, 0, w, 0);
+  side.addColorStop(0, "rgba(190,240,200,0.2)");
+  side.addColorStop(0.5, "rgba(0,0,0,0)");
+  side.addColorStop(1, "rgba(3,20,26,0.42)");
+  g.save();
+  g.clip();
+  g.fillStyle = side;
+  g.fillRect(-w, -h - tall, w * 2, tall + 14);
+  g.restore();
+  g.save();
+  g.globalAlpha *= 0.45;
+  shape(-14, "#3b8a57", 0.66);
+  g.restore();
+  for (let i = 0; i < teeth; i++) {
+    const x = -w + (2 * w * (i + 0.5)) / teeth;
+    ell(g, x * 0.92, -h + 1, (w / teeth) * 0.62, 4.5, "#eef7ff");
+  }
+  ell(g, 0, -h - tall + 14, 9 + w * 0.08, 5, "#f7fbff");
+  g.restore();
+}
+
+/** Деревянное основание: крестовина с железным обручем. */
+function base(g: C, k: number) {
+  if (k <= 0) return;
+  const q = ease(clamp01(k / 0.7));
+  for (const [ax, ay, bx, by] of [[-44, 10, 44, -14], [-44, -14, 44, 10]]) {
+    const mx = (ax + bx) / 2, my = (ay + by) / 2;
+    const p = [mx + (ax - mx) * q, my + (ay - my) * q, mx + (bx - mx) * q, my + (by - my) * q];
+    line(g, p, "#6d4527", 15);
+    line(g, [p[0], p[1] - 3, p[2], p[3] - 3], "#a9764a", 8);
+  }
+  const up = clamp01((k - 0.6) / 0.4);
+  if (up <= 0) return;
+  const top = -2 - 22 * up;
+  poly(g, [-17, -2, 17, -2, 14, top, -14, top], "#8a5b34");
+  ell(g, 0, top, 14, 6, "#4b4f55");
+  ell(g, 0, top, 8, 3.4, "#2b2018");
+}
+
+/** Пока ветвей нет: пунктирный силуэт будущей ели со звездой и сложенные материалы. */
+function silhouette(g: C, materials: boolean) {
   g.save();
   g.setLineDash([7, 6]);
   g.lineWidth = 2.5;
@@ -187,22 +251,7 @@ function site(g: C, stage: number) {
   g.globalAlpha = 0.75;
   star(g, 0, -TREE_H - 10, 17);
   g.restore();
-  if (stage >= 1) {
-    // деревянное основание: крестовина с железным обручем
-    for (const [ax, ay, bx, by] of [[-44, 10, 44, -14], [-44, -14, 44, 10]]) {
-      line(g, [ax, ay, bx, by], "#6d4527", 15);
-      line(g, [ax, ay - 3, bx, by - 3], "#a9764a", 8);
-    }
-    poly(g, [-17, -2, 17, -2, 14, -24, -14, -24], "#8a5b34");
-    ell(g, 0, -24, 14, 6, "#4b4f55");
-    ell(g, 0, -24, 8, 3.4, "#2b2018");
-    // ель уже привезли: лежит рядом и ждёт установки
-    line(g, [-92, 34, -30, 34], "#7a5434", 8);
-    poly(g, [-86, 34, -34, 14, -34, 54], "#1d5138");
-    poly(g, [-112, 34, -68, 20, -68, 48], "#2a7049");
-    ell(g, -72, 24, 14, 4, "#eef7ff");
-    return;
-  }
+  if (!materials) return;
   // брёвна и камень для основания
   for (const [x, y] of [[-62, 18], [-40, 25], [-51, 8]]) {
     line(g, [x - 20, y, x + 16, y], "#8a5f3b", 11);
@@ -215,57 +264,125 @@ function site(g: C, stage: number) {
   }
 }
 
-/** Неподвижная часть ели: перерисовывается только когда меняется стройка или украшения. */
+/** Гирлянда на ярусе: рисуется слева направо на долю `q`. */
+function garland(g: C, i: number, q: number) {
+  if (q <= 0) return;
+  const h = BRANCH_H[i] - 24;
+  const w = halfAt(h) * 0.94;
+  g.strokeStyle = "#e8c66a";
+  g.lineWidth = 2.4;
+  g.beginPath();
+  for (let k = 0; k <= 20; k++) {
+    const u = (k / 20) * q;
+    const x = (u * 2 - 1) * w;
+    const y = (1 - u) * (1 - u) * (-h - 8) + 2 * u * (1 - u) * (-h + 26) + u * u * (-h - 20);
+    g[k ? "lineTo" : "moveTo"](x, y);
+  }
+  g.stroke();
+}
+
+/** Сколько гирлянд уже висит при прогрессе стройки `p`. */
+export const garlandsAt = (p: number) => Math.floor(clamp01(p - TREE_LADDER) * GARLANDS + 0.001);
+
+function tree(g: C, p: number, orn: number[][]) {
+  const part = (i: number) => clamp01(p - i);
+  if (p < 3) silhouette(g, p < 1);
+  base(g, part(0));
+  trunk(g, 110 * part(1) + 105 * part(2));
+  TIER_GROUPS.forEach((group, i) => group.forEach((t, j) => tier(g, t, clamp01(part(3 + i) * group.length - j))));
+  // доски будущей лестницы
+  if (p >= 7 && p < TREE_LADDER) for (let i = 0; i < 4; i++) line(g, [64, 26 - i * 5, 108, 12 - i * 5], i % 2 ? "#a87a4c" : "#8a5f3b", 4);
+  // убранство: на местах без своих игрушек появляются готовые
+  const trim = part(TREE_LADDER);
+  let n = 0;
+  BRANCH_SLOTS.forEach((slots, level) => {
+    for (let slot = 0; slot < slots; slot++, n++) {
+      const own = orn.find((o) => o[0] === level && o[1] === slot);
+      if (!own && trim * 15 <= n) continue;
+      const [x, y] = branchSpot(level, slot);
+      line(g, [x, y - 9, x, y - 14], "#d8c48a", 1.2);
+      ornament(g, x, y, 7, own ? own[2] : (level * 7 + slot * 5) % ORNAMENTS);
+    }
+  });
+  for (let i = 0; i < GARLANDS; i++) garland(g, i, clamp01(trim * GARLANDS - i));
+  const crown = part(TREE_DONE - 1);
+  if (crown > 0) star(g, 0, -TREE_H - 6, 20 * ease(crown));
+  for (let i = 0; i < GIFTS; i++) if (trim * GIFTS > i + 0.5) gift(g, ...giftSpot(i), 13, i);
+}
+
+/** Высота, на которой сейчас идёт работа, по номеру части. */
+const WORK_H = [12, 60, 165, 70, 125, 170, 215, 100, 115, 256];
+export const workHeight = (stage: number) => WORK_H[Math.min(WORK_H.length - 1, Math.max(0, stage))];
+
+/** Неподвижная часть ели: перерисовывается, пока растёт стройка или меняются игрушки. */
 export class TreeCache {
   private cv: HTMLCanvasElement | null = null;
   private key = "";
+  /** Показанный прогресс в частях: плавно догоняет присланный сервером. */
+  shown = -1;
+  private at = 0;
+  /** Когда достроилась очередная часть. */
+  private doneAt = -1e9;
 
-  draw(c: C, X: number, Y: number, z: number, t: TreeState, lit: number) {
-    const key = `${t.stage}:${t.orn.length}:${t.gar}:${t.gifts.length}:${z > 1.3 ? 3 : 2}:${lit >= 1}`;
+  private advance(t: TreeState, now: number) {
+    const target = t.stage >= TREE_DONE ? TREE_DONE : t.stage + treeCard(t).part * 0.96;
+    const dt = Math.min(0.1, Math.max(0, (now - this.at) / 1000));
+    this.at = now;
+    // при входе в игру и после долгого отсутствия стройка не проигрывается заново
+    // без времени (неподвижный кадр большой карты) показываем как есть
+    if (!now || this.shown < 0 || target < this.shown || target - this.shown > 2.5) this.shown = target;
+    else {
+      const was = Math.floor(this.shown);
+      this.shown = Math.min(target, this.shown + dt * 0.9);
+      if (Math.floor(this.shown) > was) this.doneAt = now;
+    }
+    return target;
+  }
+
+  draw(c: C, X: number, Y: number, z: number, t: TreeState, now: number) {
+    const target = this.advance(t, now);
     const res = z > 1.3 ? 3 : 2;
+    const key = `${this.shown.toFixed(2)}:${t.orn.length}:${res}`;
     const W = 260, H = 330, ox = 130, oy = 290;
     if (!this.cv || key !== this.key) {
       this.key = key;
       const cv = (this.cv ??= document.createElement("canvas"));
-      cv.width = W * res;
-      cv.height = H * res;
+      if (cv.width !== W * res) {
+        cv.width = W * res;
+        cv.height = H * res;
+      }
       const g = cv.getContext("2d")!;
+      g.setTransform(1, 0, 0, 1, 0, 0);
+      g.clearRect(0, 0, cv.width, cv.height);
       g.setTransform(res, 0, 0, res, ox * res, oy * res);
       ell(g, 0, 6, 104, 44, "rgba(40,70,110,0.22)");
-      if (t.stage < 2) site(g, t.stage);
-      else {
-        needles(g);
-        // детали будущей лестницы
-        if (t.stage === 2) for (let i = 0; i < 4; i++) line(g, [64, 26 - i * 5, 108, 12 - i * 5], i % 2 ? "#a87a4c" : "#8a5f3b", 4);
-        for (const [level, slot, variant] of t.orn) {
-          const [x, y] = branchSpot(level, slot);
-          line(g, [x, y - 9, x, y - 14], "#d8c48a", 1.2);
-          ornament(g, x, y, 7, variant);
-        }
-        for (let i = 0; i < t.gar; i++) {
-          const h = BRANCH_H[i] - 24;
-          const w = halfAt(h) * 0.94;
-          g.strokeStyle = "#e8c66a";
-          g.lineWidth = 2.4;
-          g.beginPath();
-          g.moveTo(-w, -h - 8);
-          g.quadraticCurveTo(0, -h + 26, w, -h - 20);
-          g.stroke();
-        }
-        if (t.stage >= 10) {
-          star(g, 0, -TREE_H - 6, 20);
-        }
-      }
-      for (const i of t.gifts) gift(g, ...giftSpot(i), 13, i);
+      tree(g, this.shown, t.orn);
     }
     c.drawImage(this.cv, X - ox * z, Y - oy * z, W * z, H * z);
+    this.works(c, X, Y, z, now, target - this.shown > 0.002);
+  }
+
+  /** Стружка и искры, пока часть растёт, и облачка, когда она готова. */
+  private works(c: C, X: number, Y: number, z: number, now: number, busy: boolean) {
+    const y = Y - workHeight(Math.floor(this.shown)) * z;
+    if (busy) for (let i = 0; i < 12; i++) {
+      const k = (now / 850 + noise(i * 3)) % 1;
+      const x = X + (noise(i * 7) - 0.5) * 120 * z;
+      c.globalAlpha = 1 - k;
+      ell(c, x, y + (noise(i * 11) - 0.5) * 36 * z - k * 26 * z, (1.4 + noise(i) * 1.6) * z, (1.4 + noise(i) * 1.6) * z, ["#ffe27a", "#ffffff", "#c99a62"][i % 3]);
+      c.globalAlpha = 1;
+    }
+    const age = now - this.doneAt;
+    if (age >= 700) return;
+    const top = Y - workHeight(Math.floor(this.shown) - 1) * z;
+    for (let i = -1; i <= 1; i++) puff(c, X + i * 44 * z, top + Math.abs(i) * 10 * z, z, age / 700, 26 * z);
   }
 }
 
 /** Огоньки на гирляндах; `lit` 0..1 - волна зажжения снизу вверх. */
-export function treeLights(e: Env, X: number, Y: number, t: TreeState, lit: number) {
+export function treeLights(e: Env, X: number, Y: number, progress: number, lit: number) {
   const { c, z, now } = e;
-  for (let i = 0; i < t.gar; i++) {
+  for (let i = 0; i < garlandsAt(progress); i++) {
     const h = BRANCH_H[i] - 24;
     const w = halfAt(h) * 0.94;
     for (let k = 0; k <= 8; k++) {
@@ -278,20 +395,21 @@ export function treeLights(e: Env, X: number, Y: number, t: TreeState, lit: numb
       if (on) e.glow(x, y, (9 + 3 * Math.sin(now / 320 + k * 1.7 + i)) * z, color, 0.55);
     }
   }
-  if (t.stage >= 10 && lit >= 1) e.glow(X, Y - (TREE_H + 6) * z, (62 + 6 * Math.sin(now / 500)) * z, "255,220,110", 0.8);
+  if (progress >= TREE_DONE && lit >= 1) e.glow(X, Y - (TREE_H + 6) * z, (62 + 6 * Math.sin(now / 500)) * z, "255,220,110", 0.8);
 }
 
-export function ladder(c: C, X: number, Y: number, z: number) {
-  const topX = X - 26 * z;
-  const topY = Y - 196 * z;
+/** `k` 0..1 - насколько лестница собрана: боковины растут, ступени прибавляются. */
+export function ladder(c: C, X: number, Y: number, z: number, k = 1) {
+  const topX = X - 26 * k * z;
+  const topY = Y - 196 * k * z;
   for (const d of [-13, 13]) {
     line(c, [X + d * z, Y + 4 * z, topX + d * 0.8 * z, topY], "#7a5434", 4.5 * z);
     line(c, [X + (d - 1) * z, Y + 2 * z, topX + (d * 0.8 - 1) * z, topY], "#b98a58", 2 * z);
   }
-  for (let i = 1; i < 11; i++) {
-    const k = i / 11;
-    const x = X + (topX - X) * k;
-    const y = Y + (topY - Y) * k;
+  for (let i = 1; i < 11 * k; i++) {
+    const u = i / (11 * k);
+    const x = X + (topX - X) * u;
+    const y = Y + (topY - Y) * u;
     line(c, [x - 12 * z, y, x + 12 * z, y], "#a87a4c", 3.4 * z);
   }
 }
@@ -300,11 +418,22 @@ export function ladder(c: C, X: number, Y: number, z: number) {
 
 export function lantern(e: Env, X: number, Y: number, seed: number) {
   const { c, z, now } = e;
-  line(c, [X, Y, X, Y - 40 * z], "#5a4632", 4 * z);
-  poly(c, [X - 8 * z, Y - 40 * z, X + 8 * z, Y - 40 * z, X + 6 * z, Y - 56 * z, X - 6 * z, Y - 56 * z], "#ffd27a");
-  poly(c, [X - 9 * z, Y - 56 * z, X + 9 * z, Y - 56 * z, X, Y - 65 * z], "#4a3a2a");
-  ell(c, X, Y - 64 * z, 5 * z, 2.4 * z, "#fff");
-  if (e.night > 0.1) e.glow(X, Y - 48 * z, (38 + 3 * Math.sin(now / 400 + seed)) * z, "255,196,110", 0.5 * e.night);
+  ell(c, X, Y + 2 * z, 14 * z, 5.5 * z, "rgba(40,70,110,0.22)");
+  ell(c, X, Y, 8 * z, 3.6 * z, "#eef6ff");
+  // кованый столб: светлая и тёмная грани
+  line(c, [X, Y, X, Y - 40 * z], "#3d2f22", 5 * z);
+  line(c, [X - 1.4 * z, Y - 2 * z, X - 1.4 * z, Y - 38 * z], "#7a6248", 1.6 * z);
+  poly(c, [X - 10 * z, Y - 39 * z, X + 10 * z, Y - 39 * z, X + 7 * z, Y - 43 * z, X - 7 * z, Y - 43 * z], "#3d2f22");
+  // фонарь из двух стеклянных граней в раме
+  poly(c, [X - 8 * z, Y - 43 * z, X, Y - 41 * z, X, Y - 57 * z, X - 7 * z, Y - 58 * z], "#ffe2a0");
+  poly(c, [X, Y - 41 * z, X + 8 * z, Y - 43 * z, X + 7 * z, Y - 58 * z, X, Y - 57 * z], "#f0b254");
+  ell(c, X, Y - 49 * z, 3 * z, 4.6 * z, "#fff8dc");
+  for (const [dx, top] of [[-7.6, -58], [0, -57], [7.6, -58]]) line(c, [X + dx * z, Y - 42 * z, X + dx * 0.92 * z, Y + top * z], "#3d2f22", 1.5 * z);
+  poly(c, [X - 11 * z, Y - 57 * z, X, Y - 54 * z, X + 11 * z, Y - 57 * z, X, Y - 69 * z], "#4a3a2a");
+  // снежная шапка
+  poly(c, [X - 9 * z, Y - 59 * z, X - 3 * z, Y - 57 * z, X + 3 * z, Y - 58.5 * z, X + 9 * z, Y - 59 * z, X, Y - 69.5 * z], "#f7fbff");
+  ell(c, X, Y - 70 * z, 2 * z, 2 * z, "#3d2f22");
+  if (e.night > 0.1) e.glow(X, Y - 50 * z, (42 + 3 * Math.sin(now / 400 + seed)) * z, "255,196,110", 0.55 * e.night);
 }
 
 /** 0 - стойка с гирляндой, 1 - венок, 2 - ёлочка, 3 - подарки, 4 - фонарь. */
@@ -484,12 +613,14 @@ export const MEADOW = { x: -360, y: 1020 };
 const STAIRS: [number, number][] = [[-720, 250], [-930, 190], [-1130, 215], [-1330, 260]];
 
 export interface Prop {
-  kind: "tree" | "cabin" | "man" | "rail" | "fir" | ExtraKind;
+  kind: "cabin" | "man" | "rail" | "fir" | ExtraKind;
   x: number;
   y: number;
   v: number;
-  /** Размер ели из западного леса. */
+  /** Размер ели. */
   size?: number;
+  /** Номер ели в общем с сервером списке (`FIR_TREES`). */
+  fir?: number;
 }
 /** Восточная, старая часть долины: её деревья и блёстки не переезжают при расширении. */
 const OLD = { x0: -1560, y0: 100, x1: -200, y1: 1460 };
@@ -505,7 +636,7 @@ export const PROPS: Prop[] = (() => {
     const y = OLD.y0 + 40 + noise(i + 500) * (OLD.y1 - OLD.y0 - 80);
     const edge = x < -1330 || y < 210 || y > 1320 || (x < -1150 && y > 850);
     if (!edge || !clear(x, y, 150) || Math.hypot(x - CABIN.x, y - CABIN.y) < 170 || Math.hypot(x - LAKE.x, y - LAKE.y) < LAKE.r + 40) continue;
-    out.push({ kind: "tree", x, y, v: i % 3 });
+    out.push({ kind: "fir", x, y, v: i % 3, size: 0.75 + noise(i + 77) * 0.4 });
   }
   out.push({ kind: "cabin", x: CABIN.x, y: CABIN.y, v: 0 });
   for (const [i, [x, y]] of ([[-300, 750], [-520, 830], [-760, 960], [-1000, 1080], [-1200, 1180], [-440, 1290], [-690, 320]] as const).entries())
@@ -514,8 +645,11 @@ export const PROPS: Prop[] = (() => {
   for (const x of [-190, -90, 10]) out.push({ kind: "rail", x, y: VALLEY.bridge.y0 - 4, v: 0 }, { kind: "rail", x, y: VALLEY.bridge.y1 + 4, v: 0 });
   for (const f of FOREST) out.push({ kind: "fir", x: f.x, y: f.y, v: f.v, size: f.size });
   out.push(...EXTRAS);
-  return out;
+  let firs = 0;
+  return out.map((p) => (p.kind === "fir" ? { ...p, fir: firs++ } : p));
 })();
+/** Все ели долины по порядку: тот же список (`kingdom.firs.ts`) сервер использует для рубки и столкновений. */
+export const FIR_TREES = PROPS.filter((p) => p.kind === "fir").map((p) => [Math.round(p.x), Math.round(p.y), Math.round((p.size ?? 1) * 100)] as const);
 
 type Pt = [number, number];
 /** Окно в экранных (изометрических) единицах. */
@@ -765,43 +899,25 @@ export class ValleyTiles {
   }
 }
 
-/** Домик с открытой верандой и камином. */
+let cabinArt: Sprite | null = null;
+
+/** Бревенчатый домик: спрайт печётся один раз, в кадре - тёплые окна ночью и дым из трубы. */
 export function cabin(e: Env, X: number, Y: number) {
   const { c, z, now } = e;
-  const P = (dx: number, dy: number): [number, number] => [X + dx * z, Y + dy * z];
-  const q = (fill: string, ...pts: [number, number][]) => poly(c, pts.flatMap(([x, y]) => P(x, y)), fill);
-  ell(c, X, Y + 6 * z, 110 * z, 44 * z, "rgba(40,70,110,0.2)");
-  q("#a8744a", [-84, -12], [0, 30], [0, -40], [-84, -82]);
-  q("#8a5f3b", [0, 30], [84, -12], [84, -82], [0, -40]);
-  for (let i = 1; i < 5; i++) {
-    line(c, [...P(-84, -12 - i * 14), ...P(0, 30 - i * 14), ...P(84, -12 - i * 14)], "rgba(60,35,15,0.35)", 2 * z);
+  const art = (cabinArt ??= cabinSprite());
+  c.drawImage(art.cv, X - art.ax * z, Y - art.ay * z, art.cv.width * art.k * z, art.cv.height * art.k * z);
+  if (e.night > 0.1) {
+    const flicker = 0.94 + 0.06 * Math.sin(now / 310 + X * 0.01);
+    for (const win of CABIN_WINDOWS) {
+      c.globalAlpha = Math.min(1, e.night * 1.6) * flicker;
+      poly(c, win.flatMap(([x, y]) => [X + x * z, Y + y * z]), "#ffd57e");
+      c.globalAlpha = 1;
+      e.glow(X + ((win[0][0] + win[2][0]) / 2) * z, Y + ((win[0][1] + win[2][1]) / 2) * z, 42 * z, "255,196,110", 0.5 * e.night * flicker);
+    }
   }
-  // камин в открытой стене
-  q("#3a2a22", [20, 20], [66, -3], [66, -48], [20, -25]);
-  q("#9a938a", [26, 17], [60, 0], [60, -30], [26, -13]);
-  q("#1c1310", [32, 12], [54, 1], [54, -18], [32, -7]);
-  const f = 1 + 0.14 * Math.sin(now / 110) + 0.1 * Math.sin(now / 67);
-  poly(c, [...P(36, 9), ...P(43, -12 * f), ...P(50, 2)], "#ff8a2a");
-  poly(c, [...P(40, 7), ...P(44, -4 * f), ...P(47, 4)], "#ffe28a");
-  e.glow(X + 43 * z, Y - 2 * z, 52 * z * f, "255,150,60", 0.3 + 0.4 * e.night);
-  // окно с тёплым светом
-  q(e.night > 0.1 ? "#ffd57e" : "#bfe0f5", [-58, -34], [-30, -20], [-30, -50], [-58, -64]);
-  line(c, [...P(-44, -27), ...P(-44, -57)], "#6b4326", 2.5 * z);
-  if (e.night > 0.1) e.glow(X - 44 * z, Y - 42 * z, 40 * z, "255,205,120", 0.45 * e.night);
-  // крыша в снегу
-  q("#dbeafa", [-98, -78], [-8, -33], [-52, -116], [-60, -130]);
-  q("#ffffff", [-98, -78], [-52, -122], [34, -80], [-8, -33]);
-  q("#c5dbf2", [98, -78], [-8, -33], [34, -80], [42, -122]);
-  q("#eef7ff", [34, -80], [-52, -122], [-40, -130], [44, -88]);
-  q("#8d8a86", [44, -92], [58, -85], [58, -124], [44, -131]);
-  ell(c, ...P(51, -130), 9 * z, 4 * z, "#fff");
-  for (let i = 0; i < 4; i++) {
-    const age = (now / 2600 + i / 4) % 1;
-    ell(c, X + (51 + Math.sin(age * 5 + i) * 7) * z, Y - (136 + age * 70) * z, (5 + age * 9) * z, (5 + age * 9) * z, `rgba(230,236,242,${(0.5 * (1 - age)).toFixed(2)})`);
-  }
-  for (let i = 0; i < 9; i++) {
-    const [x, y] = P(-96 + i * 10.6, -76 + i * 5.3);
-    poly(c, [x - 2.4 * z, y, x + 2.4 * z, y, x, y + (9 + noise(i) * 10) * z], "rgba(214,240,255,0.95)");
+  for (let i = 0; i < 5; i++) {
+    const age = (now / 3200 + i / 5) % 1;
+    ell(c, X + (CABIN_CHIMNEY[0] + Math.sin(age * 5 + i) * 6 + age * 16) * z, Y + (CABIN_CHIMNEY[1] - 6 - age * 74) * z, (5 + age * 10) * z, (4.4 + age * 9) * z, `rgba(206,214,226,${(0.5 * (1 - age)).toFixed(2)})`);
   }
 }
 

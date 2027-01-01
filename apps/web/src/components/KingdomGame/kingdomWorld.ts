@@ -16,6 +16,8 @@ import type { AncientSfx } from "./kingdomAncientSound";
 import { EMOTE } from "./kingdomEmotes";
 import { TRADE_GOODS, TRADE_N, TRADE_SELLABLE, tradeInStock } from "./kingdomTrade";
 import { WinterClient } from "./winter/state";
+import { FIR_TREES } from "./winter/scene";
+import { FIR_TRUNK, inValley } from "./winter/config";
 import { swingLift, type ToolKind, type WorkPose } from "./kingdomTools";
 import { FARM_MS, FARM_PENDING_MS, nearOpenBed, pickBed, type FarmTool } from "./kingdomFarm";
 import { cartNearForge, cartTakeLocked, cartUpgradeState, chestsNearOf, countCodes, upsertChest, type ChestView } from "./kingdomStashLogic";
@@ -1090,7 +1092,7 @@ export class KingdomWorld {
   /** Звуковые события (только своя овечка и общие события королевства). */
   onSfx?: (s: Sfx) => void;
   /** Звуки сезона: бросок, ступень стройки, зажжение ели, финиш. */
-  onWinter?: (s: "throw" | "stage" | "lit" | "finish") => void;
+  onWinter?: (s: "throw" | "stage" | "lit" | "finish" | "build") => void;
   /** Заговорил попугай напарника. */
   onParrot?: (slot: number, data: (string | number)[]) => void;
   /** Зверь начал атаку (тип зверя, код атаки, позиция): звук и анимация. */
@@ -3833,6 +3835,27 @@ export class KingdomWorld {
       case "Xd":
         this.onWinter?.("stage");
         break;
+      case "Xh": {
+        const [, slot, i, left] = e as number[];
+        const fir = FIR_TREES[i];
+        if (!fir) return;
+        const [x, y] = fir;
+        this.winter.fir(i, left, now);
+        const p = this.players[slot];
+        if (p) this.startWork(p, 1, x, y, now);
+        for (let k = 0; k < (left ? 5 : 12); k++) {
+          this.pushFx({ kind: "chip", x, y, vx: (Math.random() - 0.5) * 110, vy: (Math.random() - 0.5) * 110, born: now, life: 520, code: "w", n: k });
+        }
+        if (slot === this.you) this.onSfx?.("chop");
+        else this.onSfxAt?.("chop", x, y);
+        break;
+      }
+      case "Xt": {
+        const p = this.players[e[1] as number];
+        if (p) this.winter.feed(p.x, p.y, String(e[2]), e[3] as number, now);
+        this.onWinter?.("build");
+        break;
+      }
       case "Xf":
         this.winter.lastSki = { slot: e[1] as number, route: e[2] as number, ms: e[3] as number, best: e[4] as number, at: now };
         this.onWinter?.("finish");
@@ -4560,8 +4583,24 @@ export class KingdomWorld {
     }
   }
 
+  /** Стволы стоящих елей долины: то же выталкивание, что на сервере. */
+  private collideFirs(p: PlayerView) {
+    if (!this.winter.on("valley") || !inValley(p.x, p.y)) return;
+    for (let i = 0; i < FIR_TREES.length; i++) {
+      const [fx, fy, size] = FIR_TREES[i];
+      const r = (FIR_TRUNK * size) / 100;
+      if (Math.abs(fx - p.x) >= r || Math.abs(fy - p.y) >= r || this.winter.firs.get(i) === 0) continue;
+      const d = Math.hypot(p.x - fx, p.y - fy) || 1;
+      if (d >= r) continue;
+      const x = fx + ((p.x - fx) / d) * r;
+      const y = fy + ((p.y - fy) / d) * r;
+      if (insideRects(x, y, this.walk)) [p.x, p.y] = [x, y];
+    }
+  }
+
   /** Построенное здание твёрдое, как на сервере (выталкиваем). */
   private collide(p: PlayerView) {
+    this.collideFirs(p);
     for (let i = 0; i < SITES.length; i++) {
       if (!this.sites[i].built) continue;
       const R = SOLID_RADIUS[SITES[i].type] ?? 64;
@@ -5060,6 +5099,9 @@ export class KingdomWorld {
   gatherTarget(): boolean {
     const p = this.me;
     if (!p || p.auto || p.hp <= 0 || p.boat || p.cart || this.carriedChest) return false;
+    if (this.winter.on("valley") && inValley(p.x, p.y)) {
+      return FIR_TREES.some(([x, y, size], i) => this.winter.firs.get(i) !== 0 && Math.hypot(x - p.x, y - p.y) - (FIR_TRUNK * size) / 100 < 52);
+    }
     for (let i = 0; i < this.map.nodes.length; i++) {
       if (this.res[i] <= 0 || !nodeActive(this.map.nodes[i], this.chapter)) continue;
       const n = this.map.nodes[i];

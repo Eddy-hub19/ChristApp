@@ -226,6 +226,109 @@ function house(style: HouseStyle, extra: Hook, over?: Hook): Sprite {
   return { cv, ax: cx, ay: by + b * 0.55, k: 1 / SS };
 }
 
+/** Окна домика долины относительно опорной точки спрайта (четыре угла): для тёплого света ночью. */
+export const CABIN_WINDOWS: readonly (readonly (readonly [number, number])[])[] = (() => {
+  const a = 78, b = 39;
+  const wall = (side: -1 | 1, t: number, up: number): [number, number] =>
+    side < 0 ? [-a + t * a, t * b - up - b * 0.55] : [t * a, b - t * b - up - b * 0.55];
+  return ([[-1, 0.14, 0.36], [-1, 0.64, 0.86], [1, 0.6, 0.84]] as const).map(([side, from, to]) => [wall(side, from, 16), wall(side, to, 16), wall(side, to, 36), wall(side, from, 36)]);
+})();
+/** Верх трубы: отсюда поднимается дым. */
+export const CABIN_CHIMNEY = [40, -116] as const;
+
+/** Бревенчатый домик долины тем же построителем, что и дома королевства, под снежной крышей. */
+export function cabinSprite(): Sprite {
+  const path = (g: CanvasRenderingContext2D, pts: readonly (readonly [number, number])[], fill: string) => {
+    g.fillStyle = fill;
+    g.beginPath();
+    pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)));
+    g.closePath();
+    g.fill();
+  };
+  const stroke = (g: CanvasRenderingContext2D, pts: readonly (readonly [number, number])[], color: string, width: number) => {
+    g.strokeStyle = color;
+    g.lineWidth = width;
+    g.lineCap = "round";
+    g.beginPath();
+    pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)));
+    g.stroke();
+  };
+  const blob = (g: CanvasRenderingContext2D, x: number, y: number, rx: number, ry: number, fill: string) => {
+    g.fillStyle = fill;
+    g.beginPath();
+    g.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
+    g.fill();
+  };
+  return house(
+    { a: 78, b: 39, h: 48, roofH: 50, wallL: "#b57d4d", wallR: "#915f39", roofL: "#f4f9ff", roofR: "#cfe0f4", extraTop: 12 },
+    (g, cx, by, s) => {
+      const ay = by + s.b * 0.55;
+      // венцы брёвен и торцы на углах
+      for (let up = 8; up < s.h; up += 10) {
+        stroke(g, [[cx - s.a, by - up], [cx, by + s.b - up]], "rgba(70,40,18,0.45)", 1.8);
+        stroke(g, [[cx, by + s.b - up], [cx + s.a, by - up]], "rgba(50,28,12,0.5)", 1.8);
+        stroke(g, [[cx - s.a, by - up - 2], [cx, by + s.b - up - 2]], "rgba(255,220,170,0.25)", 1);
+        for (const [x, y] of [[cx - s.a, by - up + 3], [cx, by + s.b - up + 3], [cx + s.a, by - up + 3]]) {
+          blob(g, x, y, 3.4, 4, "#d2a06a");
+          blob(g, x, y, 1.4, 1.8, "#8a5a32");
+        }
+      }
+      // дверь на правой стене
+      const door = (t: number, up: number): [number, number] => [cx + t * s.a, by + s.b - t * s.b - up];
+      path(g, [door(0.18, 0), door(0.42, 0), door(0.42, 34), door(0.18, 34)], "#5b3a22");
+      stroke(g, [door(0.18, 0), door(0.18, 34), door(0.42, 34), door(0.42, 0)], "#e0b98a", 2.4);
+      stroke(g, [door(0.3, 2), door(0.3, 32)], "rgba(30,16,6,0.5)", 1.2);
+      blob(g, ...door(0.37, 16), 1.8, 1.8, "#f3c64f");
+      // рождественский венок на двери
+      g.strokeStyle = "#2f7a47";
+      g.lineWidth = 3.4;
+      g.beginPath();
+      g.arc(...door(0.3, 25), 5, 0, Math.PI * 2);
+      g.stroke();
+      blob(g, ...door(0.3, 20), 2.4, 2, "#d5342f");
+      // окна: рама, стекло, переплёт и снег на подоконнике
+      for (const win of CABIN_WINDOWS) {
+        const pts = win.map(([x, y]) => [cx + x, ay + y] as const);
+        stroke(g, [...pts, pts[0]], "#f2d9ae", 4.4);
+        path(g, pts, "#9fc6e4");
+        const mid = (i: number, j: number) => [(pts[i][0] + pts[j][0]) / 2, (pts[i][1] + pts[j][1]) / 2] as const;
+        stroke(g, [mid(0, 1), mid(3, 2)], "#6b4326", 1.6);
+        stroke(g, [mid(0, 3), mid(1, 2)], "#6b4326", 1.6);
+        stroke(g, [pts[0], pts[1]], "#f7fbff", 3.6);
+      }
+      // сугробы у стен
+      for (let i = 0; i < 9; i++) {
+        const t = i / 8;
+        blob(g, cx - s.a + t * s.a, by + t * s.b + 2, 11 + (i % 3) * 3, 4.6, "#f2f8ff");
+        blob(g, cx + t * s.a + (t < 0.5 ? 12 : 0), by + s.b - t * s.b + 2, 9 + (i % 2) * 4, 4, "#e4effb");
+      }
+    },
+    (g, cx, by, s) => {
+      const ay = by + s.b * 0.55;
+      // труба из камня со снежной шапкой
+      const [chx, chy] = [cx + CABIN_CHIMNEY[0], ay + CABIN_CHIMNEY[1]];
+      path(g, [[chx - 9, chy], [chx, chy + 5], [chx, chy + 38], [chx - 9, chy + 33]], "#a19a92");
+      path(g, [[chx, chy + 5], [chx + 9, chy], [chx + 9, chy + 30], [chx, chy + 38]], "#807a73");
+      for (let i = 1; i < 4; i++) stroke(g, [[chx - 9, chy + i * 8], [chx, chy + 5 + i * 8], [chx + 9, chy + i * 8]], "rgba(60,54,48,0.5)", 1);
+      blob(g, chx, chy + 1, 11, 5, "#ffffff");
+      // толстая снежная кромка крыши и сосульки по карнизу
+      const eave: [number, number][] = [[cx - s.a - 8, by - s.h + 3], [cx, by + s.b - s.h + 4.8], [cx + s.a + 8, by - s.h + 3]];
+      for (let side = 0; side < 2; side++) {
+        const [from, to] = [eave[side], eave[side + 1]];
+        for (let i = 1; i < 11; i++) {
+          const t = i / 11;
+          const x = from[0] + (to[0] - from[0]) * t;
+          const y = from[1] + (to[1] - from[1]) * t;
+          const len = 5 + ((i * 7 + side * 3) % 5) * 2.4;
+          path(g, [[x - 2.2, y], [x + 2.2, y], [x, y + len]], "rgba(210,238,255,0.95)");
+        }
+      }
+      stroke(g, eave, "#c6daf2", 8);
+      stroke(g, eave.map(([x, y]) => [x, y - 2] as const), "#ffffff", 6);
+    },
+  );
+}
+
 /** Іконки ресурсів для рюкзака, чипів і підказок: код -> спрайт. */
 export function resIcon(code: string): Sprite {
   const { cv, g } = make(20, 16);
@@ -1114,6 +1217,12 @@ export interface Layer {
   k: number;
 }
 
+/** Зимнее оформление острова: снег на земле и свой забор поверх него. */
+export interface IslandWinter {
+  ground: (L: Layer) => void;
+  fence: (g: CanvasRenderingContext2D, runs: [number, number][][]) => void;
+}
+
 const GS = 0.7;
 const FENCE_IN = 26;
 const P = (x: number, y: number): [number, number] => [(x - y) * ISO_X, (x + y) * ISO_Y];
@@ -1143,8 +1252,8 @@ export function fenceGaps(terr: number, homePier = false, river = false): { edge
   return out;
 }
 
-function fenceEdge(g: CanvasRenderingContext2D, pts: (t: number) => [number, number], len: number, gaps: [number, number][]) {
-  // участки забора без проёмов
+/** Участки забора вдоль стороны без проёмов: для каждого - расстояния столбиков от начала стороны. */
+function fencePosts(len: number, gaps: [number, number][]): number[][] {
   const cuts: [number, number][] = [];
   let cur = 0;
   for (const [a, b] of [...gaps].sort((x, y) => x[0] - y[0])) {
@@ -1152,37 +1261,40 @@ function fenceEdge(g: CanvasRenderingContext2D, pts: (t: number) => [number, num
     cur = Math.max(cur, b);
   }
   if (cur < len) cuts.push([cur, len]);
-  g.lineCap = "round";
-  for (const [a, b] of cuts) {
+  return cuts.map(([a, b]) => {
     const n = Math.max(1, Math.round((b - a) / 50));
-    const pp: [number, number][] = [];
-    for (let i = 0; i <= n; i++) pp.push(pts(a + ((b - a) * i) / n));
-    g.strokeStyle = "rgba(60,35,15,0.28)";
-    g.lineWidth = 5;
+    return Array.from({ length: n + 1 }, (_, i) => a + ((b - a) * i) / n);
+  });
+}
+
+/** Летний забор по участку из изо-точек столбиков. */
+function fenceRun(g: CanvasRenderingContext2D, pp: [number, number][]) {
+  g.lineCap = "round";
+  g.strokeStyle = "rgba(60,35,15,0.28)";
+  g.lineWidth = 5;
+  g.beginPath();
+  pp.forEach(([x, y], i) => (i ? g.lineTo(x, y + 3) : g.moveTo(x, y + 3)));
+  g.stroke();
+  for (const h of [10, 20]) {
+    g.strokeStyle = h === 20 ? "#c99a62" : "#b0824d";
+    g.lineWidth = 4;
     g.beginPath();
-    pp.forEach(([x, y], i) => (i ? g.lineTo(x, y + 3) : g.moveTo(x, y + 3)));
+    pp.forEach(([x, y], i) => (i ? g.lineTo(x, y - h) : g.moveTo(x, y - h)));
     g.stroke();
-    for (const h of [10, 20]) {
-      g.strokeStyle = h === 20 ? "#c99a62" : "#b0824d";
-      g.lineWidth = 4;
-      g.beginPath();
-      pp.forEach(([x, y], i) => (i ? g.lineTo(x, y - h) : g.moveTo(x, y - h)));
-      g.stroke();
-    }
-    for (const [x, y] of pp) {
-      g.strokeStyle = "#8a5d33";
-      g.lineWidth = 6;
-      g.beginPath();
-      g.moveTo(x, y + 2);
-      g.lineTo(x, y - 26);
-      g.stroke();
-      g.strokeStyle = "#d9b27c";
-      g.lineWidth = 3;
-      g.beginPath();
-      g.moveTo(x - 0.5, y - 25);
-      g.lineTo(x - 0.5, y - 26);
-      g.stroke();
-    }
+  }
+  for (const [x, y] of pp) {
+    g.strokeStyle = "#8a5d33";
+    g.lineWidth = 6;
+    g.beginPath();
+    g.moveTo(x, y + 2);
+    g.lineTo(x, y - 26);
+    g.stroke();
+    g.strokeStyle = "#d9b27c";
+    g.lineWidth = 3;
+    g.beginPath();
+    g.moveTo(x - 0.5, y - 25);
+    g.lineTo(x - 0.5, y - 26);
+    g.stroke();
   }
 }
 
@@ -1316,8 +1428,12 @@ function earthPolished(g: CanvasRenderingContext2D, c: { ll: [number, number]; b
  * Остров территории одним offscreen-полотном: земляной бок, трава с клеточками, пятна, площадки под здания, травинки и цветы, забор по
  * краю с проёмами под мосты. Для территории 0 - площадь у точки появления. Декор зависит от seed и номера острова.
  */
-export function islandSprite(terr: number, seed: number, homePier = false, river = false, polish = true): Layer {
-  if (terr === BAY.territory) return baySprite(seed, { tree: treeSprite, bush: bushSprite, rock: rockSprite });
+export function islandSprite(terr: number, seed: number, homePier = false, river = false, polish = true, winter?: IslandWinter): Layer {
+  if (terr === BAY.territory) {
+    const bay = baySprite(seed, { tree: treeSprite, bush: bushSprite, rock: rockSprite });
+    winter?.ground(bay);
+    return bay;
+  }
   const R = TERRITORIES[terr].rect;
   const thick = 46;
   const pad = 30;
@@ -1475,21 +1591,27 @@ export function islandSprite(terr: number, seed: number, homePier = false, river
   g.strokeStyle = fort ? "rgba(60,56,70,0.6)" : "rgba(255,255,255,0.4)";
   g.lineWidth = 3;
   g.stroke();
+  const layer: Layer = { cv, sx0: minSx, sy0: minSy, k: 1 / GS };
+  // снег ложится на землю до забора, чтобы не закрашивать дерево
+  winter?.ground(layer);
   // забор по периметру (чёткая граница, за неё не выйти) с проёмами под мосты
-  if (fort) return { cv, sx0: minSx, sy0: minSy, k: 1 / GS };
+  if (fort) return layer;
   const gaps = fenceGaps(terr, homePier, river);
   const IN = FENCE_IN;
   const gapsOf = (edge: string) => gaps.filter((x) => x.edge === edge);
+  const runs: [number, number][][] = [];
   const edge = (e: "n" | "e" | "s" | "w", from: [number, number], to: [number, number], base: number) => {
     const len = Math.hypot(to[0] - from[0], to[1] - from[1]);
     const cut = gapsOf(e).map((x) => [x.a - base, x.b - base] as [number, number]);
-    fenceEdge(g, (t) => P(from[0] + ((to[0] - from[0]) * t) / len, from[1] + ((to[1] - from[1]) * t) / len), len, cut);
+    for (const posts of fencePosts(len, cut)) runs.push(posts.map((t) => [from[0] + ((to[0] - from[0]) * t) / len, from[1] + ((to[1] - from[1]) * t) / len]));
   };
   edge("n", [R.x0 + IN, R.y0 + IN], [R.x1 - IN, R.y0 + IN], R.x0 + IN);
   edge("w", [R.x0 + IN, R.y0 + IN], [R.x0 + IN, R.y1 - IN], R.y0 + IN);
   edge("e", [R.x1 - IN, R.y0 + IN], [R.x1 - IN, R.y1 - IN], R.y0 + IN);
   edge("s", [R.x0 + IN, R.y1 - IN], [R.x1 - IN, R.y1 - IN], R.x0 + IN);
-  return { cv, sx0: minSx, sy0: minSy, k: 1 / GS };
+  if (winter) winter.fence(g, runs);
+  else for (const run of runs) fenceRun(g, run.map(([x, y]) => P(x, y)));
+  return layer;
 }
 
 /** Лесная земля главы 23: тропа к пещере, подстилка из листьев, папоротники, следы медведя у мест из `CLUES`. */

@@ -1137,7 +1137,8 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
         onError: (code) => {
           if (code === "connect") return; // socket.io сам переподключается
           if (code.startsWith("winter_")) {
-            say(t(`winter.err.${code.slice(7)}`));
+            const key = `winter.err.${code.slice(7)}`;
+            say(t(t.has(key) ? key : "winter.err.bad"));
             return;
           }
           setError(code);
@@ -2962,7 +2963,7 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
           </div>}
           <div ref={setFeed} className={styles.feed} />
           {notesOn && !chatOpen ? <KingdomChatNotes notes={chatNotes} onDone={noteDone} feed={feed} /> : null}
-          <KingdomIsleHud info={hud.isle} story={isleStory} parrot={hud.parrotOn} onParrot={parrotQuip} onTask={(id) => clientRef.current?.stormTask(id)} />
+          <KingdomIsleHud winter={!!worldRef.current?.winter.on("look")} info={hud.isle} story={isleStory} parrot={hud.parrotOn} onParrot={parrotQuip} onTask={(id) => clientRef.current?.stormTask(id)} />
           {hud.boss ? <KingdomBossBar type={hud.boss.type} hp={hud.boss.hp} max={hud.boss.max} phase={hud.boss.phase} hit={hud.boss.hit} name={t(hud.boss.type === 0 ? "hud.boss.bear" : hud.boss.type === 2 ? "hud.boss.alpha" : hud.boss.type === 3 ? "hud.boss.cave" : hud.boss.type === 4 ? "hud.boss.guardian" : hud.boss.type === 5 ? "hud.boss.diamond" : "hud.boss.king")} shieldLabel={hud.boss.warded ? t(hud.boss.type === 5 ? "hud.boss.crystalBarrier" : "hud.boss.barrier") : undefined} phaseLabel={t("hud.boss.phase", { n: hud.boss.phase, total: hud.boss.type === 0 || hud.boss.type === 3 ? 2 : 3 })} /> : null}
           {screen === "world" && !soloMode && partnerShown ? (
             <div className={styles.waiting} data-pad-scope onPointerDown={(e) => e.stopPropagation()}>

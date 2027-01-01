@@ -89,7 +89,9 @@ export class WeatherSound {
     const { c } = bus;
     if (this.outside && this.outside.c !== c) this.dispose();
     const clock = world.clockMs(now);
-    const rain = rainStrength(world.weather, clock);
+    // зимой ни дождя, ни грома
+    const winter = world.winter.on("look");
+    const rain = winter ? 0 : rainStrength(world.weather, clock);
     const indoors = world.myZone >= 0;
 
     if (!this.outside) {
@@ -119,7 +121,7 @@ export class WeatherSound {
     const age = clock - world.lightningAt - (THUNDER_DELAY[variant] ?? THUNDER_DELAY[0]);
     if (this.heard === world.lightningAt || age < 0) return;
     this.heard = world.lightningAt;
-    if (age > 850) return;
+    if (winter || age > 850) return;
     this.thunderLast = another(THUNDERS, this.thunderLast);
     this.shot(`weather/thunder${this.thunderLast + 1}`, 0.85, 0, this.outside.muffle);
   }

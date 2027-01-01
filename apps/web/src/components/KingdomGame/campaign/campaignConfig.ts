@@ -11,6 +11,7 @@ import { ANCIENT_ROAD } from "../kingdomAncient";
 import { HEN_ROADS } from "../kingdomHenLayout";
 import { MOUNTAIN_TRAIL } from "../kingdomMountain";
 import { landSpot, visibleLands } from "./campaignLands";
+import { VALLEY } from "../winter/config";
 
 export interface Pt {
   x: number;
@@ -237,9 +238,21 @@ export const WORLD_BOUNDS: Rect = (() => {
   return { x0: b.x0 - 300, x1: b.x1 + 300, y0: b.y0 - 260, y1: b.y1 + 320 };
 })();
 
-/** Рамка карты для этой кампании: домашние территории и открытые ей острова. */
-export function worldBounds(end: number): Rect {
+/** Зимняя долина лежит западнее и выше всех территорий; запас сверху - под гору и лес. */
+const VALLEY_BOUNDS: Rect = (() => {
+  const b = isoBounds([VALLEY.rect]);
+  return { x0: b.x0 - 300, x1: b.x1 + 300, y0: b.y0 - 420, y1: b.y1 + 320 };
+})();
+
+/** Рамка карты для этой кампании: домашние территории, открытые ей острова и (зимой) долина. */
+export function worldBounds(end: number, valley = false): Rect {
   const b = { ...WORLD_BOUNDS };
+  if (valley) {
+    b.x0 = Math.min(b.x0, VALLEY_BOUNDS.x0);
+    b.x1 = Math.max(b.x1, VALLEY_BOUNDS.x1);
+    b.y0 = Math.min(b.y0, VALLEY_BOUNDS.y0);
+    b.y1 = Math.max(b.y1, VALLEY_BOUNDS.y1);
+  }
   for (const l of visibleLands(end)) {
     b.x0 = Math.min(b.x0, l.box.x0 - 200);
     b.x1 = Math.max(b.x1, l.box.x1 + 200);

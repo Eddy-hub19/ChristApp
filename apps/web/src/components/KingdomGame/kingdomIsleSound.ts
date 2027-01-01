@@ -34,7 +34,7 @@ export const CRAB_RANGE = 460;
 export function isleMix(s: IsleScene): IsleMix {
   const m = summerMix(s);
   // зимой остров молчит без птиц и сверчков, зато дует ветер
-  return s.winter ? { ...m, birds: 0, crickets: 0, wind: s.section < 0 ? m.wind : Math.max(m.wind, 0.14) } : m;
+  return s.winter ? { ...m, rain: 0, thunder: false, birds: 0, crickets: 0, wind: s.section < 0 ? m.wind : Math.max(m.wind, 0.14) } : m;
 }
 
 function summerMix(s: IsleScene): IsleMix {
