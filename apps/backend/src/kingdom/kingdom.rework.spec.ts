@@ -194,6 +194,6 @@ describe('релиз 1-13: подглавы 61+ закрыты', () => {
     expect(inner.storyTarget()).toBeUndefined();
     inner.stepSouth();
     expect(room.south).toBe(0);
-    expect(room.exView()?.sg).toBeUndefined();
+    expect(room.exView()?.sg).toBe(1); // клиент показывает «плывите домой», пока корабль не у причала
   });
 });

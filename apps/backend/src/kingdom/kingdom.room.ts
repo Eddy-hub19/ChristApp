@@ -1712,7 +1712,8 @@ export class KingdomRoom {
     const v: { y?: number[]; sh?: number[]; sd?: number[]; dg?: number[]; gr?: number[]; pf?: number[]; tr?: number[]; sw?: 1; sg?: 1; wp?: number[]; wq?: number[]; cr?: number[]; cs?: number[] } & ReturnType<Expedition['view']> = this.ex.view();
     if (this.chapter >= 33 || this.yard.touched()) v.y = this.yard.row();
     if (this.ship.wrecked) v.sw = 1;
-    if (this.chapter > WARREN_LAST && chapterDefOf(this.campaignReg, this.chapter) && this.southPending()) v.sg = 1;
+    // дальше кампания закрыта - это только подсказка «плывите домой», и только когда новый корабль уже куплен
+    if (this.chapter > WARREN_LAST && (chapterDefOf(this.campaignReg, this.chapter) ? this.southPending() : this.cafe.bought && this.south < 2)) v.sg = 1;
     if (storyOfChapter(this.chapter)?.zone === WARREN_ZONE) {
       v.wp = this.warren.row();
       v.wq = this.warren.trials.row(this.time);
