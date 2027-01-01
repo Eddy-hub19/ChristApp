@@ -134,7 +134,8 @@ function beach(c: CanvasRenderingContext2D, w: number, h: number, u: number, t: 
   const sx = mix(w * 0.9, w * 0.66, k);
   const sy = mix(horizon + 6 * u, horizon + 110 * u, k);
   if (t > 2.6) {
-    rabbitShip(c, sx, sy, size, t);
+    // капитан с матросом уходят в шлюпку: на палубе их уже нет
+    rabbitShip(c, sx, sy, size, t, t < ROW);
     waves(c, w, sy + 14 * size, h, 6 * u, t, "rgba(47,109,140,0.92)");
   }
   // песок
