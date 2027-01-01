@@ -9050,6 +9050,8 @@ export class KingdomRoom {
     const mask = [...F.aboard].reduce((m, slot) => m | (1 << slot), 0);
     if (changed) this.emit('ma', mask);
     if (!here.length || F.aboard.size < here.length) {
+      // отплытие отменено без смены состава (зашёл напарник не на борту): клиенту тоже `ma`
+      if (F.until && !changed) this.emit('ma', mask);
       F.until = 0;
     } else if (!F.until) {
       F.until = T + RABBIT_SHIP.ms;
