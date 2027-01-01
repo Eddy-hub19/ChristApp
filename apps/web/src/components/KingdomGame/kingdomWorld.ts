@@ -70,6 +70,7 @@ import { SHIP_CODES,
   TERRITORIES,
   generateMap,
   moveWithin,
+  hedgeWalk,
   nodeActive,
   nodeMax,
   scaled,
@@ -2678,6 +2679,14 @@ export class KingdomWorld {
 
   /** Верфь бухты (разобранная строка `ex.y`): прогресс текущей партии, готово у верфи, склад верфи, очередь. */
   yard: YardView = { p: 0, ready: [0, 0, 0, 0], depot: [0, 0, 0, 0], queue: [], at: 0 };
+  private hedged: { from: Rect[]; to: Rect[] } | null = null;
+  /** Где ходит своя овечка: перед праздничной изгородью - не ближе HEDGE_IN (зеркало playerWalk сервера). */
+  private playerWalk(x: number, y: number): Rect[] {
+    if (!this.winter.on("festive")) return this.walk;
+    if (this.hedged?.from !== this.walk) this.hedged = { from: this.walk, to: hedgeWalk(this.walk, this.chapter, !!this.sites[DOCK_SITE]?.built) };
+    return insideRects(x, y, this.hedged.to) ? this.hedged.to : this.walk;
+  }
+
   private walkFor(gate: boolean): Rect[] {
     return walkRects(this.chapter, !!this.sites[DOCK_SITE]?.built, gate, this.zones, !!this.sites[BIGPIER_SITE]?.built, this.ship.stage >= 1 && this.ship.launch === 0, this.deckModeOf(this.ship)).concat(this.winter.walk(PLAYER_BORDER));
   }
@@ -4734,7 +4743,7 @@ export class KingdomWorld {
         const pw = still ? 0 : this.inputPw;
         const [nx, ny] = this.winter.skiStep(p.x, p.y, this.inputAng, pw, this.speed, dt);
         const moved = Math.hypot(nx - p.x, ny - p.y);
-        [p.x, p.y] = moveWithin(this.walk, p.x, p.y, nx, ny);
+        [p.x, p.y] = moveWithin(this.playerWalk(p.x, p.y), p.x, p.y, nx, ny);
         this.collide(p);
         if (pw > 0) p.ang = this.inputAng;
         p.moving = moved > 0.3;
@@ -4782,7 +4791,7 @@ export class KingdomWorld {
           const gm = (p.flying ? WINGS.speedMul : (p.guard ? SHIELD.speedMul : 1)) * this.winter.festive.speedMul(p.slot);
           const nx = p.x + Math.cos(this.inputAng) * this.speed * gm * this.inputPw * dt;
           const ny = p.y + Math.sin(this.inputAng) * this.speed * gm * this.inputPw * dt;
-          [p.x, p.y] = p.flying ? moveFlying(this.chapter, this.walk, p.x, p.y, nx, ny) : moveWithin(this.walk, p.x, p.y, nx, ny);
+          [p.x, p.y] = p.flying ? moveFlying(this.chapter, this.walk, p.x, p.y, nx, ny) : moveWithin(this.playerWalk(p.x, p.y), p.x, p.y, nx, ny);
           [p.x, p.y] = this.winter.festive.tether(p.slot, p.x, p.y);
           p.ang = this.inputAng;
           p.moving = true;

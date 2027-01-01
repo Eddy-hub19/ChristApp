@@ -1,5 +1,5 @@
 import { Festive, type FestiveView } from "./festive";
-import { BRANCH_SLOTS, DECOR_COST, ORNAMENTS, SKI, SKI_GATE, SKI_GATES, SKI_ROUTES, SLED, SLED_BASES, SNOWMAN_PARTS, SNOW_MAX, TREE, TREE_BRANCHES, TREE_COSTS, TREE_DONE, TREE_LADDER, TREE_TRIMMED, VALLEY, heightAt, inValley, winterBit, type WinterFeature } from "./config";
+import { BRANCH_SLOTS, DECOR_COST, ORNAMENTS, SKI, SKI_GATE, SKI_GATES, SKI_ROUTES, SLED, SLED_BASES, SNOWMAN_PARTS, SNOW_MAX, TREE, TREE_BRANCHES, TREE_COSTS, TREE_DONE, TREE_LADDER, TREE_TRIMMED, LADDER_TOP, VALLEY, heightAt, inValley, winterBit, type WinterFeature } from "./config";
 
 export interface TreeState {
   stage: number;
@@ -250,7 +250,7 @@ export class WinterClient {
       slots: tree && atTree ? free : [],
       take: tree && atTree && !level && !held && trimming && (room(0) || room(1) || room(2)),
       atTree: tree && atTree,
-      up: tree && t.stage >= TREE_LADDER && level < 2 && (level > 0 || (atLadder && sled < 0)),
+      up: tree && t.stage >= TREE_LADDER && level < LADDER_TOP && (level > 0 || (atLadder && sled < 0)),
       down: level > 0,
       hand: tree && !!held && !level && atLadder && !!partner && this.level(partner.slot) > 0 && !this.held(partner.slot)[0],
       replay: t.stage >= TREE_DONE && near(TREE.x, TREE.y, TREE.reach),

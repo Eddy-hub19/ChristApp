@@ -127,7 +127,12 @@ export function gift(c: C, x: number, y: number, s: number, i: number) {
 
 export const TREE_H = 250;
 /** Высота подъёма овечки на ступенях лестницы (экранные единицы). */
-export const LADDER_LIFT = [0, 56, 118, 182];
+export const LADDER_LIFT = [0, 56, 118, 182, 238];
+/** Лестница в мере ели: высота и наклон к стволу. */
+const LADDER_H = 258;
+const LADDER_LEAN = 40;
+/** Насколько лестница уходит вбок на высоте `lift`. */
+export const ladderLean = (lift: number) => (-LADDER_LEAN * lift) / LADDER_H;
 const BRANCH_H = [52, 112, 170];
 const halfAt = (h: number) => 108 * (1 - h / (TREE_H + 22));
 
@@ -400,14 +405,14 @@ export function treeLights(e: Env, X: number, Y: number, progress: number, lit: 
 
 /** `k` 0..1 - насколько лестница собрана: боковины растут, ступени прибавляются. */
 export function ladder(c: C, X: number, Y: number, z: number, k = 1) {
-  const topX = X - 26 * k * z;
-  const topY = Y - 196 * k * z;
+  const topX = X - LADDER_LEAN * k * z;
+  const topY = Y - LADDER_H * k * z;
   for (const d of [-13, 13]) {
     line(c, [X + d * z, Y + 4 * z, topX + d * 0.8 * z, topY], "#7a5434", 4.5 * z);
     line(c, [X + (d - 1) * z, Y + 2 * z, topX + (d * 0.8 - 1) * z, topY], "#b98a58", 2 * z);
   }
-  for (let i = 1; i < 11 * k; i++) {
-    const u = i / (11 * k);
+  for (let i = 1; i < 15 * k; i++) {
+    const u = i / (15 * k);
     const x = X + (topX - X) * u;
     const y = Y + (topY - Y) * u;
     line(c, [x - 12 * z, y, x + 12 * z, y], "#a87a4c", 3.4 * z);

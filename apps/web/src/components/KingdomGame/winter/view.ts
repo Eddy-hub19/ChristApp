@@ -518,6 +518,16 @@ export class WinterView {
     return (a + (b - a) * (k - low)) * TREE_SCALE + Math.abs(Math.sin((k - low) * Math.PI * 4)) * 4;
   }
 
+  /** Сдвиг вбок вслед за наклоном лестницы, экранные единицы. */
+  ladderShift(world: KingdomWorld, p: PlayerView, now: number): number {
+    const k = world.winter.climb(p.slot, now);
+    if (k <= 0) return 0;
+    const low = Math.floor(k);
+    const a = scene.LADDER_LIFT[low] ?? 0;
+    const b = scene.LADDER_LIFT[low + 1] ?? a;
+    return scene.ladderLean(a + (b - a) * (k - low)) * TREE_SCALE;
+  }
+
   /** Лыжи под овечкой. */
   under(world: KingdomWorld, p: PlayerView, X: number, Y: number) {
     if (!world.winter.ski(p.slot)) return;

@@ -50,6 +50,8 @@ export const TREE_DONE = TREE_COSTS.length;
 export const TREE_BRANCHES = 4;
 export const TREE_LADDER = 8;
 export const TREE_TRIMMED = 9;
+/** Верхняя ступень лестницы: под самой звездой. */
+export const LADDER_TOP = 4;
 export const ORNAMENTS = 24; // 4 формы по 6 цветов
 export const DECOR_COST = [4, 2, 6, 3, 3] as const; // гирлянда, венок, ёлочка, подарки, фонарь: дерево
 export const DECOR_MAX = 60;
