@@ -45,6 +45,7 @@ import { ADVANCED_CHAPTER, CART_MAX_LEVEL, GARDEN, GARDEN_SITE, HERB, RES_FOX, R
 import { regionAt, showNote } from "./kingdomAway";
 import { FARM_TOOLS, type FarmTool } from "./kingdomFarm";
 import { CAMP, CHAPTERS, DIALOGS, INTERIORS, ISLE, STORE_BUILT, FRUIT_HEAL, MEDICINE_HEAL, isFinale, ISO_X, ISO_Y, SITES, STORE_RES, TOOL_KEYS, screenToWorldAngle, TOWNHALL_SITE, sitesOfChapter, territoriesOfChapter, type GoalDef } from "./kingdomMap";
+import AncientMapCinematic from "./cutscenes/AncientMapCinematic";
 import { KingdomRenderer } from "./kingdomRender";
 import KingdomBugReport from "./KingdomBugReport";
 import KingdomBugList from "./KingdomBugList";
@@ -578,6 +579,8 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
   const [dialogQueue, setDialogQueue] = useState<number[]>([]);
   const [dialogLine, setDialogLine] = useState(0);
   const dialogDoneRef = useRef(new Set<number>());
+  /** Катсцена обнаружения Древней карты уже показана в этой сессии: дальше идёт сам диалог. */
+  const [mapSeen, setMapSeen] = useState(false);
   const [loaded, setLoaded] = useState(false);
   // джойстик рисуется напрямую в DOM: палец шлёт 60-120 событий/с, и каждое не должно перерисовывать React-дерево
   const joyBaseRef = useRef<HTMLDivElement | null>(null);
@@ -3597,7 +3600,13 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
       {!finale && done ? renderDone(done) : null}
       {!testMode && !finale && !done && newBlock !== null ? renderNewBlock() : null}
       {restartUi ? renderRestart() : null}
-      {!finale && !done && dialogQueue.length > 0 ? renderStory(dialogQueue[0]) : null}
+      {!finale && !done && dialogQueue.length > 0 ? (
+        !mapSeen && DIALOGS.find((d) => d.id === dialogQueue[0])?.key === "ancientFinale" ? (
+          <AncientMapCinematic lang={lang} caption={t("done.artifacts")} next={t("storyDialog.next")} onDone={() => setMapSeen(true)} />
+        ) : (
+          renderStory(dialogQueue[0])
+        )
+      ) : null}
       {finale ? (
         <div className={styles.modalBack} role="dialog" aria-modal="true" aria-label={t("finale.title")}>
           <div className={`${styles.modal} ${styles.finale}`}>
