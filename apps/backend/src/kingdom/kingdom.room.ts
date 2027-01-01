@@ -17,6 +17,7 @@ import { PIRATES, PirateFight, type PirateEvent } from './kingdom.pirates';
 import { RABBIT_SHIP } from './kingdom.block3';
 import { MAZE, Warren, WARREN_OPS, WARREN_POINTS, WARREN_ZONE, type PersistedWarren, type WarrenEvent, type WarrenOp } from './kingdom.warren';
 import { RACE, type TrialEvent } from './kingdom.warren.trials';
+import { CAFE, Cafe, type PersistedCafe } from './kingdom.cafe';
 import { freshPrison, Prison, PRISON, PRISON_OPS, type PrisonEvent, type PrisonOp } from './kingdom.prison';
 import { ShipBuild, type PersistedShip, type ShipHost, type ShipResult } from './kingdom.ship';
 import { ShipNav, BERTH_H, BERTH_X, BERTH_Y, angDiff, type NavHost, type NavResult } from './kingdom.sail';
@@ -796,6 +797,8 @@ export interface PersistedRoom {
   benches?: Bench[];
   swings?: Swing[];
   wp?: PersistedWarren;
+  /** Кафе в Варрене (`kingdom.cafe.ts`). */
+  cafe?: PersistedCafe;
   winter?: PersistedWinter;
   camps?: (number | string)[][];
   beds?: [number, number, number, number][];
@@ -1717,6 +1720,30 @@ export class KingdomRoom {
   }
 
   /** Сообщение `ex` клиентам нужно (состояние экспедиции изменилось): забирается менеджером один раз. */
+  cafe = new Cafe();
+
+  /** Кафе открыто с этой подглавы и остаётся после главы. */
+  cafeReady(): boolean {
+    return this.chapter >= CAFE.from;
+  }
+
+  /** Изменившееся состояние кафе для события `cf`; без изменений - `undefined`. */
+  takeCafe() {
+    if (!this.cafe.dirty || !this.cafeReady()) return undefined;
+    this.cafe.dirty = false;
+    this.dirty = true;
+    return this.cafe.view(this.time);
+  }
+
+  /** Новое судно за монеты кафе: один раз, снимает «разбит». */
+  buyCafeShip(): boolean {
+    if (!this.cafeReady() || !this.cafe.buyShip()) return false;
+    this.ship.wrecked = false;
+    this.dirty = true;
+    this.exDirty = true;
+    return true;
+  }
+
   takeExDirty(): boolean {
     const d = this.exDirty;
     this.exDirty = false;
@@ -2139,6 +2166,7 @@ export class KingdomRoom {
     room.nextSwingId = Math.max(0, ...room.swings.map(b => b[0])) + 1;
     room.winter.load(p.winter);
     room.warren = Warren.restore(p.wp);
+    room.cafe = Cafe.restore(p.cafe);
     room.spotRand = rng(p.seed ^ 0x5eed ^ Math.round(room.totalMs));
     room.settleNodes(saved);
     return room;
@@ -2221,6 +2249,7 @@ export class KingdomRoom {
       swings: this.swings.length ? this.swings.map(b => b.slice() as Swing) : undefined,
       winter: this.winter.serialize(),
       wp: this.warren.serialize(),
+      cafe: this.cafe.serialize(this.time),
       camps: this.camps.length ? this.camps.map((c) => [c.id, Math.round(c.x), Math.round(c.y), Math.round(c.fuel), c.lit ? 1 : 0, c.pot ? 1 : 0, c.cook ? c.cook.recipe : -1, c.cook ? Math.round(c.cook.ms) : 0, c.ready.join(''), c.cook ? c.cook.spent.join('') : '']) : undefined,
       fort: this.fort || undefined,
       beds: this.beds.some((b) => b.soil || b.c) ? this.beds.map((b) => [b.c, b.soil, Math.round(b.g), Math.max(0, Math.round(b.w - this.time))]) : undefined,
@@ -2628,6 +2657,7 @@ export class KingdomRoom {
     const p = this.players[this.slotOf(uid)];
     if (!p || p.online === online) return;
     p.online = online;
+    if (online) this.cafe.dirty = true; // вошедшему нужно всё состояние кафе
     if (!online) {
       p.pw = 0;
       if (this.airborne(p)) {
@@ -3088,6 +3118,7 @@ export class KingdomRoom {
     this.stepRoute(dt, T);
     this.stepTrophy(dt, T);
     this.stepPrison(dt, T);
+    if (this.cafeReady() && this.players.some((p) => p.online)) this.cafe.step(this.time, isNightHour(this.hour()), this.solo);
     // пока идёт маршрут с затонувшим кораблём, шторм главы не начинается
     const q = this.ex.sq();
     if ((q < SQ.collision || q >= SQ.treasure) && !(this.ex.route() === ROUTE.pirates && !this.ex.po())) this.stepStorm(dt);

@@ -32,6 +32,8 @@ import { bayPierDecor, shipGhostLayer, BAY_PIER_LAMPS } from "./kingdomBay";
 import { anchorStep, beginShipBuild, buildShipSprites, drawMoorLines, drawRipple, drawSailBundles, drawSailsLive, drawShipAnchor, drawShipFlag, drawShipGangway, drawShipIdleWater, drawShipWake, freeShipSprites, headIndex, headPos, HEADINGS, shipDeckLift, RAIL_SLICES, railSlice, shipPlace, shipScreenOffset, deckU, DECK_SPOTS, LANTERNS, MAST_TOP, WL, WAKE_LIFE, WAKE_STEP, type ShipPlace, type ShipSprites, type WakePt } from "./kingdomShip";
 import { drawShipBlueprint, drawShipHaul, drawShipSite } from "./kingdomShipSite";
 import { drawMaze } from "./kingdomMaze";
+import { drawRace } from "./kingdomTrials";
+import { drawCafe } from "./kingdomCafeScene";
 import { drawTied, drawTowRope, PirateScene } from "./kingdomRaiders";
 import { DINGHY_BUILD, dinghyPart, drawDavits, drawDinghyBuild, drawRopeLadder } from "./kingdomDinghy";
 import { shipyardSprite, shipstoreSprite, bigpierSprite, bayLights, drawBayLive, drawShipwrightProp } from "./kingdomBayBuildings";
@@ -537,6 +539,17 @@ export class KingdomRenderer {
     if (world.inMaze && world.warren) {
       this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
       drawMaze(this.ctx, this.W, this.H, world.warren, world.players.filter(Boolean), world.you, clock, this.dpr);
+      return;
+    }
+    if (world.inRace && world.trials) {
+      this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+      drawRace(this.ctx, this.W, this.H, world.trials, world.players.filter(Boolean), world.you, clock, this.dpr);
+      return;
+    }
+    const cafeMask = world.cafeMask();
+    if (cafeMask & (1 << world.you)) {
+      this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+      drawCafe(this.ctx, this.W, this.H, { state: world.cafe, players: world.players.filter(Boolean), you: world.you, inside: cafeMask, serverNow: world.serverNow(clock), now: clock }, this.dpr);
       return;
     }
     if (world.sea.inWater(world.you, clock)) {

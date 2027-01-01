@@ -206,3 +206,12 @@ ID, точки `INTERIORS.warren` и сохранения не меняются.
 - Команды `zoneAct('warren', op)`: `rot`, `compost`, `valve:i`, `fan`; `race`, `leave`; `moon`, `mirror:i`; `torch`, `mount`; `accuse:<кто>:<улика>`
   (`lopukh|baker|guard` : `document|footprint|seeds`, после ошибки пауза `cooldown`). Точки 9-18 и 23 отмечают только головоломки; 21, 22 - обычный осмотр.
 - `we` [слот, 1|0] вход/выход с трассы, `wf` [слот] упал и вернулся к флагу.
+
+## Кафе: готовое API (A)
+`room.cafe` (`kingdom.cafe.ts`), `room.cafeReady()` - с подглавы 59 и дальше. Для B:
+- `add(code, n)` → сколько поместилось, `take(code, n)`; code: 8 продуктов, `wood`, `stone` (всё в `inv`, не в ресурсах королевства);
+- `build()` этап 0→3; `cook(dish)` списывает продукты и кладёт блюдо на раздачу `ready[dish]`;
+- `serve(guestId, room.time, room.solo)`, `clean(guestId)`; приход, ожидание, еда и оплата идут сами в `step`;
+- покупка корабля: `room.buyCafeShip()` (один раз, снимает `ship.wrecked`). Возвращение домой на нём - за B.
+Для C, событие `cf` (при изменениях и при входе): `{ st, inv, ready, g:[{id, table, dish, st, left}], coins, served, open, price, bought }`.
+`dish` - номер по порядку; `left` - сколько мс осталось до конца состояния на момент отправки (не время комнаты); `open` - сколько блюд открыто.
