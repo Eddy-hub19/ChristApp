@@ -19,6 +19,7 @@ import { structPieces, pieceActive, type Piece, type PieceEnv } from "../kingdom
 import { mountainPieces } from "../kingdomMountain";
 import { henPieces } from "../kingdomHens";
 import { ancientPieces } from "../kingdomAncient";
+import { THRESHOLD_FROM, collectThreshold } from "./campaignThreshold";
 import {
   ANCIENT,
   BOAT_BERTHS,
@@ -652,6 +653,7 @@ export class CampaignWorldRenderer {
     this.collectWinter(items, cam, st);
     this.collectBuildings(items, cam, open, st, t, now);
     this.collectPieces(items, cam, open, st, now);
+    if (st.cur >= THRESHOLD_FROM && this.arcs.some((a) => a.to > THRESHOLD_FROM) && z >= 0.07) collectThreshold(items, c, cam, t, this.W, this.H);
     this.collectLairs(items, cam, open, st);
     this.collectBosses(items, cam, open, st, now);
     this.collectResidents(items, cam, now);
