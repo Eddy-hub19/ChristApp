@@ -3002,6 +3002,9 @@ export class KingdomWorld {
     // пока идут главы самой норы, домой не отплыть
     // разбитый «Горизонт» не в счёт; прежний целый корабль старых сохранений годится
     const canSail = this.chapter > 60 && this.ex.sw !== 1;
+    // от родного причала к кафе - с палубы своего корабля (сервер откажет, если сюжет куда-то ведёт)
+    const sh = this.ship;
+    if (canSail && sh.launch === 2 && navAtBerth(sh.nav) && !me.boat && (me.deck || insideRects(me.x, me.y, shipDeckRects(false)))) return ["visit"];
     if (this.cafeMask() & (1 << this.you)) return cafeActions(k, this.cafe, this.you, me.x - CAFE_LAYOUT.origin.x, me.y - CAFE_LAYOUT.origin.y, canSail);
     if (interiorAt(me.x, me.y) !== WARREN_ZONE) return [];
     const out: CafeAction[] = [];

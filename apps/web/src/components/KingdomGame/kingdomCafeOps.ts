@@ -48,7 +48,7 @@ export function parseKitchen(cr: readonly number[], cs: readonly number[]): Kitc
   return { inside: cr[0] ?? 0, hands, jobs };
 }
 
-export type CafeAction = "enter" | "leave" | "gather" | "store" | "drop" | "build" | "buy" | `cook:${number}` | "put" | "collect" | `tray:${number}` | "serve" | "clean" | "sail";
+export type CafeAction = "enter" | "leave" | "gather" | "store" | "drop" | "build" | "buy" | `cook:${number}` | "put" | "collect" | `tray:${number}` | "serve" | "clean" | "sail" | "visit";
 
 const near = (x: number, y: number, p: readonly [number, number], r: number = CAFE_LAYOUT.reach) => Math.hypot(x - p[0], y - p[1]) <= r;
 const TABLE_REACH = CAFE_LAYOUT.reach + 20;
