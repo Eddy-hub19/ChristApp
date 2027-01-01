@@ -177,6 +177,7 @@ import { SHIP_CODES,
 } from "./kingdomMap";
 import { parseWarren, warrenActions, type WarrenAction, type WarrenRow } from "./kingdomMaze";
 import { CAFE_LAYOUT, parseCafe, type CafeState } from "./kingdomCafeScene";
+import { cafeActions, parseKitchen, type CafeAction, type Kitchen } from "./kingdomCafeOps";
 import { parseTrials, trialActions, type TrialAction, type TrialRow } from "./kingdomTrials";
 
 const WARREN_ZONE = 5;
@@ -322,6 +323,9 @@ export interface ExState {
   wp?: number[];
   /** Головоломки 54-58 (kingdomTrials.ts). */
   wq?: number[];
+  /** Кафе: кто внутри и что в лапах; занятые станции. */
+  cr?: number[];
+  cs?: number[];
 }
 
 /** Разобранное состояние корабля на стапеле. `at` - локальное время получения. */
@@ -2986,6 +2990,23 @@ export class KingdomWorld {
     return this.players.reduce((m, p) => (p?.online && p.x >= origin.x && p.x <= origin.x + w && p.y >= origin.y && p.y <= origin.y + h ? m | (1 << p.slot) : m), 0);
   }
 
+  kitchen: Kitchen | null = null;
+
+  /** Дверь в норе, кухня и зал, отплытие домой. */
+  cafeButtons(): CafeAction[] {
+    const me = this.me;
+    const k = this.kitchen;
+    if (!k || !me || me.hp <= 0) return [];
+    // пока идут главы самой норы, домой не отплыть
+    const canSail = this.chapter > 60;
+    if (this.cafeMask() & (1 << this.you)) return cafeActions(k, this.cafe, this.you, me.x - CAFE_LAYOUT.origin.x, me.y - CAFE_LAYOUT.origin.y, canSail);
+    if (interiorAt(me.x, me.y) !== WARREN_ZONE) return [];
+    const out: CafeAction[] = [];
+    if (Math.hypot(me.x - CAFE_LAYOUT.door[0], me.y - CAFE_LAYOUT.door[1]) <= CAFE_LAYOUT.reach + 20) out.push("enter");
+    if (canSail && this.cafe?.bought) out.push("sail");
+    return out;
+  }
+
   applyCafe(m: unknown, now: number) {
     this.cafe = parseCafe(m, now) ?? this.cafe;
   }
@@ -3054,10 +3075,13 @@ export class KingdomWorld {
       sw: m?.sw === 1 ? 1 : undefined,
       wp: Array.isArray(m?.wp) ? m!.wp : undefined,
       wq: Array.isArray(m?.wq) ? m!.wq : undefined,
+      cr: Array.isArray(m?.cr) ? m!.cr : undefined,
+      cs: Array.isArray(m?.cs) ? m!.cs : undefined,
     };
     this.finaleAt = this.ex.fn === undefined ? null : now - this.ex.fn;
     this.warren = this.ex.wp ? parseWarren(this.ex.wp) : null;
     this.trials = this.ex.wq ? parseTrials(this.ex.wq) : null;
+    this.kitchen = this.ex.cr ? parseKitchen(this.ex.cr, this.ex.cs ?? []) : null;
     this.yard = parseYard(this.ex.y, now);
     const walkKey = (sh: ShipView) => (sh.stage >= 1 && sh.launch === 0 ? 1 : 0) + this.deckModeOf(sh) * 2;
     const keyWas = walkKey(this.ship);

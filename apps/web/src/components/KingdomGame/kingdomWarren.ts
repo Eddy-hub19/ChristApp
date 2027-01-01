@@ -9,6 +9,7 @@ import type { MineLight } from "./kingdomMine";
 import { drawRabbit, type RabbitRole } from "./kingdomRabbitArt";
 import { drawGateHint, drawWarrenGate } from "./kingdomWarrenGate";
 import { drawGateItems, GATE } from "./kingdomMaze";
+import { CAFE_LAYOUT } from "./kingdomCafeScene";
 import { drawBeamBoard, drawCarry, drawCompost, drawFan, drawMirror, drawMoonDial, drawRotBox, drawTorchHolder, drawTorchStand, drawValve, drawValveScheme, MIRRORS, TORCHES, VENT, type TrialRow } from "./kingdomTrials";
 
 type PFn = (x: number, y: number) => { X: number; Y: number };
@@ -280,6 +281,21 @@ function marker(x: number, y: number, id: number, kind: string, seen: boolean): 
 
 const cache = new Map<string, Piece[]>();
 
+/** Вход в кафе: навес в полоску, тёплая дверь и вывеска с морковкой. */
+function drawCafeDoor(c: CanvasRenderingContext2D, p: { X: number; Y: number }, z: number, now: number) {
+  ell(c, p.X, p.Y - 26 * z, 44 * z, 44 * z, "#5a402a");
+  ell(c, p.X, p.Y - 22 * z, 24 * z, 30 * z, `rgba(255,200,110,${0.85 + Math.sin(now / 400) * 0.1})`);
+  for (let i = 0; i < 6; i++) ell(c, p.X + (i - 2.5) * 13 * z, p.Y - 58 * z, 8 * z, 10 * z, i % 2 ? "#fdf6e6" : "#d8485c");
+  c.fillStyle = "#c9975a";
+  c.fillRect(p.X - 22 * z, p.Y - 92 * z, 44 * z, 20 * z);
+  c.fillStyle = "#f08a2a";
+  c.beginPath();
+  c.moveTo(p.X - 12 * z, p.Y - 88 * z);
+  c.lineTo(p.X + 12 * z, p.Y - 82 * z);
+  c.lineTo(p.X - 12 * z, p.Y - 76 * z);
+  c.fill();
+}
+
 /** Предметы головоломок 54-58: стоят на своих местах из геометрии сервера и читают состояние каждый кадр. */
 function trialPieces(world: KingdomWorld, def: InteriorDef, opened: (s: number) => boolean, sees: (id: number) => boolean, out: Piece[]) {
   type Draw = (c: CanvasRenderingContext2D, X: number, Y: number, z: number, t: TrialRow, now: number) => void;
@@ -363,6 +379,10 @@ export function warrenPieces(world: KingdomWorld, def: InteriorDef): Piece[] {
       if (w.warren) drawGateItems(c, P, z, w.warren, w.players, now);
     }), d: GATE.gears[2][0] + GATE.gears[2][1] });
   trialPieces(world, def, opened, sees, out);
+  if (opened(2))
+    out.push(mk(CAFE_LAYOUT.door[0], CAFE_LAYOUT.door[1], 160, ({ c, P, z, now, world: w }) => {
+      if (w.kitchen) drawCafeDoor(c, P(CAFE_LAYOUT.door[0], CAFE_LAYOUT.door[1]), z, now);
+    }));
   out.sort((a, b) => a.d - b.d);
   cache.set(key, out);
   return out;

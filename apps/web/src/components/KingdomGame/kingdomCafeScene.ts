@@ -7,12 +7,18 @@ import { TAU } from "./tutorial/intro/cinematic/iso";
 import { DISHES, drawCafeTable, drawDish, drawOrderBubble, drawStation, type DishId, type StationKind } from "./kingdomCafeArt";
 import { drawRabbit, FUR } from "./kingdomRabbitArt";
 import type { MazePlayer } from "./kingdomMaze";
+import type { CafeHand, CafeJob, Kitchen } from "./kingdomCafeOps";
+
+/** Продукты и материалы в порядке номеров сервера. */
+export const SUPPLY_CODES = ["carrot", "cabbage", "greens", "mushroom", "flour", "water", "apple", "berry", "wood", "stone"] as const;
 
 export const CAFE_LAYOUT = {
   origin: { x: 26000, y: 0 },
   w: 1140,
   h: 640,
   inside: [450, 600] as const,
+  door: [15830, 940] as const,
+  reach: 45,
   counter: { y0: 190, y1: 220, x0: 40, x1: 860, gap: [40, 130] as const },
   tray: [450, 240] as const,
   stations: { pantry: [80, 80], board: [220, 80], pot: [340, 80], kettle: [460, 80], oven: [580, 80], juicer: [700, 80], pan: [820, 80] } as const,
@@ -39,13 +45,15 @@ export interface CafeState {
   coins: number;
   served: number;
   price: number;
+  /** Сколько блюд открыто. */
+  open: number;
   bought: boolean;
   /** Когда состояние получено (часы клиента). */
   at: number;
 }
 
 /** Стоимость этапов стройки (зеркало `CAFE.stages` сервера) и сроки гостя. */
-const STAGES = [{ wood: 20, stone: 20 }, { wood: 20, stone: 10 }, { wood: 20, stone: 10 }] as const;
+export const STAGES = [{ wood: 20, stone: 20 }, { wood: 20, stone: 10 }, { wood: 20, stone: 10 }] as const;
 const WALK_MS = 4000;
 const PATIENCE_MS = { solo: 90_000, coop: 60_000 } as const;
 
@@ -57,7 +65,7 @@ export function parseCafe(v: unknown, at: number): CafeState | null {
     const q = raw as Record<string, unknown>;
     return { id: num(q.id), table: num(q.table), dish: DISHES[num(q.dish)] ?? DISHES[0], st: num(q.st), left: num(q.left) };
   });
-  return { st: num(m.st), inv: (m.inv as Record<string, number>) ?? {}, ready: Array.isArray(m.ready) ? m.ready.map(num) : [], g: guests.filter((q) => CAFE_LAYOUT.tables[q.table]), coins: num(m.coins), served: num(m.served), price: num(m.price), bought: !!m.bought, at };
+  return { st: num(m.st), inv: (m.inv as Record<string, number>) ?? {}, ready: Array.isArray(m.ready) ? m.ready.map(num) : [], g: guests.filter((q) => CAFE_LAYOUT.tables[q.table]), coins: num(m.coins), served: num(m.served), price: num(m.price), open: num(m.open), bought: !!m.bought, at };
 }
 
 /** Остаток времени гостя сейчас. */
@@ -66,6 +74,41 @@ const leftNow = (s: CafeState, g: CafeGuest, now: number) => Math.max(0, g.left 
 export const patienceOf = (s: CafeState, g: CafeGuest, now: number, solo: boolean) => Math.min(1, leftNow(s, g, now) / (solo ? PATIENCE_MS.solo : PATIENCE_MS.coop));
 
 type Ctx = CanvasRenderingContext2D;
+
+/** Над станцией: ход работы, готовое блюдо (мигает) или гарь. */
+function jobMark(c: Ctx, x: number, y: number, z: number, job: CafeJob, now: number) {
+  const dish = DISHES[job.dish];
+  if (!dish) return;
+  oval(c, x, y, 19 * z, 19 * z, job.st === 3 ? "#3a3a40" : job.st === 2 ? `rgba(190,240,150,${0.8 + Math.sin(now / 130) * 0.2})` : "#fdf6e6");
+  if (job.st === 3) {
+    for (let i = 0; i < 3; i++) {
+      const k = (now / 900 + i / 3) % 1;
+      oval(c, x + Math.sin(k * 6 + i) * 6 * z, y - k * 30 * z, (4 + k * 6) * z, (4 + k * 6) * z, `rgba(60,60,66,${0.7 * (1 - k)})`);
+    }
+    return;
+  }
+  drawDish(c, dish, x, y, 11 * z);
+  c.lineWidth = 3.5 * z;
+  // готовое подгорает: кольцо краснеет по мере ожидания
+  c.strokeStyle = job.st === 2 ? (job.pct > 60 ? "#d8485c" : "#4fae4a") : "#e8b23a";
+  c.beginPath();
+  c.arc(x, y, 20 * z, -Math.PI / 2, -Math.PI / 2 + TAU * (job.st === 2 ? 1 - job.pct / 100 : job.pct / 100));
+  c.stroke();
+}
+
+/** Ноша: продукт охапкой, заготовка на доске или блюдо. */
+function carried(c: Ctx, x: number, y: number, z: number, hand: CafeHand) {
+  if (hand.k === 1) {
+    const color = FOOD[SUPPLY_CODES[hand.i]] ?? "#ddd";
+    for (const [dx, dy] of [[-8, 0], [8, 0], [0, -9]]) oval(c, x + dx * z, y + dy * z, 7 * z, 7 * z, color);
+    return;
+  }
+  const dish = DISHES[hand.i];
+  if (!dish) return;
+  oval(c, x, y + 7 * z, 19 * z, 6 * z, hand.k === 2 ? "#c9975a" : "#d6dbe0");
+  if (hand.k === 2) for (const [dx, color] of [[-7, "#f3ead2"], [5, "#f08a2a"]] as const) oval(c, x + dx * z, y + 2 * z, 7 * z, 5 * z, color);
+  else drawDish(c, dish, x, y, 14 * z);
+}
 
 function oval(c: Ctx, x: number, y: number, rx: number, ry: number, color: string) {
   c.fillStyle = color;
@@ -112,8 +155,8 @@ export interface CafeDraw {
   inside: number;
   solo: boolean;
   now: number;
-  /** Занятые станции (идёт готовка). */
-  busy?: ReadonlySet<StationKind>;
+  /** Занятые станции и то, что в лапах. */
+  kitchen?: Kitchen | null;
 }
 
 export function drawCafe(c: Ctx, W: number, H: number, d: CafeDraw, dpr: number) {
@@ -176,7 +219,11 @@ export function drawCafe(c: Ctx, W: number, H: number, d: CafeDraw, dpr: number)
         Object.entries(state?.inv ?? {}).filter(([food]) => food !== "wood" && food !== "stone").slice(0, 8).forEach(([food, n], i) => {
           for (let k = 0; k < Math.min(3, n); k++) oval(c, px + (-24 + (i % 4) * 16 + k * 3) * z, py + (-40 + Math.floor(i / 4) * 24 - k * 3) * z, 5 * z, 5 * z, FOOD[food] ?? "#ddd");
         });
-      } else drawStation(c, px, py, z, key as StationKind, !!d.busy?.has(key as StationKind), now);
+      } else {
+        const job = d.kitchen?.jobs.find((j) => j.station === key);
+        drawStation(c, px, py, z, key as StationKind, !!job && job.st < 2, now);
+        if (job) jobMark(c, px, py - 78 * z, z, job, now);
+      }
     }
   // столы, гости и овечки - по глубине
   const items: { y: number; draw: () => void }[] = [];
@@ -212,7 +259,15 @@ export function drawCafe(c: Ctx, W: number, H: number, d: CafeDraw, dpr: number)
     if (!p.online || !(d.inside & (1 << p.slot))) continue;
     const x = p.x - L.origin.x;
     const y = p.y - L.origin.y;
-    items.push({ y, draw: () => drawSheep(c, p.skin, ...at(x, y), 26 * z, p.ang, { time: now / 1000 + p.slot, dpr, index: p.slot }) });
+    const hand = d.kitchen?.hands.get(p.slot);
+    items.push({
+      y,
+      draw: () => {
+        const [px, py] = at(x, y);
+        drawSheep(c, p.skin, px, py, 26 * z, p.ang, { time: now / 1000 + p.slot, dpr, index: p.slot });
+        if (hand) carried(c, px, py - 62 * z, z, hand);
+      },
+    });
   }
   for (const it of items.sort((a, b) => a.y - b.y)) it.draw();
   // готовые блюда ждут на раздаче
