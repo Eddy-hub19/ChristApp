@@ -3445,7 +3445,7 @@ export class KingdomRoom {
     this.prisonAt += dt;
     if (this.prisonAt >= 100) {
       this.prisonAt = 0;
-      this.emit('Yr', ...camp.row());
+      this.emit('mr', ...camp.row());
     }
     this.posDirty = true;
   }
@@ -3478,10 +3478,10 @@ export class KingdomRoom {
 
   private prisonOut(events: PrisonEvent[]) {
     for (const e of events) {
-      if (e.k === 'caught') this.emit('Yc', e.slot);
-      else if (e.k === 'open') this.emit('Yo', e.slot);
-      else if (e.k === 'pebble') this.emit('Yp', Math.round(e.x), Math.round(e.y));
-      else if (e.k === 'wake') this.emit('Yw', e.guard);
+      if (e.k === 'caught') this.emit('mc', e.slot);
+      else if (e.k === 'open') this.emit('mo', e.slot);
+      else if (e.k === 'pebble') this.emit('mp', Math.round(e.x), Math.round(e.y));
+      else if (e.k === 'wake') this.emit('mw', e.guard);
       else if (e.k === 'progress') this.dirty = true;
       else this.escapePrison();
     }
@@ -3502,7 +3502,7 @@ export class KingdomRoom {
       p.pw = 0;
       [p.x, p.y] = deckToWorld(this.nav.x, this.nav.y, this.nav.h, p.lv, p.lu);
     }
-    this.emit('Ye');
+    this.emit('me');
     this.posDirty = true;
     this.dirty = true;
     this.exDirty = true;
