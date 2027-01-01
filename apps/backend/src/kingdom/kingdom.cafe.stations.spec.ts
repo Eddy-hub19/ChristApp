@@ -161,4 +161,65 @@ describe('кафе в комнате', () => {
     expect(r.south).toBe(2);
     expect(interiorAt(r.players[0].x, r.players[0].y)).toBe(6);
   });
+
+  it('глава 61 ещё не опубликована: никуда не переносит; от причала своим кораблём можно вернуться к кафе и обратно', () => {
+    const closed = { ...PRODUCTION_CAMPAIGN, blocks: PRODUCTION_CAMPAIGN.blocks.filter((b) => b.last <= 60) };
+    const base = new KingdomRoom(7, () => 0.1, 'solo');
+    base.addPlayer('a', 'A', 0);
+    const r = KingdomRoom.restore({ ...base.serialize(), chapter: 61 }, () => 0.1, { registry: closed, now: () => T0 });
+    r.addPlayer('a', 'A', 0);
+    r.setOnline('a', true);
+    r.ship.stage = 9;
+    r.ship.launch = 2;
+    r.ship.wrecked = true;
+    r.cafe.coins = CAFE.shipPrice;
+    expect(r.buyCafeShip()).toBe(true);
+    const nav = (r as unknown as { nav: ShipNav }).nav;
+    Object.assign(nav, { x: BERTH_X, y: BERTH_Y, moored: true });
+    const p = r.players[0];
+    p.deck = true;
+    p.lv = 0;
+    p.lu = 200;
+    r.step(50);
+    expect([r.campaignEnd, r.south, interiorAt(p.x, p.y)]).toEqual([60, 0, -1]);
+    expect(r.zoneAct('a', 'cafe', 'visit')).toBe('ok');
+    r.step(50);
+    expect(interiorAt(p.x, p.y)).toBe(WARREN_ZONE);
+    // перезапуск сервера, пока овечка в кафе: она остаётся в Варрене
+    Object.assign(p, { x: CAFE_LAYOUT.door[0], y: CAFE_LAYOUT.door[1] });
+    expect(r.zoneAct('a', 'cafe', 'enter')).toBe('ok');
+    r.step(50);
+    const again = KingdomRoom.restore(JSON.parse(JSON.stringify(r.serialize())), () => 0.1, { registry: closed, now: () => T0 });
+    again.addPlayer('a', 'A', 0);
+    again.setOnline('a', true);
+    again.step(50);
+    expect(interiorAt(again.players[0].x, again.players[0].y)).toBe(WARREN_ZONE);
+    expect(again.zoneAct('a', 'cafe', 'sail')).toBe('ok');
+    again.step(50);
+    expect(interiorAt(again.players[0].x, again.players[0].y)).toBe(-1);
+  });
+
+  it('вдвоём: на палубе оба - в Варрен уходят оба; кто на берегу, не мешает второму', () => {
+    for (const both of [true, false]) {
+      const base = new KingdomRoom(7, () => 0.1, 'coop');
+      base.addPlayer('a', 'A', 0);
+      const r = KingdomRoom.restore({ ...base.serialize(), chapter: 61, mode: 'coop' }, () => 0.1, { registry: { ...PRODUCTION_CAMPAIGN, blocks: PRODUCTION_CAMPAIGN.blocks.filter((b) => b.last <= 60) }, now: () => T0 });
+      ['a', 'b'].forEach((u, i) => {
+        r.addPlayer(u, u, i);
+        r.setOnline(u, true);
+      });
+      r.ship.stage = 9;
+      r.ship.launch = 2;
+      Object.assign((r as unknown as { nav: ShipNav }).nav, { x: BERTH_X, y: BERTH_Y, moored: true });
+      r.players.forEach((p, i) => {
+        p.deck = both || i === 0;
+        p.lv = i ? -36 : 36;
+        p.lu = 200;
+      });
+      r.step(50);
+      expect(r.zoneAct('a', 'cafe', 'visit')).toBe('ok');
+      r.step(50);
+      expect(r.players.map((p) => interiorAt(p.x, p.y) === WARREN_ZONE)).toEqual([true, both]);
+    }
+  });
 });
