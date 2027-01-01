@@ -16,7 +16,7 @@ export const BLOCK2_CHAPTERS: readonly ChapterDef[] = [
   { id: 34, goals: [{ kind: "job", job: SHIPWRIGHT_JOB, need: SHIPWRIGHTS_NEED }, ...(SHIP_CODES.map((code) => ({ kind: "depot", code, need: SHIP_NEEDS[code] })) as GoalDef[])] },
   { id: 35, goals: [{ kind: "ship", stage: 4 }] },
   { id: 36, goals: [{ kind: "ship", stage: 9 }] },
-  { id: 37, goals: [{ kind: "hold", code: "f", need: HOLD_NEEDS.f }, { kind: "hold", code: "q", need: HOLD_NEEDS.q }, { kind: "hold", code: "m", need: HOLD_NEEDS.m }, { kind: "hold", code: "k", need: HOLD_NEEDS.k }] },
+  { id: 37, goals: [{ kind: "hold", code: "f", need: HOLD_NEEDS.f }, { kind: "hold", code: "q", need: HOLD_NEEDS.q }, { kind: "hold", code: "m", need: HOLD_NEEDS.m }] },
   { id: 38, goals: [{ kind: "ms", id: MS.helm }, { kind: "ms", id: MS.trial }, { kind: "ms", id: MS.back }, { kind: "ms", id: MS.fix1 }, { kind: "ms", id: MS.fix2 }] },
   { id: 39, goals: [{ kind: "hold", code: "f", need: HOLD_NEEDS.f }, { kind: "hold", code: "q", need: HOLD_NEEDS.q }, { kind: "hold", code: "m", need: HOLD_NEEDS.m }, { kind: "ms", id: MS.mentions }, { kind: "ms", id: MS.site }, { kind: "ms", id: MS.plan }, { kind: "ms", id: MS.farewell }] },
   { id: 40, goals: [{ kind: "ms", id: MS.gate }, { kind: "ms", id: MS.voyage }] },

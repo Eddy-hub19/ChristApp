@@ -29,7 +29,7 @@ import {
 } from './economy.defaults';
 
 describe('экономика королевства: значения по умолчанию', () => {
-  it('полное прохождение всех глав и секрета даёт ровно 3130', () => {
+  it('полное прохождение всех глав и секрета даёт ровно 3225', () => {
     const chapters = CAMPAIGN_BLOCKS.flatMap((b) =>
       b.chapters.map((c) => c.id),
     );
@@ -41,7 +41,7 @@ describe('экономика королевства: значения по ум�
         SECRET_REWARD,
       ),
     ).toBe(CAMPAIGN_RUBIES_TOTAL);
-    expect(DEFAULT_PRICES.rewardTotal()).toBe(3130);
+    expect(DEFAULT_PRICES.rewardTotal()).toBe(3225);
     for (const n of Object.keys(CHAPTER_REWARDS))
       expect(chapters).toContain(Number(n));
   });
@@ -207,14 +207,14 @@ describeWithDb('экономика королевства в PostgreSQL', () => 
     expect(await balanceOf(u)).toBe(600);
   });
 
-  it('админ меняет цену: действует сразу, пишется в историю; сумма наград остаётся 3130', async () => {
+  it('админ меняет цену: действует сразу, пишется в историю; сумма наград остаётся 3225', async () => {
     const admin = await mkUser(0);
     await economy.update({ parrot: 700 }, admin);
     expect((await shop.state(admin)).parrotPrice).toBe(700);
     await expect(
       economy.update({ 'reward:190': 500 }, admin),
     ).rejects.toMatchObject({
-      response: { code: 'reward_total', total: 3130 },
+      response: { code: 'reward_total', total: 3225 },
     });
     await expect(economy.update({ parrot: 0 }, admin)).rejects.toMatchObject({
       response: { code: 'bad_value' },
@@ -226,7 +226,7 @@ describeWithDb('экономика королевства в PostgreSQL', () => 
       { 'reward:190': 500, 'reward:180': 80 },
       admin,
     );
-    expect(after.rewardTotal).toBe(3130);
+    expect(after.rewardTotal).toBe(3225);
     expect(after.history.map((h) => h.key).sort()).toEqual([
       'parrot',
       'reward:180',

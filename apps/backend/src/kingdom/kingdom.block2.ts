@@ -204,7 +204,7 @@ export const BLOCK2_CHAPTERS: readonly ChapterDef[] = [
   // 10.6 Поднять паруса: каюта и трюм, мачты, паруса и канаты, штурвал и якорь, фонари и отделка
   { id: 36, goals: [{ kind: 'ship', stage: 9 }] },
   // 10.7 Запасы для путешествия: трюм (еда, вода, лекарства, ремнаборы)
-  { id: 37, goals: [{ kind: 'hold', code: 'f', need: HOLD_NEEDS.f }, { kind: 'hold', code: 'q', need: HOLD_NEEDS.q }, { kind: 'hold', code: 'm', need: HOLD_NEEDS.m }, { kind: 'hold', code: 'k', need: HOLD_NEEDS.k }] },
+  { id: 37, goals: [{ kind: 'hold', code: 'f', need: HOLD_NEEDS.f }, { kind: 'hold', code: 'q', need: HOLD_NEEDS.q }, { kind: 'hold', code: 'm', need: HOLD_NEEDS.m }] },
   // 10.8 Первое плавание: штурвал, четыре буя, возвращение к причалу, два повреждения
   { id: 38, goals: [{ kind: 'ms', id: MS.helm }, { kind: 'ms', id: MS.trial }, { kind: 'ms', id: MS.back }, { kind: 'ms', id: MS.fix1 }, { kind: 'ms', id: MS.fix2 }] },
   // 10.9 Последний вечер дома: трюм на месте, морская карта (упоминания, направление, курс), вечер прощания (по готовности каждого)

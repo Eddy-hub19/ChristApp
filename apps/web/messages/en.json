@@ -5251,11 +5251,11 @@
         },
         "36": {
           "title": "Raise the Sails",
-          "goal": "Finish the ship: masts, sails, helm, anchor and lanterns."
+          "goal": "Finish the ship: cabin and hold, masts, sails, helm, anchor and lanterns."
         },
         "37": {
           "title": "Supplies for the Voyage",
-          "goal": "Load the ship’s hold: food, water, medicine and repair kits."
+          "goal": "Load the ship's hold: food, water and medicine."
         },
         "38": {
           "title": "First Voyage",
@@ -5560,7 +5560,7 @@
       "depotS": "Sailcloth in the shipyard store",
       "job": "Shipwrights in the crew",
       "ship4": "Build the hull: keel, frame, planking, deck",
-      "ship8": "Finish the ship: masts, sails, helm, lanterns",
+      "ship8": "Finish the ship: masts, sails, helm, lanterns", "ship9": "Finish the ship: cabin and hold, masts, sails, helm, lanterns",
       "holdf": "Food in the hold",
       "holdq": "Water in the hold",
       "holdm": "Medicine in the hold",
@@ -6017,8 +6017,8 @@
       "depotF": "Order iron brackets at the shipyard (made from iron) and store them in the shipyard store.",
       "depotR": "Order rope at the shipyard (made from wool) and store it in the shipyard store.",
       "depotS": "Order sailcloth at the shipyard (made from wool) and store it in the shipyard store.",
-      "ship4": "Start stages in the shipyard panel: materials come from the shipyard store, shipwrights build by day.",
-      "ship8": "Keep going in the shipyard panel: masts, sails, helm, anchor and lanterns.",
+      "ship4": "Take materials from the shipyard depot into your backpack and stand on the building site by the slipway: your sheep hands them over by itself.",
+      "ship8": "Keep going in the shipyard panel: masts, sails, helm, anchor and lanterns.", "ship9": "Take materials from the shipyard depot into your backpack and stand on the building site by the slipway: your sheep hands them over by itself.",
       "holdf": "Stand by the ship and press “Load supplies”: food comes from the shared store.",
       "holdq": "Water is taken from the shared store too (from the well or the river).",
       "holdm": "Medicine comes from the apothecary: bandages, decoctions and first-aid kits.",
@@ -7097,6 +7097,7 @@
       }
     },
     "ship": {
+      "dinghyLower": "Lower the dinghy", "dinghyBoard": "Get in the dinghy", "dinghyLadder": "Climb the ladder", "dinghyHoist": "Hoist the dinghy",
       "helm": "Take the helm",
       "leave": "Leave the helm",
       "pass": "Hand over the helm",
@@ -7821,6 +7822,7 @@
       "status": { "new": "New", "work": "In progress", "fixed": "Fixed" }
     },
     "bay": {
+      "dinghy": { "title": "Dinghy" },
       "bigpier": {
         "buildInfo": "The big pier in the bay: the expedition ship will moor here. Built once from the common store.",
         "build": "Build the big pier",
@@ -7889,7 +7891,7 @@
         "stage": "Stage {n} of {max}",
         "start": "Start stage",
         "need": "Needed for the stage",
-        "lack": "Not enough materials in the shipyard store",
+        "lack": "Not enough materials in the shipyard store", "bring": "Stand on the building site by the slipway with materials in your backpack — your sheep hands them over by itself.",
         "working": "Shipwrights at work · {s} s left",
         "wait": "Shipwrights are resting: work continues by day",
         "nocrew": "Shipwrights needed",
@@ -7903,10 +7905,11 @@
           "2": "Frame",
           "3": "Hull planking",
           "4": "Deck",
-          "5": "Masts and cabin",
-          "6": "Sails and rigging",
-          "7": "Helm, anchor and ladders",
-          "8": "Lanterns and flag"
+          "5": "Cabin and hold",
+          "6": "Masts",
+          "7": "Sails and ropes",
+          "8": "Helm and anchor",
+          "9": "Lanterns and trim"
         }
       }
     },

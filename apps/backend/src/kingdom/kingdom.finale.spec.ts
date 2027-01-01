@@ -293,7 +293,7 @@ describe('10.10 За горизонтом', () => {
   it('блок 2 заканчивается главой 40, награда за неё - из экономики', () => {
     const b2 = PRODUCTION_CAMPAIGN.blocks[1];
     expect(b2.last).toBe(40);
-    expect(DEFAULT_PRICES.get('reward:40')).toBe(40);
+    expect(DEFAULT_PRICES.get('reward:40')).toBe(80);
     expect(SHIP.nav.helm.u).toBeGreaterThan(0);
   });
 });
