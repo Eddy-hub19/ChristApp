@@ -87,7 +87,7 @@ function hash(i: number): number {
 /** Цвет вытоптанного снега по уровню (чем меньше уровень, тем темнее и голубее). */
 const TRAIL_COLORS = ["rgba(104,134,172,0.46)", "rgba(110,140,178,0.40)", "rgba(116,146,184,0.34)", "rgba(122,152,190,0.28)", "rgba(130,160,196,0.22)", "rgba(140,168,203,0.16)", "rgba(150,176,210,0.10)"];
 
-export const moundSprite = () =>
+const moundSprite = () =>
   sprite("snow-mound", 96, 64, (c) => {
     c.translate(48, 34);
     c.fillStyle = "rgba(110,140,180,0.28)";

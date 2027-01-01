@@ -515,7 +515,7 @@ function drawEmbers(c: CanvasRenderingContext2D, r: number) {
 }
 
 /** Елочка сверху: три яруса лучей (темно-зеленые, чем выше - светлее), на концах лучей снег и снежная макушка. */
-export function drawFir(c: CanvasRenderingContext2D, r: number) {
+function drawFir(c: CanvasRenderingContext2D, r: number) {
   const tiers: [number, string][] = [
     [1, "#16402b"],
     [0.72, "#1f5a3a"],

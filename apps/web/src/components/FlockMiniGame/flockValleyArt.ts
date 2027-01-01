@@ -1,815 +1,1024 @@
 /**
- * «Рождественская история»: графика карты. Всё рисуется кодом теми же приёмами, что и остальные карты Отары: снежная земля
- * и забор - общие (pastureTile / drawFence), домики и дым - из «Снежной деревни», ели - «куст» fir, сугробы и снегопад - flockSnow.
- * Здесь только своё: замёрзшее озеро с островом, мостики, большая ёлка и праздничный декор. Объекты кешируются в спрайты.
- * На физику декор не влияет: непроходимы только препятствия из welcome.valley.
+ * «Рождественская история»: все объекты карты, нарисованные кодом (Canvas 2D, картинок нет).
+ * Как в «Королевстве»: объект один раз рисуется в offscreen-canvas с точкой привязки (основание на земле),
+ * в кадре остаются drawImage кеша и лёгкие эффекты по точкам из `Sprite` (огни, дым, пламя).
+ * Свет везде слева сверху, контур тёмно-лиловый, тени холодные.
  */
-import { drawCottage, drawCottageSmoke, moundSprite } from "./flockSnow";
-import { drawFir } from "./flockSprites";
-import { valleyIciness, valleyShoreR, type ValleyCfg } from "./flockValley";
 
-/** Виды препятствий (зеркало VALLEY_OBSTACLE сервера). */
-const OB = { tree: 0, houseBig: 1, rock: 3, fire: 4, sled: 5, snowman: 6, houseMid: 7, houseSmall: 8, sign: 11, gifts: 12 } as const;
+import { makeCanvas, poly, seeded, type Ctx, type Pt } from "../KingdomGame/kingdomBuild";
 
-const TAU = Math.PI * 2;
-type C2D = CanvasRenderingContext2D;
+export const TAU = Math.PI * 2;
+const INK = "#2c2455";
 
-export interface ValleyView {
-  x0: number;
-  y0: number;
-  x1: number;
-  y1: number;
-}
-
-const near = (b: ValleyView, x: number, y: number, r: number) => x + r > b.x0 && x - r < b.x1 && y + r > b.y0 && y - r < b.y1;
-
-function seeded(seed: number): () => number {
-  let s = seed;
-  return () => (s = (s * 16807) % 2147483647) / 2147483647;
-}
-
-function oval(c: C2D, x: number, y: number, rx: number, ry: number, fill: string, rot = 0) {
-  c.fillStyle = fill;
-  c.beginPath();
-  c.ellipse(x, y, rx, ry, rot, 0, TAU);
-  c.fill();
-}
-
-const dot = (c: C2D, x: number, y: number, r: number, fill: string) => oval(c, x, y, r, r, fill);
-
-function box(c: C2D, x: number, y: number, w: number, h: number, r: number, fill: string) {
-  c.fillStyle = fill;
-  c.beginPath();
-  c.roundRect(x, y, w, h, r);
-  c.fill();
-}
-
-function line(c: C2D, x1: number, y1: number, x2: number, y2: number, width: number, color: string) {
-  c.strokeStyle = color;
-  c.lineWidth = width;
-  c.lineCap = "round";
-  c.beginPath();
-  c.moveTo(x1, y1);
-  c.lineTo(x2, y2);
-  c.stroke();
-}
-
-// ---------- кеш спрайтов ----------
-/** Пикселей спрайта на единицу мира: с запасом под ретину, чтобы ничего не мылилось. */
-const RES = 2;
-interface Sprite {
+export interface Sprite {
   cv: HTMLCanvasElement;
-  half: number;
+  /** Размер и точка привязки в единицах мира. */
+  w: number;
+  h: number;
+  ax: number;
+  ay: number;
+  /** Огоньки гирлянд (мерцают), [x, y, радиус] от точки привязки. */
+  bulbs: [number, number, number][];
+  /** Тёплые источники света (окна, фонари), [x, y, радиус]. */
+  lamps: [number, number, number][];
+  smoke?: Pt;
+  star?: Pt;
 }
-const sprites = new Map<string, Sprite>();
 
-/** Спрайт с началом координат в центре объекта; `half` - половина стороны в единицах мира. */
-function sprite(key: string, half: number, draw: (c: C2D) => void): Sprite {
-  let hit = sprites.get(key);
-  if (!hit) {
-    const cv = document.createElement("canvas");
-    cv.width = cv.height = Math.ceil(half * 2 * RES);
-    const c = cv.getContext("2d");
-    if (c) {
-      c.scale(RES, RES);
-      c.translate(half, half);
-      draw(c);
-    }
-    hit = { cv, half };
-    sprites.set(key, hit);
+type Fx = Pick<Sprite, "bulbs" | "lamps" | "smoke" | "star">;
+
+function sprite(w: number, h: number, ax: number, ay: number, paint: (g: Ctx, fx: Fx) => void): Sprite {
+  const { cv, g } = makeCanvas(w, h);
+  g.translate(ax, ay);
+  g.lineJoin = "round";
+  g.lineCap = "round";
+  const fx: Fx = { bulbs: [], lamps: [] };
+  paint(g, fx);
+  return { cv, w, h, ax, ay, ...fx };
+}
+
+// ---------- кисти ----------
+
+export function oval(g: Ctx, x: number, y: number, rx: number, ry: number, fill: string | CanvasGradient, rot = 0) {
+  g.fillStyle = fill;
+  g.beginPath();
+  g.ellipse(x, y, rx, ry, rot, 0, TAU);
+  g.fill();
+}
+
+export function glow(g: Ctx, x: number, y: number, r: number, rgb: string, a: number) {
+  const grd = g.createRadialGradient(x, y, 0, x, y, r);
+  grd.addColorStop(0, `rgba(${rgb},${a})`);
+  grd.addColorStop(1, `rgba(${rgb},0)`);
+  g.fillStyle = grd;
+  g.fillRect(x - r, y - r, r * 2, r * 2);
+}
+
+/** Мягкая холодная тень на снегу. */
+export function softShadow(g: Ctx, x: number, y: number, rx: number, ry: number, a = 0.42) {
+  g.save();
+  g.translate(x, y);
+  g.scale(1, ry / rx);
+  glow(g, 0, 0, rx, "70,72,160", a);
+  g.restore();
+}
+
+function vgrad(g: Ctx, y0: number, y1: number, ...stops: string[]): CanvasGradient {
+  const grd = g.createLinearGradient(0, y0, 0, y1);
+  stops.forEach((s, i) => grd.addColorStop(i / Math.max(1, stops.length - 1), s));
+  return grd;
+}
+
+function paint(g: Ctx, fill: string | CanvasGradient, line = 3, ink = INK) {
+  g.fillStyle = fill;
+  g.fill();
+  if (line) {
+    g.strokeStyle = ink;
+    g.lineWidth = line;
+    g.stroke();
   }
-  return hit;
 }
 
-const put = (c: C2D, s: Sprite, x: number, y: number) => c.drawImage(s.cv, x - s.half, y - s.half, s.half * 2, s.half * 2);
+function stroke(g: Ctx, color: string, w: number) {
+  g.strokeStyle = color;
+  g.lineWidth = w;
+  g.stroke();
+}
 
-// ---------- объекты ----------
+function line(g: Ctx, x0: number, y0: number, x1: number, y1: number, color: string, w: number) {
+  g.beginPath();
+  g.moveTo(x0, y0);
+  g.lineTo(x1, y1);
+  stroke(g, color, w);
+}
 
-const LIGHTS = ["#ffd24a", "#ff5a5a", "#5ad1ff", "#7ee06a"];
+function box(g: Ctx, x: number, y: number, w: number, h: number, r: number) {
+  g.beginPath();
+  g.roundRect(x, y, w, h, r);
+}
 
-/** Гирлянда: шнур с провисом и лампочки. */
-function garland(c: C2D, x1: number, y1: number, x2: number, y2: number, sag: number, size: number) {
-  const mx = (x1 + x2) / 2;
-  const my = (y1 + y2) / 2 + sag * 2;
-  c.strokeStyle = "#2f5d3c";
-  c.lineWidth = size * 0.7;
-  c.beginPath();
-  c.moveTo(x1, y1);
-  c.quadraticCurveTo(mx, my, x2, y2);
-  c.stroke();
-  const n = Math.max(2, Math.round(Math.hypot(x2 - x1, y2 - y1) / (size * 4)));
+/**
+ * Пласт снега: верхняя кромка - плавная кривая по точкам `top`, нижняя свисает округлыми наплывами.
+ * Объём дают холодная полоса снизу и блик сверху.
+ */
+function snowSlab(g: Ctx, top: Pt[], thick: number, drips: number, seed: number) {
+  const rnd = seeded(seed);
+  const at = (t: number): Pt => {
+    const k = t * (top.length - 1);
+    const i = Math.min(top.length - 2, Math.floor(k));
+    const f = k - i;
+    return [top[i][0] + (top[i + 1][0] - top[i][0]) * f, top[i][1] + (top[i + 1][1] - top[i][1]) * f];
+  };
+  const edge: Pt[] = [];
+  for (let i = 0; i <= drips; i++) {
+    const [x, y] = at(i / drips);
+    edge.push([x, y + thick * (0.8 + rnd() * 0.35)]);
+  }
+  g.beginPath();
+  g.moveTo(top[0][0], top[0][1]);
+  for (let i = 1; i < top.length; i++) g.lineTo(...top[i]);
+  g.quadraticCurveTo(top[top.length - 1][0] + thick * 0.4, top[top.length - 1][1] + thick * 0.5, ...edge[drips]);
+  for (let i = drips - 1; i >= 0; i--) {
+    const [x, y] = edge[i];
+    const [px, py] = edge[i + 1];
+    g.quadraticCurveTo((x + px) / 2, (y + py) / 2 + thick * (0.35 + rnd() * 0.5), x, y);
+  }
+  g.quadraticCurveTo(top[0][0] - thick * 0.4, top[0][1] + thick * 0.5, top[0][0], top[0][1]);
+  g.closePath();
+  const ys = top.map((p) => p[1]);
+  paint(g, vgrad(g, Math.min(...ys), Math.max(...ys) + thick * 1.3, "#ffffff", "#f1f2ff", "#bfc4f5"), 2.5, "#6d6fb4");
+  g.beginPath();
+  g.moveTo(top[0][0] + 5, top[0][1] + thick * 0.28);
+  for (let i = 1; i < top.length; i++) g.lineTo(top[i][0] - 3, top[i][1] + thick * 0.26);
+  stroke(g, "rgba(255,255,255,0.95)", Math.max(2, thick * 0.2));
+}
+
+/** Округлая снежная шапка (на камнях, столбах, бочках). */
+function snowCap(g: Ctx, x: number, y: number, rx: number, ry: number) {
+  g.beginPath();
+  g.moveTo(x - rx, y);
+  g.bezierCurveTo(x - rx, y - ry * 1.5, x + rx, y - ry * 1.5, x + rx, y);
+  g.bezierCurveTo(x + rx * 0.75, y + ry * 0.75, x + rx * 0.45, y + ry * 0.1, x + rx * 0.2, y + ry * 0.5);
+  g.bezierCurveTo(x - rx * 0.05, y + ry * 0.95, x - rx * 0.35, y + ry * 0.1, x - rx * 0.6, y + ry * 0.45);
+  g.bezierCurveTo(x - rx * 0.8, y + ry * 0.7, x - rx, y + ry * 0.3, x - rx, y);
+  g.closePath();
+  paint(g, vgrad(g, y - ry, y + ry, "#ffffff", "#eef0ff", "#bcc1f3"), 2.5, "#6d6fb4");
+  oval(g, x - rx * 0.3, y - ry * 0.55, rx * 0.38, ry * 0.2, "#ffffff", -0.18);
+}
+
+/** Висящий огонёк гирлянды: нарисован в кеше, мерцание - эффектом по `bulbs`. */
+function bulb(g: Ctx, fx: Fx, x: number, y: number, r: number, color = "#ffd45a") {
+  glow(g, x, y, r * 3.4, "255,200,90", 0.55);
+  oval(g, x, y, r, r * 1.15, color);
+  oval(g, x - r * 0.3, y - r * 0.35, r * 0.4, r * 0.4, "#fffbe8");
+  fx.bulbs.push([x, y, r * 4]);
+}
+
+/** Провисающая гирлянда между двумя точками. */
+function garland(g: Ctx, fx: Fx, x0: number, y0: number, x1: number, y1: number, sag: number, n: number, r: number) {
+  const mx = (x0 + x1) / 2;
+  const my = (y0 + y1) / 2 + sag;
+  g.beginPath();
+  g.moveTo(x0, y0);
+  g.quadraticCurveTo(mx, my, x1, y1);
+  stroke(g, "#33472f", 3);
+  const colors = ["#ffd45a", "#ffb347", "#ffe27a", "#ff8c6b"];
   for (let i = 0; i <= n; i++) {
     const t = i / n;
     const u = 1 - t;
-    const x = u * u * x1 + 2 * u * t * mx + t * t * x2;
-    const y = u * u * y1 + 2 * u * t * my + t * t * y2;
-    dot(c, x, y + size * 0.5, size, LIGHTS[i % LIGHTS.length]);
-    dot(c, x - size * 0.3, y + size * 0.2, size * 0.35, "#ffffff");
+    bulb(g, fx, u * u * x0 + 2 * u * t * mx + t * t * x1, u * u * y0 + 2 * u * t * my + t * t * y1 + r, r, colors[i % colors.length]);
   }
 }
 
-/** Домик «Снежной деревни» с гирляндой по свесу крыши и венком над дверью. */
-function house(r: number) {
-  const k = r * 1.3;
-  return sprite(`house:${r}`, k * 1.25, (c) => {
-    drawCottage(c, k);
-    const w = k * 1.3;
-    const y = k * 0.98 * 0.38 - k * 0.04;
-    garland(c, -w * 0.52, y, 0, y, k * 0.04, k * 0.035);
-    garland(c, 0, y, w * 0.52, y, k * 0.04, k * 0.035);
-    c.strokeStyle = "#2f7a4d";
-    c.lineWidth = k * 0.05;
-    c.beginPath();
-    c.arc(0, y + k * 0.16, k * 0.07, 0, TAU);
-    c.stroke();
-    dot(c, 0, y + k * 0.23, k * 0.028, "#e2384a");
+// ---------- ели ----------
+
+/** Ярус ветвей: вершина (0, top), ширина half у подола, зубчатый свисающий край, снег по кончикам. */
+function tier(g: Ctx, top: number, base: number, half: number, tips: number, seed: number, shade: number) {
+  const rnd = seeded(seed);
+  const h = base - top;
+  const pts: Pt[] = [];
+  for (let i = 0; i <= tips; i++) {
+    const t = i / tips;
+    const x = -half + half * 2 * t;
+    // края яруса опущены, середина ближе к зрителю тоже провисает
+    const y = base - h * 0.05 + Math.sin(t * Math.PI) * h * 0.16 + (rnd() - 0.5) * h * 0.08;
+    pts.push([x * (0.94 + rnd() * 0.1), y]);
+  }
+  g.beginPath();
+  g.moveTo(0, top);
+  g.bezierCurveTo(-half * 0.18, top + h * 0.42, -half * 0.55, base - h * 0.34, pts[0][0], pts[0][1]);
+  for (let i = 1; i <= tips; i++) {
+    const [px, py] = pts[i - 1];
+    const [x, y] = pts[i];
+    g.quadraticCurveTo((px + x) / 2, (py + y) / 2 - h * 0.2, x, y);
+  }
+  g.bezierCurveTo(half * 0.55, base - h * 0.34, half * 0.18, top + h * 0.42, 0, top);
+  g.closePath();
+  const greens = [
+    ["#4f9a63", "#1f6149", "#163f3f"],
+    ["#5cab6a", "#2a7350", "#1a4a44"],
+  ][shade % 2];
+  paint(g, vgrad(g, top, base + h * 0.2, ...greens), 3, "#14323a");
+  // пряди хвои
+  g.save();
+  g.clip();
+  for (let i = 0; i < tips * 3; i++) {
+    const x = (rnd() - 0.5) * half * 1.7;
+    const y = top + h * (0.45 + rnd() * 0.6);
+    const lean = x < 0 ? -1 : 1;
+    line(g, x, y, x + lean * half * 0.07, y + h * 0.1, i % 3 ? "rgba(14,52,52,0.45)" : "rgba(150,215,140,0.45)", 2.5);
+  }
+  oval(g, half * 0.42, base - h * 0.2, half * 0.5, h * 0.5, "rgba(16,30,70,0.2)");
+  g.restore();
+  // снежные шапки на кончиках и пласт под верхним ярусом
+  for (let i = 0; i <= tips; i++) {
+    const [x, y] = pts[i];
+    const k = i === 0 || i === tips ? 0.8 : 1;
+    snowCap(g, x * 0.88, y - h * 0.13, (half / tips) * 0.82 * k, h * 0.1 * k);
+  }
+  snowSlab(
+    g,
+    [
+      [-half * 0.3, top + h * 0.45],
+      [-half * 0.08, top + h * 0.2],
+      [half * 0.06, top + h * 0.18],
+      [half * 0.24, top + h * 0.38],
+    ],
+    h * 0.1,
+    4,
+    seed + 7,
+  );
+}
+
+function trunk(g: Ctx, w: number, top: number, bottom: number) {
+  g.beginPath();
+  g.moveTo(-w * 0.42, top);
+  g.lineTo(w * 0.42, top);
+  g.quadraticCurveTo(w * 0.45, bottom - 8, w * 0.72, bottom);
+  g.quadraticCurveTo(0, bottom + 8, -w * 0.72, bottom);
+  g.quadraticCurveTo(-w * 0.45, bottom - 8, -w * 0.42, top);
+  g.closePath();
+  const grd = g.createLinearGradient(-w * 0.6, 0, w * 0.6, 0);
+  grd.addColorStop(0, "#a9693f");
+  grd.addColorStop(1, "#5b3326");
+  paint(g, grd);
+}
+
+/** Лесная ель: точка привязки - низ ствола. Три варианта по высоте и числу ярусов. */
+export function firSprite(variant: number): Sprite {
+  const tiers = [4, 3, 5][variant];
+  const H = [270, 215, 320][variant];
+  const W = [190, 170, 200][variant];
+  return sprite(W + 60, H + 60, (W + 60) / 2, H + 30, (g) => {
+    softShadow(g, 14, -2, W * 0.55, W * 0.18);
+    trunk(g, W * 0.14, -H * 0.3, 0);
+    const span = H * 0.84;
+    for (let i = 0; i < tiers; i++) {
+      // снизу вверх: каждый следующий уже и выше
+      const k = i / tiers;
+      const base = -H * 0.17 - span * k * 0.82;
+      const top = base - span * (0.34 - k * 0.04);
+      tier(g, top, base, (W / 2) * (1 - k * 0.66), 6 - Math.min(2, i), variant * 31 + i * 5 + 1, i);
+    }
+    snowCap(g, 0, -H * 0.17 - span * ((tiers - 1) / tiers) * 0.82 - span * (0.3 - ((tiers - 1) / tiers) * 0.04), W * 0.05, W * 0.05);
   });
 }
 
-/** Звезда на макушке. */
-function starShape(c: C2D, x: number, y: number, r: number) {
-  c.fillStyle = "#ffd94a";
-  c.strokeStyle = "#b9821a";
-  c.lineWidth = Math.max(1, r * 0.1);
-  c.lineJoin = "round";
-  c.beginPath();
+function bauble(g: Ctx, x: number, y: number, r: number, light: string, dark: string) {
+  const grd = g.createRadialGradient(x - r * 0.35, y - r * 0.4, r * 0.1, x, y, r);
+  grd.addColorStop(0, "#ffffff");
+  grd.addColorStop(0.25, light);
+  grd.addColorStop(1, dark);
+  g.beginPath();
+  g.arc(x, y, r, 0, TAU);
+  paint(g, grd, 2);
+  box(g, x - r * 0.28, y - r * 1.35, r * 0.56, r * 0.45, 2);
+  paint(g, "#ffd86b", 1.5);
+}
+
+function star(g: Ctx, x: number, y: number, r: number, inner: number) {
+  g.beginPath();
   for (let i = 0; i < 10; i++) {
-    const a = (i * Math.PI) / 5 - Math.PI / 2;
-    const q = i % 2 ? r * 0.46 : r;
-    c.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q);
+    const a = -Math.PI / 2 + (i * Math.PI) / 5;
+    const d = i % 2 ? r * inner : r;
+    g.lineTo(x + Math.cos(a) * d, y + Math.sin(a) * d);
   }
-  c.closePath();
-  c.fill();
-  c.stroke();
+  g.closePath();
 }
 
-/** Большая ёлка: та же ель, что и кусты карты, только крупная и наряженная. */
-const bigTree = (r: number) =>
-  sprite(`tree:${r}`, r * 1.62, (c) => {
-    const k = r * 1.42;
-    oval(c, k * 0.1, k * 0.14, k * 0.98, k * 0.92, "rgba(70,96,140,0.28)");
-    drawFir(c, k);
-    // нити гирлянд кольцами и шары на ярусах
-    for (const [ring, n] of [[0.66, 9], [0.4, 6]] as const) {
-      for (let i = 0; i < n; i++) {
-        const a = (i / n) * TAU + ring;
-        const b = ((i + 1) / n) * TAU + ring;
-        garland(c, Math.cos(a) * k * ring, Math.sin(a) * k * ring, Math.cos(b) * k * ring, Math.sin(b) * k * ring, k * 0.025, k * 0.022);
-      }
-    }
-    const rnd = seeded(25);
-    const colors = ["#e2384a", "#f4b83c", "#3f9be8", "#b65be0"];
-    for (let i = 0; i < 18; i++) {
-      const a = i * 2.4 + rnd() * 0.3;
-      const d = k * (0.22 + 0.62 * ((i * 7) % 18) / 18);
-      const x = Math.cos(a) * d;
-      const y = Math.sin(a) * d;
-      dot(c, x + k * 0.012, y + k * 0.018, k * 0.052, "rgba(8,30,20,0.4)");
-      dot(c, x, y, k * 0.052, colors[i % colors.length]);
-      dot(c, x - k * 0.016, y - k * 0.018, k * 0.016, "#ffffff");
-    }
-    starShape(c, 0, 0, k * 0.2);
-  });
-
-const snowman = (r: number) =>
-  sprite(`snowman:${r}`, r * 2.2, (c) => {
-    const k = r / 36;
-    c.scale(k, k);
-    oval(c, 6, 30, 34, 13, "rgba(70,96,140,0.3)");
-    for (const [y, rad] of [[12, 27], [-20, 20], [-45, 14]] as const) {
-      dot(c, 0, y, rad + 1.5, "#a9bedb");
-      dot(c, 0, y, rad, "#f6faff");
-      oval(c, rad * 0.3, y + rad * 0.34, rad * 0.55, rad * 0.4, "rgba(190,212,240,0.6)");
-    }
-    line(c, -18, -22, -38, -38, 3, "#6e4528");
-    line(c, 18, -22, 38, -34, 3, "#6e4528");
-    box(c, -15, -36, 30, 8, 4, "#e2384a");
-    box(c, 6, -34, 8, 18, 3, "#c62c3f");
-    for (const y of [-18, -8]) dot(c, 0, y, 2.6, "#2b3346");
-    for (const x of [-5, 5]) dot(c, x, -49, 2.2, "#2b3346");
-    c.fillStyle = "#f08a2a";
-    c.beginPath();
-    c.moveTo(-1, -47);
-    c.lineTo(16, -43);
-    c.lineTo(-1, -41);
-    c.closePath();
-    c.fill();
-    box(c, -15, -60, 30, 5, 2, "#2b3346");
-    box(c, -10, -74, 20, 16, 3, "#2b3346");
-    box(c, -10, -64, 20, 4, 0, "#e2384a");
-  });
-
-/** Подарок: крышка сверху и передняя стенка, как у домиков. */
-function gift(c: C2D, x: number, y: number, s: number, body: string, shade: string, ribbon: string) {
-  oval(c, x + s * 0.12, y + s * 0.55, s * 0.75, s * 0.24, "rgba(70,96,140,0.3)");
-  box(c, x - s / 2, y - s * 0.1, s, s * 0.62, s * 0.08, shade);
-  box(c, x - s * 0.56, y - s * 0.55, s * 1.12, s * 0.55, s * 0.1, body);
-  box(c, x - s * 0.09, y - s * 0.55, s * 0.18, s * 1.07, 0, ribbon);
-  box(c, x - s * 0.56, y - s * 0.34, s * 1.12, s * 0.13, 0, ribbon);
-  for (const side of [-1, 1]) oval(c, x + side * s * 0.17, y - s * 0.6, s * 0.18, s * 0.11, ribbon, side * 0.5);
-  dot(c, x, y - s * 0.57, s * 0.08, ribbon);
+function giftBox(g: Ctx, x: number, y: number, w: number, h: number, color: string, shade: string, ribbon: string) {
+  const d = w * 0.28;
+  poly(g, [[x + w / 2, y - h], [x + w / 2 + d, y - h - d * 0.6], [x + w / 2 + d, y - d * 0.6], [x + w / 2, y]]);
+  paint(g, shade);
+  box(g, x - w / 2, y - h, w, h, 3);
+  paint(g, vgrad(g, y - h, y, color, shade));
+  poly(g, [[x - w / 2, y - h], [x - w / 2 + d, y - h - d * 0.6], [x + w / 2 + d, y - h - d * 0.6], [x + w / 2, y - h]]);
+  paint(g, color);
+  g.fillStyle = ribbon;
+  g.fillRect(x - w * 0.09, y - h, w * 0.18, h - 2);
+  for (const side of [-1, 1]) {
+    g.beginPath();
+    g.ellipse(x + d * 0.4 + side * w * 0.17, y - h - d * 0.55, w * 0.18, w * 0.1, side * 0.45, 0, TAU);
+    paint(g, ribbon, 2);
+  }
+  oval(g, x + d * 0.4, y - h - d * 0.45, w * 0.08, w * 0.08, ribbon);
 }
 
-const giftPile = (r: number) =>
-  sprite(`gifts:${r}`, r * 1.8, (c) => {
-    gift(c, -r * 0.45, -r * 0.1, r * 0.85, "#e2384a", "#a92334", "#ffd24a");
-    gift(c, r * 0.5, 0, r * 0.7, "#3f9be8", "#2a6fae", "#ffffff");
-    gift(c, r * 0.02, r * 0.45, r * 0.6, "#3fae5c", "#2a7a40", "#ff6d6d");
-  });
-
-const rocks = (r: number) =>
-  sprite(`rock:${r}`, r * 1.7, (c) => {
-    oval(c, r * 0.1, r * 0.35, r * 1.1, r * 0.7, "rgba(70,96,140,0.28)");
-    for (const [x, y, s] of [[-0.4, 0.1, 0.68], [0.42, 0.2, 0.56], [0.05, -0.2, 0.78]] as const) {
-      oval(c, x * r, y * r, s * r, s * r * 0.82, "#6b7590");
-      oval(c, x * r - s * r * 0.1, y * r - s * r * 0.08, s * r * 0.86, s * r * 0.66, "#8c97b0");
-      oval(c, x * r - s * r * 0.08, y * r - s * r * 0.36, s * r * 0.74, s * r * 0.4, "#f6faff");
-    }
-  });
-
-/** Кострище: камни по кругу и поленья; само пламя - живое. */
-const firePit = (r: number) =>
-  sprite(`fire:${r}`, r * 2, (c) => {
-    oval(c, 0, 0, r * 1.45, r * 1.2, "rgba(150,170,200,0.45)");
-    for (let i = 0; i < 9; i++) {
-      const a = (i / 9) * TAU;
-      dot(c, Math.cos(a) * r * 0.85, Math.sin(a) * r * 0.65, r * 0.24, "#6b7590");
-      dot(c, Math.cos(a) * r * 0.85 - r * 0.05, Math.sin(a) * r * 0.65 - r * 0.07, r * 0.15, "#a7b1c8");
-    }
-    for (const a of [-0.55, 0.55]) {
-      c.save();
-      c.rotate(a);
-      box(c, -r * 0.6, -r * 0.13, r * 1.2, r * 0.26, r * 0.12, "#7a4a2c");
-      dot(c, r * 0.52, 0, r * 0.1, "#d9a066");
-      c.restore();
-    }
-  });
-
-const sled = (r: number) =>
-  sprite(`sled:${r}`, r * 1.8, (c) => {
-    oval(c, r * 0.1, r * 0.35, r * 1.15, r * 0.5, "rgba(70,96,140,0.28)");
-    for (const y of [-r * 0.45, r * 0.45]) {
-      line(c, -r, y, r * 0.8, y, r * 0.14, "#8a96ab");
-      line(c, r * 0.8, y, r * 1.08, y - r * 0.24, r * 0.14, "#8a96ab");
-    }
-    for (let i = 0; i < 5; i++) box(c, -r * 0.82 + i * r * 0.32, -r * 0.42, r * 0.27, r * 0.84, r * 0.06, i % 2 ? "#c98245" : "#b46f36");
-    gift(c, -r * 0.3, -r * 0.05, r * 0.6, "#e2384a", "#a92334", "#ffffff");
-  });
-
-const lantern = () =>
-  sprite("lantern", 48, (c) => {
-    oval(c, 5, 30, 17, 7, "rgba(70,96,140,0.3)");
-    box(c, -4, -12, 8, 42, 3, "#4a3a34");
-    box(c, -13, -34, 26, 26, 6, "#2b3346");
-    box(c, -9, -30, 18, 18, 4, "#ffd98a");
-    line(c, 0, -30, 0, -12, 2, "#c98a2e");
-    box(c, -15, -41, 30, 9, 4, "#f6faff");
-    dot(c, 11, -5, 6, "#2f7a4d");
-    dot(c, -11, -5, 6, "#2f7a4d");
-    dot(c, 0, -6, 4.5, "#e2384a");
-  });
-
-function obstacleSprite(kind: number, r: number): Sprite | null {
-  switch (kind) {
-    case OB.tree:
-      return bigTree(r);
-    case OB.houseBig:
-    case OB.houseMid:
-    case OB.houseSmall:
-      return house(r);
-    case OB.rock:
-      return rocks(r);
-    case OB.fire:
-      return firePit(r);
-    case OB.sled:
-      return sled(r);
-    case OB.snowman:
-      return snowman(r);
-    case OB.gifts:
-      return giftPile(r);
-    case OB.sign:
-      return lantern();
-    default:
-      return null;
-  }
-}
-
-// ---------- расклад декора (сид фиксирован) ----------
-
-interface Decor {
-  mounds: { x: number; y: number; w: number }[];
-  forest: { x: number; y: number; r: number }[];
-  lanterns: [number, number][];
-  small: { s: () => Sprite; x: number; y: number }[];
-}
-
-/** Расстояние от центра до концов мостов по диагонали. */
-const bridgeSpan = (v: ValleyCfg) => [v.islandR - 50, valleyShoreR(v, Math.PI / 4) + 60] as const;
-
-const CORNERS = [[-1, -1], [1, -1], [-1, 1], [1, 1]] as const;
-
-let decorFor: { cfg: ValleyCfg; decor: Decor } | null = null;
-
-function decorOf(v: ValleyCfg, world: number): Decor {
-  if (decorFor?.cfg === v) return decorFor.decor;
-  const rnd = seeded(1225);
-  const clear = (x: number, y: number, pad: number) =>
-    Math.hypot(x - v.cx, y - v.cy) > valleyShoreR(v, Math.atan2(y - v.cy, x - v.cx)) + pad && !v.obstacles.some(([ox, oy, or]) => Math.hypot(x - ox, y - oy) < or + pad);
-
-  const mounds: Decor["mounds"] = [];
-  for (let i = 0; i < 160 && mounds.length < 40; i++) {
-    const x = 60 + rnd() * (world - 120);
-    const y = 60 + rnd() * (world - 120);
-    const w = 110 + rnd() * 120;
-    if (clear(x, y, w * 0.6)) mounds.push({ x, y, w });
-  }
-
-  // лес за забором: два неровных ряда с каждой стороны
-  const forest: Decor["forest"] = [];
-  for (let t = -240; t <= world + 240; t += 125) {
-    for (const off of [170, 310]) {
-      for (const [x, y] of [[t, -off], [t, world + off], [-off, t], [world + off, t]]) {
-        forest.push({ x: x + (rnd() - 0.5) * 80, y: y + (rnd() - 0.5) * 70, r: 58 + rnd() * 34 });
-      }
-    }
-  }
-  forest.sort((a, b) => a.y - b.y);
-
-  // фонари: по паре у обоих концов каждого моста и у домиков
-  const lanterns: Decor["lanterns"] = [];
-  const [from, to] = bridgeSpan(v);
-  for (const [dx, dy] of CORNERS) {
-    for (const d of [from + 20, to - 10]) {
-      for (const side of [-1, 1]) {
-        const off = (v.bridgeHalf + 24) * side;
-        lanterns.push([v.cx + (dx * d - dy * off) * Math.SQRT1_2, v.cy + (dy * d + dx * off) * Math.SQRT1_2]);
-      }
-    }
-  }
-  for (const [x, y, r, kind] of v.obstacles) {
-    if (kind === OB.houseBig || kind === OB.houseMid || kind === OB.houseSmall) lanterns.push([x + r * 1.45, y + r * 0.75]);
-  }
-
-  // подарки у ёлки (вплотную к стволу - овечки туда почти не заходят)
-  const small: Decor["small"] = [];
-  for (const a of [0.5, 1.7, 2.7, 3.9, 5.4]) {
-    const tree = v.obstacles.find((o) => o[3] === OB.tree);
-    if (!tree) break;
-    small.push({ s: () => giftPile(28), x: tree[0] + Math.cos(a) * tree[2] * 1.42, y: tree[1] + Math.sin(a) * tree[2] * 1.42 });
-  }
-  const decor = { mounds, forest, lanterns, small };
-  decorFor = { cfg: v, decor };
-  return decor;
-}
-
-// ---------- озеро и мосты ----------
-
-/** Контур берега: клевер с лёгкой неровностью. */
-function shorePath(c: C2D, v: ValleyCfg, grow: number) {
-  c.beginPath();
-  for (let i = 0; i <= 120; i++) {
-    const a = (i / 120) * TAU;
-    const r = valleyShoreR(v, a) + grow + Math.sin(a * 17) * 8 + Math.sin(a * 7 + 2) * 6;
-    c.lineTo(v.cx + Math.cos(a) * r, v.cy + Math.sin(a) * r);
-  }
-  c.closePath();
-}
-
-function islandPath(c: C2D, v: ValleyCfg, grow: number) {
-  c.beginPath();
-  for (let i = 0; i <= 80; i++) {
-    const a = (i / 80) * TAU;
-    const r = v.islandR + grow + Math.sin(a * 9) * 9 + Math.sin(a * 4 + 1) * 6;
-    c.lineTo(v.cx + Math.cos(a) * r, v.cy + Math.sin(a) * r);
-  }
-  c.closePath();
-}
-
-interface Crack {
-  x: number;
-  y: number;
-  points: [number, number][];
-  streak: boolean;
-}
-let cracks: { cfg: ValleyCfg; list: Crack[] } | null = null;
-
-function cracksOf(v: ValleyCfg): Crack[] {
-  if (cracks?.cfg === v) return cracks.list;
-  const rnd = seeded(53);
-  const list: Crack[] = [];
-  for (let i = 0; i < 120; i++) {
-    const a = rnd() * TAU;
-    const d = v.islandR + 60 + rnd() * Math.max(0, valleyShoreR(v, a) - v.islandR - 120);
-    const x = v.cx + Math.cos(a) * d;
-    const y = v.cy + Math.sin(a) * d;
-    const streak = i % 2 === 0;
-    const points: [number, number][] = [[x, y]];
-    if (streak) points.push([x + 26 + rnd() * 34, y - 16 - rnd() * 20]);
-    else {
-      let px = x;
-      let py = y;
-      let dir = rnd() * TAU;
-      for (let k = 0; k < 3; k++) {
-        dir += (rnd() - 0.5) * 1.4;
-        px += Math.cos(dir) * (18 + rnd() * 26);
-        py += Math.sin(dir) * (18 + rnd() * 26);
-        points.push([px, py]);
-      }
-    }
-    list.push({ x, y, points, streak });
-  }
-  cracks = { cfg: v, list };
-  return list;
-}
-
-/** Лёд и остров: чистые векторные заливки с обводкой, как катки и реки на других картах. */
-function drawLake(c: C2D, v: ValleyCfg, b: ValleyView) {
-  if (!near(b, v.cx, v.cy, v.lakeR + 80)) return;
-  c.lineJoin = "round";
-  shorePath(c, v, 34);
-  c.fillStyle = "#ffffff";
-  c.fill();
-  c.strokeStyle = "rgba(160,190,225,0.6)";
-  c.lineWidth = 6;
-  c.stroke();
-  shorePath(c, v, 6);
-  c.fillStyle = "#7fa9d6";
-  c.fill();
-  c.save();
-  c.translate(0, 9);
-  shorePath(c, v, -6);
-  c.fillStyle = "#bfe3fb";
-  c.fill();
-  c.restore();
-  shorePath(c, v, -44);
-  c.fillStyle = "#aedaf8";
-  c.fill();
-  c.lineCap = "round";
-  for (const k of cracksOf(v)) {
-    if (!near(b, k.x, k.y, 110)) continue;
-    c.strokeStyle = k.streak ? "rgba(255,255,255,0.75)" : "rgba(255,255,255,0.55)";
-    c.lineWidth = k.streak ? 5 : 2;
-    c.beginPath();
-    for (const [x, y] of k.points) c.lineTo(x, y);
-    c.stroke();
-  }
-  // остров: та же снежная кромка изнутри озера
-  c.save();
-  c.translate(0, 12);
-  islandPath(c, v, 6);
-  c.fillStyle = "#7fa9d6";
-  c.fill();
-  c.restore();
-  islandPath(c, v, 4);
-  c.fillStyle = "#ffffff";
-  c.fill();
-  c.strokeStyle = "rgba(160,190,225,0.6)";
-  c.lineWidth = 5;
-  c.stroke();
-  islandPath(c, v, -34);
-  c.fillStyle = "#eaf3fc";
-  c.fill();
-}
-
-/** Четыре деревянных мостика по диагоналям: доски, перила и снег на них. */
-function drawBridges(c: C2D, v: ValleyCfg, b: ValleyView) {
-  const [from, to] = bridgeSpan(v);
-  const half = v.bridgeHalf;
-  for (const [dx, dy] of CORNERS) {
-    const mid = ((from + to) / 2) * Math.SQRT1_2;
-    if (!near(b, v.cx + dx * mid, v.cy + dy * mid, (to - from) / 2 + half)) continue;
-    c.save();
-    c.translate(v.cx, v.cy);
-    c.rotate(Math.atan2(dy, dx));
-    box(c, from + 6, -half + 18, to - from, half * 2, 14, "rgba(40,80,130,0.28)");
-    box(c, from, -half, to - from, half * 2, 12, "#7a4a2c");
-    for (let x = from + 6, i = 0; x < to - 24; x += 30, i++) {
-      box(c, x, -half + 8, 26, half * 2 - 16, 5, i % 2 ? "#c98a52" : "#b97a44");
-      line(c, x + 7, -half + 22, x + 7, -half + 52 + (i % 3) * 12, 2, "rgba(90,50,20,0.35)");
-    }
+/** Большая рождественская ёлка с подарками: точка привязки - центр препятствия. */
+export function greatTreeSprite(): Sprite {
+  return sprite(520, 780, 260, 620, (g, fx) => {
+    softShadow(g, 20, 72, 240, 90);
+    trunk(g, 70, -40, 80);
+    const tiers: [number, number, number, number][] = [
+      // top, base, half, tips
+      [-150, 24, 208, 9],
+      [-225, -62, 178, 8],
+      [-295, -142, 146, 7],
+      [-358, -220, 114, 6],
+      [-412, -292, 80, 5],
+      [-458, -356, 52, 4],
+    ];
+    tiers.forEach(([top, base, half, tips], i) => {
+      tier(g, top, base, half, tips, 101 + i * 13, i);
+      garland(g, fx, -half * 0.72, base - (base - top) * 0.3, half * 0.74, base - (base - top) * 0.12, (base - top) * 0.3, Math.max(3, tips - 1), 6);
+    });
+    const balls: [number, number, number][] = [
+      [-128, -8, 0],
+      [-40, 16, 1],
+      [116, -2, 2],
+      [-88, -92, 2],
+      [62, -74, 0],
+      [-18, -160, 1],
+      [86, -168, 3],
+      [-62, -240, 3],
+      [34, -252, 2],
+      [-18, -334, 0],
+      [34, -378, 1],
+    ];
+    const colors = [
+      ["#ff8a80", "#b3122f"],
+      ["#8fd6ff", "#1c5fae"],
+      ["#ffe58a", "#c98206"],
+      ["#e4a6ff", "#6e2fa8"],
+    ];
+    for (const [x, y, c] of balls) bauble(g, x, y, 14, colors[c][0], colors[c][1]);
+    // красный бант
     for (const side of [-1, 1]) {
-      const y = side * half;
-      box(c, from - 4, y - 9, to - from + 8, 18, 8, "#8a5a38");
-      box(c, from, y - 9, to - from, 9, 5, "#f6faff");
-      for (let x = from + 12; x <= to; x += (to - from - 24) / 4) {
-        dot(c, x, y, 13, "#6e4528");
-        dot(c, x - 2, y - 4, 9, "#ffffff");
+      g.beginPath();
+      g.moveTo(0, -98);
+      g.bezierCurveTo(side * 26, -128, side * 58, -112, side * 40, -86);
+      g.quadraticCurveTo(side * 22, -78, 0, -98);
+      paint(g, vgrad(g, -122, -80, "#ff6a6a", "#b91530"));
+      poly(g, [[side * 4, -94], [side * 30, -50], [side * 18, -52], [side * 14, -40], [0, -92]]);
+      paint(g, "#cf1f39");
+    }
+    oval(g, 0, -96, 11, 11, "#e73a4c");
+    // звезда
+    glow(g, 0, -466, 90, "255,222,110", 0.75);
+    star(g, 0, -466, 44, 0.46);
+    paint(g, vgrad(g, -508, -430, "#fff6ba", "#ffc52e"), 3, "#a4660a");
+    star(g, -5, -472, 17, 0.46);
+    g.fillStyle = "rgba(255,255,255,0.75)";
+    g.fill();
+    fx.star = [0, -466];
+    giftBox(g, -138, 92, 62, 52, "#e4485a", "#9b1f3d", "#ffd86b");
+    giftBox(g, -74, 108, 48, 40, "#ffb23e", "#c66a12", "#e0243f");
+    giftBox(g, 96, 104, 66, 56, "#d9364b", "#8f1732", "#f7f4ff");
+    giftBox(g, 150, 76, 42, 40, "#4a9be0", "#23589b", "#ffe27a");
+    giftBox(g, 30, 118, 40, 30, "#57b872", "#27744b", "#ffffff");
+  });
+}
+
+// ---------- дерево: стены, заборы, мелочи ----------
+
+function woodPanel(g: Ctx, pts: Pt[], light: string, dark: string, logs: number) {
+  const ys = pts.map((p) => p[1]);
+  const xs = pts.map((p) => p[0]);
+  const y0 = Math.min(...ys);
+  const y1 = Math.max(...ys);
+  poly(g, pts);
+  paint(g, vgrad(g, y0, y1, light, dark), 0);
+  g.save();
+  g.clip();
+  const step = (y1 - y0) / logs;
+  for (let i = 1; i <= logs; i++) {
+    const y = y0 + i * step;
+    line(g, Math.min(...xs), y, Math.max(...xs), y, "rgba(50,20,24,0.55)", 3);
+    line(g, Math.min(...xs), y + 3, Math.max(...xs), y + 3, "rgba(255,210,160,0.28)", 2);
+  }
+  g.restore();
+  poly(g, pts);
+  stroke(g, INK, 3);
+}
+
+function beam(g: Ctx, x0: number, y0: number, x1: number, y1: number, w: number) {
+  line(g, x0, y0, x1, y1, INK, w + 5);
+  line(g, x0, y0, x1, y1, "#8a4f31", w);
+  line(g, x0 - w * 0.2, y0, x1 - w * 0.2, y1, "rgba(255,205,150,0.45)", w * 0.3);
+}
+
+function windowPane(g: Ctx, fx: Fx, x: number, y: number, w: number, h: number) {
+  glow(g, x, y, w * 1.9, "255,190,80", 0.5);
+  box(g, x - w / 2 - 6, y - h / 2 - 6, w + 12, h + 12, 6);
+  paint(g, "#7a4028");
+  box(g, x - w / 2, y - h / 2, w, h, 3);
+  paint(g, vgrad(g, y - h / 2, y + h / 2, "#fff3b0", "#ffc247", "#ff9d2e"), 2);
+  line(g, x, y - h / 2, x, y + h / 2, "#7a4028", 4);
+  line(g, x - w / 2, y, x + w / 2, y, "#7a4028", 4);
+  snowCap(g, x, y + h / 2 + 7, w / 2 + 9, 6);
+  fx.lamps.push([x, y, w * 1.6]);
+}
+
+/** Деревянный домик: боковая стена слева, фронтон с дверью справа. Точка привязки - центр препятствия. */
+export function houseSprite(size: 0 | 1 | 2): Sprite {
+  const k = [1.24, 1, 0.84][size];
+  return sprite(520 * k, 520 * k, 260 * k, 370 * k, (g, fx) => {
+    g.scale(k, k);
+    softShadow(g, 14, 78, 225, 78);
+    woodPanel(g, [[-160, -88], [8, -56], [8, 96], [-160, 50]], "#a8663d", "#6e3a2c", 6);
+    woodPanel(g, [[8, -56], [82, -170], [168, -74], [168, 60], [8, 96]], "#c88350", "#8a4b30", 8);
+    beam(g, 8, -56, 8, 96, 12);
+    beam(g, 168, -74, 168, 60, 12);
+    beam(g, -160, -88, -160, 50, 12);
+    beam(g, 8, -56, 168, -74, 9);
+    // каменный цоколь
+    for (let i = 0; i < 11; i++) {
+      const t = i / 10;
+      oval(g, -158 + 164 * t, 50 + 46 * t, 14, 9, i % 2 ? "#8c8ab0" : "#a3a0c2");
+      if (i < 10) oval(g, 14 + 154 * t, 96 - 36 * t, 13, 9, i % 2 ? "#777598" : "#8c8ab0");
+    }
+    // дверь с венком
+    g.beginPath();
+    g.moveTo(56, 84);
+    g.lineTo(56, 12);
+    g.quadraticCurveTo(92, -24, 128, 4);
+    g.lineTo(128, 68);
+    g.closePath();
+    paint(g, vgrad(g, -10, 84, "#8d4a2c", "#5a2c22"));
+    for (const x of [74, 92, 110]) line(g, x, 0, x, 76, "rgba(40,14,18,0.6)", 2.5);
+    g.beginPath();
+    g.arc(92, 24, 17, 0, TAU);
+    stroke(g, "#2f7d4f", 9);
+    for (let i = 0; i < 7; i++) oval(g, 92 + Math.cos(i * 0.9) * 17, 24 + Math.sin(i * 0.9) * 17, 3.4, 3.4, "#e5334b");
+    oval(g, 116, 42, 4.5, 4.5, "#ffd86b");
+    fx.lamps.push([92, 70, 90]);
+    windowPane(g, fx, 86, -74, 46, 44);
+    windowPane(g, fx, -112, -20, 38, 44);
+    windowPane(g, fx, -42, -4, 38, 44);
+    // ступенька
+    poly(g, [[48, 86], [132, 68], [152, 84], [62, 106]]);
+    paint(g, "#eef0ff", 2.5, "#6d6fb4");
+    // скат крыши
+    poly(g, [[82, -186], [-106, -214], [-186, -88], [10, -46]]);
+    paint(g, "#5b2f38");
+    snowSlab(g, [[-112, -224], [-20, -214], [82, -196]], 30, 5, 3 + size);
+    g.beginPath();
+    g.moveTo(-112, -222);
+    g.quadraticCurveTo(-30, -224, 82, -194);
+    g.quadraticCurveTo(40, -110, 12, -56);
+    g.bezierCurveTo(-12, -36, -28, -68, -52, -58);
+    g.bezierCurveTo(-78, -46, -92, -86, -118, -76);
+    g.bezierCurveTo(-148, -62, -180, -74, -188, -90);
+    g.quadraticCurveTo(-158, -176, -112, -222);
+    g.closePath();
+    paint(g, vgrad(g, -224, -50, "#ffffff", "#eceeff", "#b7bcf1"), 3, "#6d6fb4");
+    oval(g, -100, -156, 40, 13, "rgba(255,255,255,0.9)", -0.75);
+    // труба
+    box(g, -82, -268, 46, 72, 4);
+    paint(g, vgrad(g, -268, -196, "#b06a5c", "#6f3f4a"));
+    for (const [bx, by] of [[-74, -250], [-54, -232], [-72, -214]]) line(g, bx, by, bx + 18, by, "rgba(50,20,30,0.55)", 3);
+    snowCap(g, -59, -270, 32, 13);
+    fx.smoke = [-59 * k, -286 * k];
+    // фронтонные доски под снегом
+    beam(g, 82, -180, 6, -54, 14);
+    beam(g, 82, -180, 178, -70, 14);
+    snowSlab(g, [[-4, -52], [44, -138], [82, -196]], 22, 5, 11);
+    snowSlab(g, [[82, -196], [132, -136], [190, -74]], 22, 5, 19);
+    // сосульки и гирлянды
+    for (const [x, y, len] of [[-168, -78, 24], [-132, -62, 16], [-70, -50, 22], [-6, -40, 14], [172, -48, 20]]) {
+      poly(g, [[x - 5, y], [x + 5, y], [x, y + len]]);
+      paint(g, "#cfeaff", 1.5, "#7ea6d8");
+    }
+    garland(g, fx, -176, -74, -84, -58, 18, 4, 5);
+    garland(g, fx, -84, -58, 4, -34, 18, 4, 5);
+    garland(g, fx, 10, -42, 80, -156, 8, 4, 5);
+    garland(g, fx, 86, -156, 176, -50, 8, 4, 5);
+    // дальше точки эффектов переводим в единицы мира (bulb и windowPane пишут в координатах рисунка)
+    fx.bulbs = fx.bulbs.map(([x, y, r]) => [x * k, y * k, r * k]);
+    fx.lamps = fx.lamps.map(([x, y, r]) => [x * k, y * k, r * k]);
+  });
+}
+
+function lanternHead(g: Ctx, fx: Fx, x: number, y: number, s: number) {
+  glow(g, x, y, 64 * s, "255,196,90", 0.6);
+  box(g, x - 15 * s, y - 18 * s, 30 * s, 36 * s, 5 * s);
+  paint(g, vgrad(g, y - 18 * s, y + 18 * s, "#fff6bd", "#ffc247", "#ff9a2a"), 3);
+  line(g, x, y - 18 * s, x, y + 18 * s, "#6a3624", 3 * s);
+  box(g, x - 19 * s, y + 16 * s, 38 * s, 7 * s, 3);
+  paint(g, "#6a3624", 2);
+  poly(g, [[x - 23 * s, y - 17 * s], [x, y - 36 * s], [x + 23 * s, y - 17 * s]]);
+  paint(g, "#7a4028", 2.5);
+  snowCap(g, x, y - 29 * s, 17 * s, 8 * s);
+  fx.lamps.push([x, y, 58 * s]);
+}
+
+export function lanternSprite(): Sprite {
+  return sprite(150, 230, 75, 190, (g, fx) => {
+    softShadow(g, 6, 2, 46, 16);
+    beam(g, 0, 0, 0, -108, 13);
+    snowCap(g, 0, 0, 22, 9);
+    lanternHead(g, fx, 0, -124, 1);
+  });
+}
+
+/** Звено забора с уклоном: две жерди и два столбика со снегом. */
+export function fenceSprite(rise: -1 | 0 | 1): Sprite {
+  return sprite(260, 220, 130, 150, (g) => {
+    const dy = rise * 36;
+    softShadow(g, 0, 4, 120, 26, 0.3);
+    for (const h of [-52, -26]) {
+      beam(g, -92, h + dy, 92, h - dy, 9);
+      line(g, -88, h + dy - 6, 88, h - dy - 6, "#f4f5ff", 4);
+    }
+    for (const [x, y] of [[-92, dy], [0, 0], [92, -dy]]) {
+      beam(g, x, y, x, y - 66, 15);
+      snowCap(g, x, y - 68, 13, 9);
+    }
+  });
+}
+
+export function bannerSprite(): Sprite {
+  return sprite(140, 260, 60, 220, (g) => {
+    softShadow(g, 8, 2, 46, 15);
+    beam(g, 0, 0, 0, -186, 11);
+    beam(g, -6, -174, 56, -168, 8);
+    g.beginPath();
+    g.moveTo(8, -170);
+    g.lineTo(54, -166);
+    g.lineTo(52, -74);
+    g.lineTo(31, -94);
+    g.lineTo(10, -76);
+    g.closePath();
+    paint(g, vgrad(g, -170, -76, "#e8495a", "#9c1c3c"));
+    emblem(g, 31, -130, 13);
+    snowCap(g, 0, -188, 12, 9);
+  });
+}
+
+/** Овечка-герб на флагах и палатке. */
+function emblem(g: Ctx, x: number, y: number, r: number) {
+  for (let i = 0; i < 7; i++) oval(g, x + Math.cos((i / 7) * TAU) * r * 0.7, y + Math.sin((i / 7) * TAU) * r * 0.5, r * 0.5, r * 0.5, "#fff4ee");
+  oval(g, x, y, r * 0.8, r * 0.6, "#fff4ee");
+  oval(g, x + r * 0.95, y + r * 0.2, r * 0.45, r * 0.4, "#ffe0d6");
+  oval(g, x + r * 1.05, y + r * 0.12, r * 0.08, r * 0.08, INK);
+}
+
+function barrel(g: Ctx, x: number, y: number, r: number) {
+  g.beginPath();
+  g.moveTo(x - r, y - r * 1.8);
+  g.quadraticCurveTo(x - r * 1.3, y - r * 0.9, x - r, y);
+  g.quadraticCurveTo(x, y + r * 0.45, x + r, y);
+  g.quadraticCurveTo(x + r * 1.3, y - r * 0.9, x + r, y - r * 1.8);
+  g.closePath();
+  const grd = g.createLinearGradient(x - r, 0, x + r, 0);
+  grd.addColorStop(0, "#c07d48");
+  grd.addColorStop(1, "#6f3b2a");
+  paint(g, grd);
+  for (const h of [0.4, 1.35]) {
+    g.beginPath();
+    g.moveTo(x - r * 1.14, y - r * h);
+    g.quadraticCurveTo(x, y - r * h + r * 0.4, x + r * 1.14, y - r * h);
+    stroke(g, "#4d4468", 5);
+  }
+  snowCap(g, x, y - r * 1.85, r * 1.05, r * 0.42);
+}
+
+export function barrelsSprite(): Sprite {
+  return sprite(160, 160, 80, 110, (g) => {
+    softShadow(g, 6, 12, 70, 24);
+    barrel(g, -22, 4, 26);
+    barrel(g, 28, 18, 21);
+  });
+}
+
+export function logSprite(flip: boolean): Sprite {
+  return sprite(180, 130, 90, 75, (g) => {
+    if (flip) g.scale(-1, 1);
+    softShadow(g, 4, 18, 80, 28);
+    g.rotate(0.42);
+    box(g, -62, -22, 118, 42, 16);
+    paint(g, vgrad(g, -22, 20, "#b9774a", "#6b3928"));
+    for (const [x, y, len] of [[-44, -6, 30], [-4, 8, 36], [10, -10, 24]]) line(g, x, y, x + len, y, "rgba(55,22,20,0.5)", 3);
+    g.beginPath();
+    g.ellipse(56, -1, 13, 21, 0, 0, TAU);
+    paint(g, "#f0bc7e");
+    g.beginPath();
+    g.ellipse(56, -1, 6, 11, 0, 0, TAU);
+    stroke(g, "#a8683c", 2.5);
+    snowSlab(g, [[-56, -26], [-10, -29], [38, -25]], 9, 4, 41);
+  });
+}
+
+export function stumpSprite(): Sprite {
+  return sprite(120, 110, 60, 70, (g) => {
+    softShadow(g, 4, 14, 52, 20);
+    trunk(g, 56, -18, 12);
+    g.beginPath();
+    g.ellipse(0, -18, 25, 12, 0, 0, TAU);
+    paint(g, "#f0bc7e");
+    snowCap(g, -4, -21, 22, 9);
+  });
+}
+
+export function hollySprite(): Sprite {
+  return sprite(150, 120, 75, 70, (g) => {
+    softShadow(g, 4, 14, 62, 22);
+    const rnd = seeded(77);
+    for (let i = 0; i < 16; i++) {
+      const a = (i / 16) * TAU;
+      g.save();
+      g.translate(Math.cos(a) * 30 + (rnd() - 0.5) * 12, Math.sin(a) * 17 - 6 + (rnd() - 0.5) * 8);
+      g.rotate(a + (rnd() - 0.5) * 0.6);
+      g.beginPath();
+      g.moveTo(-20, 0);
+      g.quadraticCurveTo(-8, -16, 0, -6);
+      g.quadraticCurveTo(10, -16, 24, 0);
+      g.quadraticCurveTo(10, 16, 0, 6);
+      g.quadraticCurveTo(-8, 16, -20, 0);
+      paint(g, i % 2 ? "#2f8055" : "#3f9a62", 2, "#14323a");
+      line(g, -14, 0, 18, 0, "rgba(190,240,190,0.5)", 1.5);
+      g.restore();
+    }
+    snowCap(g, -8, -22, 24, 9);
+    for (const [x, y] of [[-10, -2], [6, 4], [8, -12], [24, 0], [-24, 8]]) bauble(g, x, y, 7.5, "#ff7b7b", "#b3122f");
+  });
+}
+
+export function giftsSprite(): Sprite {
+  return sprite(200, 180, 100, 120, (g) => {
+    softShadow(g, 8, 22, 88, 30);
+    giftBox(g, 14, -2, 56, 58, "#d9364b", "#8f1732", "#f7f4ff");
+    giftBox(g, -38, 26, 64, 46, "#d79a4e", "#8d5a2c", "#2f8055");
+    giftBox(g, 46, 30, 42, 36, "#4a9be0", "#23589b", "#ffe27a");
+    snowCap(g, -58, 26, 16, 7);
+  });
+}
+
+// ---------- камни, кристаллы, горы ----------
+
+/** Гранёный валун со светлой левой гранью и снежной шапкой. */
+function boulder(g: Ctx, x: number, y: number, r: number, seed: number) {
+  const rnd = seeded(seed);
+  const pts: Pt[] = [];
+  for (let i = 0; i <= 8; i++) {
+    const a = Math.PI + (i / 8) * Math.PI;
+    const d = r * (0.86 + rnd() * 0.3);
+    pts.push([x + Math.cos(a) * d, y + Math.sin(a) * d * 0.95]);
+  }
+  pts.push([x + r * 0.78, y + r * 0.3], [x, y + r * 0.44], [x - r * 0.8, y + r * 0.28]);
+  poly(g, pts);
+  paint(g, vgrad(g, y - r, y + r * 0.45, "#9c98c4", "#716c9f", "#4f4a7c"));
+  g.save();
+  g.clip();
+  poly(g, [pts[0], pts[1], pts[2], pts[3], [x - r * 0.15, y - r * 0.15], [x - r * 0.45, y + r * 0.45], [x - r, y + r * 0.4]]);
+  g.fillStyle = "rgba(225,222,255,0.3)";
+  g.fill();
+  poly(g, [pts[5], pts[6], pts[7], pts[8], [x + r, y + r * 0.5], [x + r * 0.25, y + r * 0.45], [x + r * 0.38, y - r * 0.2]]);
+  g.fillStyle = "rgba(34,26,82,0.32)";
+  g.fill();
+  line(g, x - r * 0.15, y - r * 0.15, x + r * 0.05, y + r * 0.42, "rgba(34,26,82,0.35)", 3);
+  g.restore();
+  snowSlab(g, [pts[1], pts[2], pts[3], pts[4], pts[5], pts[6], pts[7]], r * 0.2, 6, seed + 3);
+}
+
+export function rockSprite(variant: number): Sprite {
+  return sprite(320, 280, 160, 180, (g) => {
+    softShadow(g, 14, 42, 140, 50);
+    const v = variant % 3;
+    boulder(g, [-34, 40, -8][v], [-16, -26, -34][v], [70, 62, 80][v], 201 + v);
+    boulder(g, [48, -48, 58][v], [14, 8, 16][v], [56, 58, 46][v], 207 + v);
+    boulder(g, [-58, 30, -56][v], [26, 30, 22][v], [34, 38, 36][v], 213 + v);
+  });
+}
+
+function crystal(g: Ctx, x: number, y: number, w: number, h: number, lean: number) {
+  const top: Pt = [x + lean, y - h];
+  poly(g, [[x - w / 2, y], [x - w / 2 + lean * 0.7, y - h * 0.72], top, [x + w / 2 + lean * 0.7, y - h * 0.7], [x + w / 2, y]]);
+  paint(g, vgrad(g, y - h, y, "#e9ffff", "#7fe0ff", "#3d8fe0"), 2.5, "#2a5ea8");
+  poly(g, [top, [x + w * 0.08 + lean * 0.7, y - h * 0.68], [x + w * 0.1, y], [x + w / 2, y], [x + w / 2 + lean * 0.7, y - h * 0.7]]);
+  g.fillStyle = "rgba(30,80,180,0.28)";
+  g.fill();
+  line(g, x - w * 0.26, y - h * 0.08, x - w * 0.26 + lean * 0.65, y - h * 0.68, "rgba(255,255,255,0.85)", 3);
+}
+
+export function crystalSprite(): Sprite {
+  return sprite(200, 220, 100, 165, (g, fx) => {
+    glow(g, 0, -52, 98, "120,220,255", 0.65);
+    softShadow(g, 8, 6, 68, 24, 0.3);
+    crystal(g, -34, 4, 28, 72, -20);
+    crystal(g, 34, 8, 26, 64, 20);
+    crystal(g, 0, 6, 40, 124, 4);
+    crystal(g, 16, 18, 22, 44, 10);
+    snowCap(g, -12, 14, 40, 11);
+    fx.lamps.push([0, -60, 90]);
+  });
+}
+
+/** Водопад в скалах: струи оживают эффектом. */
+export function waterfallSprite(): Sprite {
+  return sprite(600, 600, 300, 380, (g) => {
+    softShadow(g, 10, 140, 260, 80);
+    for (const [x, y, r, s] of [[-150, -150, 92, 1], [150, -160, 96, 2], [-175, -20, 88, 3], [180, -10, 84, 4], [0, -205, 90, 5]]) boulder(g, x, y, r, 300 + s);
+    g.beginPath();
+    g.moveTo(-66, -226);
+    g.quadraticCurveTo(0, -250, 66, -226);
+    g.bezierCurveTo(80, -120, 70, -30, 92, 52);
+    g.lineTo(-92, 52);
+    g.bezierCurveTo(-70, -30, -82, -120, -66, -226);
+    paint(g, vgrad(g, -240, 52, "#d8f8ff", "#6fd0f5", "#3b8fd8", "#8fdcff"), 3, "#2a5ea8");
+    for (const [x, w] of [[-40, 12], [-8, 7], [28, 15], [50, 6]]) line(g, x, -222, x * 1.2, 40, "rgba(255,255,255,0.45)", w);
+    g.beginPath();
+    g.ellipse(0, 84, 186, 74, 0, 0, TAU);
+    paint(g, vgrad(g, 10, 158, "#8fe0ff", "#3f86cc"), 4, "#d9dcff");
+    for (let i = 0; i < 16; i++) {
+      const x = -96 + i * 12.8;
+      oval(g, x, 50 + Math.sin(i * 2.2) * 9, 17 - Math.abs(x) * 0.08, 12, "rgba(255,255,255,0.93)");
+    }
+    boulder(g, -168, 92, 58, 331);
+    boulder(g, 176, 88, 62, 337);
+    boulder(g, -72, -224, 40, 341);
+    boulder(g, 80, -222, 44, 347);
+  });
+}
+
+export function caveSprite(): Sprite {
+  return sprite(520, 460, 260, 300, (g, fx) => {
+    softShadow(g, 16, 92, 230, 76);
+    boulder(g, -112, -6, 100, 401);
+    boulder(g, 116, -2, 104, 409);
+    boulder(g, 0, -56, 148, 419);
+    g.beginPath();
+    g.moveTo(-72, 96);
+    g.lineTo(-70, -4);
+    g.bezierCurveTo(-62, -86, 62, -86, 70, -4);
+    g.lineTo(72, 96);
+    g.closePath();
+    paint(g, vgrad(g, -70, 96, "#171033", "#3a2752", "#8a5236"), 4);
+    beam(g, -74, 98, -72, -22, 20);
+    beam(g, 74, 98, 72, -22, 20);
+    beam(g, -92, -34, 92, -34, 22);
+    snowSlab(g, [[-98, -54], [-30, -60], [40, -58], [98, -52]], 13, 7, 431);
+    garland(g, fx, -82, -28, 82, -28, 22, 6, 5);
+    for (const x of [-102, 102]) lanternHead(g, fx, x, 18, 0.8);
+  });
+}
+
+// ---------- стоянка, деревня, реквизит ----------
+
+/** Каменный круг и поленья; пламя рисуется эффектом. */
+export function campfireSprite(): Sprite {
+  return sprite(300, 220, 150, 120, (g, fx) => {
+    glow(g, 0, 10, 140, "255,170,70", 0.6);
+    softShadow(g, 6, 34, 108, 46, 0.3);
+    const ring = (from: number, to: number) => {
+      for (let i = from; i < to; i++) {
+        const a = (i / 12) * TAU + Math.PI;
+        const x = Math.cos(a) * 76;
+        const y = Math.sin(a) * 40 + 20;
+        g.beginPath();
+        g.ellipse(x, y, 21, 16, a * 0.2, 0, TAU);
+        paint(g, vgrad(g, y - 16, y + 16, "#b9b4d6", "#625b8c"));
+        oval(g, x - 4, y - 7, 11, 5, "rgba(255,255,255,0.7)");
       }
+    };
+    ring(0, 6);
+    oval(g, 0, 20, 62, 30, "#4a2430");
+    oval(g, 0, 18, 40, 19, "#ff8a2a");
+    for (const [x0, y0, x1, y1] of [[-48, 34, 30, 2], [48, 34, -30, 2], [-6, 42, 8, -2]]) {
+      beam(g, x0, y0, x1, y1, 17);
+      oval(g, x0, y0, 9, 9, "#f0b070");
     }
-    c.restore();
-  }
-}
-
-/** Всё неподвижное под овечками: озеро, мостики, сугробы и препятствия. */
-export function drawValleyGround(ctx: C2D, v: ValleyCfg, world: number, b: ValleyView) {
-  const d = decorOf(v, world);
-  const mound = moundSprite();
-  for (const m of d.mounds) if (near(b, m.x, m.y, m.w)) ctx.drawImage(mound, m.x - m.w / 2, m.y - m.w / 3, m.w, m.w * (2 / 3));
-  drawLake(ctx, v, b);
-  drawBridges(ctx, v, b);
-  for (const [x, y, r, kind] of v.obstacles) {
-    if (!near(b, x, y, r * 2.4)) continue;
-    const s = obstacleSprite(kind, r);
-    if (s) put(ctx, s, x, y);
-  }
-  for (const item of d.small) if (near(b, item.x, item.y, 60)) put(ctx, item.s(), item.x, item.y);
-  const lamp = lantern();
-  for (const [x, y] of d.lanterns) if (near(b, x, y, 60)) put(ctx, lamp, x, y);
-}
-
-/** Ели за забором (рисуются после загорожи). */
-export function drawValleyForest(ctx: C2D, v: ValleyCfg, world: number, b: ValleyView) {
-  const s = sprite("forest-fir", 92, (c) => {
-    oval(c, 10, 16, 72, 62, "rgba(70,96,140,0.28)");
-    drawFir(c, 80);
+    ring(6, 12);
+    fx.lamps.push([0, -6, 130]);
   });
-  for (const f of decorOf(v, world).forest) {
-    if (!near(b, f.x, f.y, f.r * 1.3)) continue;
-    const half = s.half * (f.r / 80);
-    ctx.drawImage(s.cv, f.x - half, f.y - half, half * 2, half * 2);
-  }
 }
 
-// ---------- следы и снежные брызги ----------
-
-interface Print {
-  x: number;
-  y: number;
-  angle: number;
-  size: number;
-  ice: boolean;
-  at: number;
+export function tentSprite(): Sprite {
+  return sprite(380, 340, 190, 230, (g, fx) => {
+    softShadow(g, 14, 74, 170, 56);
+    poly(g, [[-140, 46], [-96, -64], [26, -150], [-4, 92]]);
+    paint(g, vgrad(g, -150, 90, "#b07048", "#66352c"));
+    poly(g, [[-4, 92], [26, -150], [146, 58]]);
+    paint(g, "#5a2b35");
+    poly(g, [[14, 90], [28, -112], [110, 66]]);
+    paint(g, vgrad(g, -110, 90, "#ee5563", "#a11d3e"));
+    line(g, 28, -112, 58, 78, "rgba(80,10,35,0.45)", 4);
+    emblem(g, 54, 16, 21);
+    beam(g, -6, 96, 30, -156, 13);
+    beam(g, 154, 62, 20, -154, 13);
+    snowSlab(g, [[-150, 24], [-108, -72], [22, -164]], 30, 6, 501);
+    snowSlab(g, [[22, -164], [86, -68], [150, 38]], 20, 6, 507);
+    garland(g, fx, -138, 44, -12, 84, 20, 5, 5);
+  });
 }
 
-const PRINT_MS = 6000;
-const trails = new Map<number, { sx: number; sy: number; at: number; side: number }>();
-const prints: Print[] = [];
-
-export interface ValleyCell {
-  id: number;
-  x: number;
-  y: number;
-  mass: number;
-}
-
-type RadiusOf = (mass: number) => number;
-
-function drawTrails(ctx: C2D, v: ValleyCfg, cells: Iterable<ValleyCell>, radiusOf: RadiusOf, b: ValleyView, now: number, lowFx: boolean) {
-  const max = lowFx ? 60 : 160;
-  for (const cell of cells) {
-    if (!near(b, cell.x, cell.y, 100)) continue;
-    const t = trails.get(cell.id);
-    if (!t || now - t.at > 500) {
-      trails.set(cell.id, { sx: cell.x, sy: cell.y, at: now, side: 1 });
-      continue;
+export function sledSprite(): Sprite {
+  return sprite(240, 170, 120, 100, (g) => {
+    softShadow(g, 6, 26, 100, 32);
+    for (const [dx, dy] of [[24, -16], [-10, 16]]) {
+      g.beginPath();
+      g.moveTo(-72 + dx, 18 + dy);
+      g.lineTo(54 + dx, 2 + dy);
+      g.quadraticCurveTo(96 + dx, -4 + dy, 78 + dx, -30 + dy);
+      stroke(g, INK, 12);
+      stroke(g, "#e8a13c", 7);
+      line(g, -44 + dx, 14 + dy, -40 + dx, -8 + dy, "#8a4f31", 9);
+      line(g, 28 + dx, 5 + dy, 30 + dx, -18 + dy, "#8a4f31", 9);
     }
-    t.at = now;
-    const r = radiusOf(cell.mass);
-    if (Math.hypot(cell.x - t.sx, cell.y - t.sy) < Math.max(18, r * 0.55)) continue;
-    const angle = Math.atan2(cell.y - t.sy, cell.x - t.sx);
-    t.sx = cell.x;
-    t.sy = cell.y;
-    t.side = -t.side;
-    if (prints.length >= max) prints.shift();
-    const off = r * 0.35 * t.side;
-    prints.push({ x: cell.x - Math.sin(angle) * off, y: cell.y + Math.cos(angle) * off, angle, size: Math.min(r, 70), ice: valleyIciness(v, cell.x, cell.y) > 0.5, at: now });
-  }
-  while (prints.length && now - prints[0].at > PRINT_MS) prints.shift();
-  for (const p of prints) {
-    ctx.globalAlpha = 1 - (now - p.at) / PRINT_MS;
-    const cos = Math.cos(p.angle);
-    const sin = Math.sin(p.angle);
-    if (p.ice) {
-      // на льду - светлый росчерк вдоль движения
-      line(ctx, p.x, p.y, p.x - cos * p.size * 0.9, p.y - sin * p.size * 0.9, Math.max(2, p.size * 0.08), "rgba(255,255,255,0.85)");
-    } else {
-      for (const side of [-1, 1]) oval(ctx, p.x - sin * p.size * 0.09 * side, p.y + cos * p.size * 0.09 * side, p.size * 0.16, p.size * 0.075, "rgba(140,170,205,0.55)", p.angle);
+    poly(g, [[-66, 4], [40, -12], [66, -40], [-40, -26]]);
+    paint(g, vgrad(g, -40, 4, "#f15d5d", "#b12038"));
+    for (const t of [0.3, 0.55, 0.8]) line(g, -66 + 106 * t, 4 - 16 * t, -40 + 106 * t, -26 - 14 * t, "#ffd86b", 4);
+    beam(g, -40, -28, 66, -42, 8);
+  });
+}
+
+export function snowmanSprite(): Sprite {
+  return sprite(200, 240, 100, 185, (g) => {
+    softShadow(g, 10, 20, 70, 24);
+    const ball = (x: number, y: number, r: number) => {
+      const grd = g.createRadialGradient(x - r * 0.35, y - r * 0.4, r * 0.1, x, y, r * 1.05);
+      grd.addColorStop(0, "#ffffff");
+      grd.addColorStop(0.6, "#eceeff");
+      grd.addColorStop(1, "#a9aee8");
+      g.beginPath();
+      g.arc(x, y, r, 0, TAU);
+      paint(g, grd, 3, "#585a9c");
+    };
+    for (const side of [-1, 1]) {
+      line(g, side * 38, -50, side * 78, -74, "#6b3b28", 6);
+      line(g, side * 64, -65, side * 66, -88, "#6b3b28", 4);
     }
-  }
-  ctx.globalAlpha = 1;
+    ball(0, -26, 48);
+    ball(0, -94, 34);
+    // шарф
+    g.beginPath();
+    g.moveTo(-30, -74);
+    g.quadraticCurveTo(0, -52, 30, -74);
+    stroke(g, INK, 17);
+    stroke(g, "#d92f45", 12);
+    poly(g, [[-20, -66], [-4, -62], [-10, -22], [-28, -28]]);
+    paint(g, "#c4243c");
+    for (const y of [-40, -18]) oval(g, 6, y, 5.5, 5.5, INK);
+    for (const x of [-12, 12]) oval(g, x, -102, 5, 5.5, INK);
+    poly(g, [[0, -95], [36, -88], [0, -85]]);
+    paint(g, "#ff8c2b", 2);
+    for (let i = -2; i <= 2; i++) oval(g, i * 6, -77 - Math.abs(i) * 2, 2.2, 2.2, INK);
+    // цилиндр
+    g.beginPath();
+    g.ellipse(0, -122, 33, 9, -0.08, 0, TAU);
+    paint(g, "#3d3566");
+    box(g, -21, -160, 40, 38, 5);
+    paint(g, vgrad(g, -160, -122, "#5a4d86", "#2e2752"));
+    g.fillStyle = "#d92f45";
+    g.fillRect(-20, -136, 38, 9);
+    snowCap(g, -3, -161, 20, 7);
+  });
 }
 
-// ---------- живые эффекты ----------
-
-/** Мягкое свечение спрайтом: вместо градиента на каждом кадре. */
-const halo = (rgb: string) =>
-  sprite(`halo:${rgb}`, 32, (c) => {
-    const g = c.createRadialGradient(0, 0, 0, 0, 0, 32);
-    g.addColorStop(0, `rgba(${rgb},1)`);
-    g.addColorStop(1, `rgba(${rgb},0)`);
-    c.fillStyle = g;
-    c.fillRect(-32, -32, 64, 64);
+export function signSprite(): Sprite {
+  return sprite(200, 220, 100, 170, (g) => {
+    softShadow(g, 8, 4, 66, 22);
+    beam(g, 0, 8, 0, -124, 17);
+    box(g, -68, -118, 136, 66, 10);
+    paint(g, vgrad(g, -118, -52, "#c98a56", "#8a4f31"));
+    line(g, -62, -84, 62, -84, "rgba(60,26,20,0.45)", 3);
+    emblem(g, -6, -84, 20);
+    snowSlab(g, [[-72, -126], [-24, -132], [28, -130], [72, -124]], 11, 6, 601);
+    snowCap(g, 0, 8, 26, 10);
   });
-
-function drawHalo(c: C2D, x: number, y: number, r: number, rgb: string, a: number) {
-  c.globalAlpha = a;
-  c.drawImage(halo(rgb).cv, x - r, y - r, r * 2, r * 2);
-  c.globalAlpha = 1;
 }
 
-/** Следы, свет фонарей и ёлки, пламя и дым из труб. `time` - секунды, `now` - мс. */
-export function drawValleyLive(ctx: C2D, v: ValleyCfg, world: number, b: ValleyView, cells: Iterable<ValleyCell>, radiusOf: RadiusOf, time: number, now: number, lowFx: boolean, reduce: boolean) {
-  const t = reduce ? 0 : time;
-  drawTrails(ctx, v, cells, radiusOf, b, now, lowFx);
-  decorOf(v, world).lanterns.forEach(([x, y], i) => {
-    if (near(b, x, y, 90)) drawHalo(ctx, x, y - 21, 56, "255,200,100", 0.38 + 0.1 * Math.sin(t * 1.8 + i));
-  });
-  const houses: { id: number; x: number; y: number; mass: number }[] = [];
-  v.obstacles.forEach(([x, y, r, kind], i) => {
-    if (!near(b, x, y, r * 3)) return;
-    if (kind === OB.tree) {
-      drawHalo(ctx, x, y, r * 0.6, "255,225,130", 0.45 + 0.2 * Math.sin(t * 1.6));
-      for (let n = 0; n < 12; n++) {
-        const a = n * 2.4;
-        const d = r * (0.35 + (n % 4) * 0.2);
-        drawHalo(ctx, x + Math.cos(a) * d, y + Math.sin(a) * d, 14, "255,240,190", Math.max(0, Math.sin(t * 2.4 + n * 1.7)) * 0.9);
-      }
-    } else if (kind === OB.houseBig || kind === OB.houseMid || kind === OB.houseSmall) {
-      houses.push({ id: i, x, y, mass: r * 1.2 });
-    } else if (kind === OB.fire) {
-      drawHalo(ctx, x, y - 10, r * 2.6, "255,170,70", 0.32 + 0.1 * Math.sin(t * 9) * Math.sin(t * 5.3));
-      for (const [color, k, dx] of [["#f0662a", 1, 0], ["#ffa53a", 0.7, -3], ["#ffe27a", 0.42, 2]] as const) {
-        const h = r * 1.15 * k * (1 + 0.14 * Math.sin(t * 11 + dx));
-        ctx.fillStyle = color;
-        ctx.beginPath();
-        ctx.moveTo(x + dx - r * 0.4 * k, y);
-        ctx.quadraticCurveTo(x + dx - r * 0.45 * k, y - h * 0.5, x + dx + Math.sin(t * 7 + k) * 4, y - h);
-        ctx.quadraticCurveTo(x + dx + r * 0.45 * k, y - h * 0.5, x + dx + r * 0.4 * k, y);
-        ctx.quadraticCurveTo(x + dx, y + r * 0.25 * k, x + dx - r * 0.4 * k, y);
-        ctx.fill();
-      }
+// ---------- перила мостов ----------
+
+/**
+ * Кусок перил: столбики на концах и две жерди; (dx, dy) - вектор куска по земле, z0/z1 - подъём настила
+ * на концах (арка), точка привязки - середина куска. Фонарь на конце `lamp`.
+ */
+export function railSprite(dx: number, dy: number, z0: number, z1: number, lamp: -1 | 0 | 1): Sprite {
+  const w = Math.abs(dx) + 110;
+  const h = Math.abs(dy) + 230;
+  return sprite(w, h, w / 2, Math.abs(dy) / 2 + 180, (g, fx) => {
+    const a: Pt = [-dx / 2, -dy / 2 - z0];
+    const b: Pt = [dx / 2, dy / 2 - z1];
+    for (const lift of [50, 26]) {
+      beam(g, a[0], a[1] - lift, b[0], b[1] - lift, lift > 40 ? 10 : 7);
+    }
+    line(g, a[0], a[1] - 57, b[0], b[1] - 57, "#f4f5ff", 5);
+    for (const [[x, y], end] of [[a, -1], [b, 1]] as const) {
+      beam(g, x, y + 4, x, y - 62, 14);
+      if (lamp === end) lanternHead(g, fx, x, y - 86, 0.66);
+      else snowCap(g, x, y - 64, 12, 9);
     }
   });
-  if (!lowFx) drawCottageSmoke(ctx, houses, (mass) => mass, t, b.x0, b.x1, b.y0, b.y1);
 }
 
-// ---------- еда ----------
+// ---------- кусты-укрытия ----------
 
-const foodCache = new Map<number, HTMLCanvasElement>();
+export const BUSH_R = 100;
 
-/** Зимние угощения в духе травы Отары (контур + блик): мандарин, пряник, леденец, ягоды, конфета, печенье-звезда. */
-export function valleyFoodSprite(variant: number): HTMLCanvasElement {
-  const hit = foodCache.get(variant);
-  if (hit) return hit;
-  const cv = document.createElement("canvas");
-  cv.width = cv.height = 96;
-  const c = cv.getContext("2d");
-  if (!c) return cv;
-  // система координат еды - 40×40, центр в (0,0), как у drawGroundFood
-  c.scale(96 / 40, 96 / 40);
-  c.translate(20, 20);
-  c.lineCap = "round";
-  c.lineJoin = "round";
-  const ink = (width: number, color: string) => {
-    c.lineWidth = width;
-    c.strokeStyle = color;
-    c.stroke();
-  };
-  const ball = (x: number, y: number, r: number, fill: string, edge: string) => {
-    dot(c, x, y, r, fill);
-    ink(2, edge);
-    dot(c, x - r * 0.35, y - r * 0.35, r * 0.28, "rgba(255,255,255,0.85)");
-  };
+/** Заснеженный еловый куст радиуса BUSH_R: в нём прячутся овечки. Точка привязки - центр. */
+export function bushSprite(variant: number): Sprite {
+  return sprite(300, 300, 150, 160, (g) => {
+    softShadow(g, 10, 62, 122, 46);
+    const rnd = seeded(900 + variant);
+    const bunch = (x: number, y: number, k: number, seed: number) => {
+      g.save();
+      g.translate(x, y);
+      tier(g, -74 * k, 4 * k, 62 * k, 5, seed, 0);
+      tier(g, -112 * k, -38 * k, 40 * k, 4, seed + 3, 1);
+      g.restore();
+    };
+    bunch(-42, 2, 0.95, 11 + variant);
+    bunch(44, 6, 0.9, 23 + variant);
+    bunch(0, -18, 1.08, 37 + variant);
+    bunch(-28, 56, 0.86, 41 + variant);
+    bunch(34, 58, 0.82, 53 + variant);
+    for (let i = 0; i < 5; i++) bauble(g, (rnd() - 0.5) * 120, rnd() * 80 - 30, 6, "#ff7b7b", "#b3122f");
+  });
+}
+
+// ---------- угощения ----------
+
+/** Канва 96×96: мандарины, пряник, леденец, ягоды, конфета, печенье-звезда. */
+export function paintFood(variant: number): HTMLCanvasElement {
+  const { cv, g } = makeCanvas(48, 48);
+  g.scale(0.5, 0.5);
+  g.lineJoin = "round";
+  g.lineCap = "round";
+  glow(g, 48, 50, 46, "255,246,215", 0.85);
   if (variant === 0) {
-    ball(0, 2, 12, "#ff9a2e", "#a8520c");
-    oval(c, 5, -11, 7, 3.6, "#3f9a4c", -0.5);
-    ink(1.5, "#1f5a2c");
-    dot(c, 0, -9, 2, "#6e4528");
+    const fruit = (x: number, y: number, r: number) => {
+      const grd = g.createRadialGradient(x - r * 0.35, y - r * 0.4, 2, x, y, r);
+      grd.addColorStop(0, "#ffd27a");
+      grd.addColorStop(0.45, "#ff9420");
+      grd.addColorStop(1, "#d95a0a");
+      g.beginPath();
+      g.arc(x, y, r, 0, TAU);
+      paint(g, grd, 4, "#7a2e12");
+      for (let i = 0; i < 7; i++) oval(g, x + Math.cos(i * 2.4) * r * 0.55, y + Math.sin(i * 2.4) * r * 0.55, 1.4, 1.4, "rgba(150,60,0,0.45)");
+      oval(g, x - r * 0.35, y - r * 0.45, r * 0.26, r * 0.16, "rgba(255,255,255,0.8)", -0.6);
+    };
+    fruit(62, 48, 21);
+    fruit(38, 58, 25);
+    g.beginPath();
+    g.moveTo(44, 32);
+    g.quadraticCurveTo(60, 10, 80, 18);
+    g.quadraticCurveTo(68, 36, 44, 32);
+    paint(g, "#3f9a4f", 3, "#14432c");
   } else if (variant === 1) {
-    c.beginPath();
-    c.arc(0, -7, 6.5, 0, TAU);
-    c.roundRect(-13, -2, 26, 7, 3.5);
-    c.roundRect(-6, -3, 12, 13, 4);
-    c.roundRect(-10, 6, 8, 10, 3.5);
-    c.roundRect(2, 6, 8, 10, 3.5);
-    ink(4, "#7a4418");
-    c.fillStyle = "#d18a42";
-    c.fill();
-    for (const x of [-2.4, 2.4]) dot(c, x, -8, 1.2, "#3a2010");
-    line(c, -2.5, -4.5, 2.5, -4.5, 1.2, "#ffffff");
-    for (const y of [2, 7]) dot(c, 0, y, 1.6, "#ffffff");
-  } else if (variant === 2) {
-    c.beginPath();
-    c.moveTo(5, 14);
-    c.lineTo(5, -6);
-    c.arc(-2, -6, 7, 0, Math.PI, true);
-    ink(9, "#8a1f30");
-    ink(6.4, "#ffffff");
-    c.setLineDash([4, 5]);
-    c.lineCap = "butt";
-    ink(6.4, "#e2384a");
-    c.setLineDash([]);
-  } else if (variant === 3) {
-    for (const [x, rot] of [[-8, -0.5], [8, 0.5]] as const) {
-      oval(c, x, -6, 9, 5, "#2f7a4d", rot);
-      ink(1.5, "#16402b");
+    g.beginPath();
+    g.arc(48, 26, 18, 0, TAU);
+    paint(g, "#c87a35", 8, "#6e3512");
+    for (const [x0, y0, x1, y1] of [[48, 48, 18, 44], [48, 48, 78, 44], [48, 56, 32, 82], [48, 56, 64, 82], [48, 42, 48, 62]]) {
+      line(g, x0, y0, x1, y1, "#6e3512", 25);
     }
-    for (const [x, y] of [[-6, 4], [6, 4], [0, -2]] as const) ball(x, y, 7, "#e2384a", "#7c1634");
+    for (const [x0, y0, x1, y1] of [[48, 48, 18, 44], [48, 48, 78, 44], [48, 56, 32, 82], [48, 56, 64, 82], [48, 42, 48, 62]]) {
+      line(g, x0, y0, x1, y1, "#d68a3f", 18);
+    }
+    oval(g, 48, 26, 17, 17, "#d68a3f");
+    for (const [x, y] of [[41, 23], [55, 23]]) oval(g, x, y, 3, 3.5, "#3d1a0a");
+    g.beginPath();
+    g.arc(48, 29, 7, 0.2, Math.PI - 0.2);
+    stroke(g, "#fff", 3);
+    for (const y of [50, 62]) oval(g, 48, y, 4, 4, "#e5334b");
+    for (const [x, y] of [[20, 44], [76, 44], [33, 80], [63, 80]]) line(g, x - 4, y - 5, x + 4, y + 5, "#fff", 3.5);
+  } else if (variant === 2) {
+    g.beginPath();
+    g.moveTo(58, 82);
+    g.lineTo(58, 36);
+    g.bezierCurveTo(58, 12, 24, 14, 26, 40);
+    stroke(g, "#7a1028", 22);
+    stroke(g, "#ffffff", 16);
+    g.setLineDash([9, 10]);
+    g.lineCap = "butt";
+    stroke(g, "#e5233f", 16);
+    g.setLineDash([]);
+    g.lineCap = "round";
+    line(g, 53, 40, 53, 76, "rgba(255,255,255,0.75)", 3);
+  } else if (variant === 3) {
+    for (const [x, y, rot] of [[30, 38, -2.5], [66, 36, -0.6], [50, 26, -1.6]]) {
+      g.save();
+      g.translate(x, y);
+      g.rotate(rot);
+      g.beginPath();
+      g.moveTo(-6, 0);
+      g.quadraticCurveTo(10, -18, 30, 0);
+      g.quadraticCurveTo(10, 18, -6, 0);
+      paint(g, "#2f8a52", 3, "#14432c");
+      g.restore();
+    }
+    for (const [x, y, r] of [[36, 56, 17], [62, 54, 16], [50, 70, 17]]) bauble(g, x, y, r, "#ff6d7d", "#a80f2c");
   } else if (variant === 4) {
     for (const side of [-1, 1]) {
-      c.beginPath();
-      c.moveTo(side * 7, 0);
-      c.lineTo(side * 17, -8);
-      c.lineTo(side * 17, 8);
-      c.closePath();
-      c.fillStyle = "#4fb0ee";
-      c.fill();
-      ink(2, "#1f5f96");
+      poly(g, [[48 + side * 18, 50], [48 + side * 42, 32], [48 + side * 36, 50], [48 + side * 42, 68]]);
+      paint(g, "#ff8aa8", 4, "#7a1a4a");
     }
-    ball(0, 0, 10, "#f04468", "#8a1f48");
+    const grd = g.createRadialGradient(40, 40, 3, 48, 50, 26);
+    grd.addColorStop(0, "#ffd9e4");
+    grd.addColorStop(0.45, "#f0487a");
+    grd.addColorStop(1, "#a91854");
+    g.beginPath();
+    g.arc(48, 50, 24, 0, TAU);
+    paint(g, grd, 4, "#7a1a4a");
+    g.beginPath();
+    g.arc(48, 50, 13, -0.6, 2.1);
+    stroke(g, "#fff", 6);
   } else {
-    c.beginPath();
-    for (let i = 0; i < 10; i++) {
-      const a = (i * Math.PI) / 5 - Math.PI / 2;
-      const q = i % 2 ? 8 : 16;
-      c.lineTo(Math.cos(a) * q, Math.sin(a) * q + 1);
-    }
-    c.closePath();
-    ink(4, "#8a5a14");
-    c.fillStyle = "#f2bd58";
-    c.fill();
-    dot(c, 0, 1, 4, "#ffffff");
-    dot(c, 0, 1, 1.8, "#e2384a");
+    star(g, 48, 52, 40, 0.52);
+    paint(g, vgrad(g, 12, 90, "#ffd27a", "#d68a2a"), 6, "#7a3f10");
+    star(g, 48, 52, 25, 0.54);
+    stroke(g, "#fff8ec", 5);
+    oval(g, 48, 52, 7, 7, "#e5334b");
   }
-  foodCache.set(variant, cv);
   return cv;
-}
-
-// ---------- мини-карта и картинка для справки ----------
-
-export function drawValleyMinimap(ctx: C2D, v: ValleyCfg, size: number, world: number) {
-  const k = size / world;
-  ctx.fillStyle = "rgba(232,242,252,0.92)";
-  ctx.fillRect(0, 0, size, size);
-  ctx.save();
-  ctx.scale(k, k);
-  shorePath(ctx, v, 0);
-  ctx.fillStyle = "#8cc4ee";
-  ctx.fill();
-  islandPath(ctx, v, 0);
-  ctx.fillStyle = "#ffffff";
-  ctx.fill();
-  const [from, to] = bridgeSpan(v);
-  for (const [dx, dy] of CORNERS) line(ctx, v.cx + dx * from * Math.SQRT1_2, v.cy + dy * from * Math.SQRT1_2, v.cx + dx * to * Math.SQRT1_2, v.cy + dy * to * Math.SQRT1_2, v.bridgeHalf * 1.3, "#b97a44");
-  ctx.restore();
-  for (const [x, y, r, kind] of v.obstacles) {
-    const color = kind === OB.tree ? "#1f7a4c" : kind === OB.fire ? "#ff9a40" : kind === OB.houseBig || kind === OB.houseMid || kind === OB.houseSmall ? "#8a5a38" : "#7c88a8";
-    dot(ctx, x * k, y * k, Math.max(1.5, r * k), color);
-  }
-}
-
-/** Геометрия по умолчанию - только для картинки карточки (в игре она приходит с сервера в welcome.valley). */
-const PREVIEW: ValleyCfg = {
-  cx: 1700,
-  cy: 1700,
-  islandR: 400,
-  lakeR: 940,
-  bridgeHalf: 110,
-  edge: 70,
-  snowRate: 16,
-  iceAccel: 3.2,
-  iceBrake: 1.7,
-  pushCap: 80,
-  pushK: 0.7,
-  obstacles: [
-    [1700, 1700, 170, 0],
-    [580, 620, 105, 1],
-    [1030, 340, 90, 7],
-    [330, 1010, 80, 8],
-    [770, 960, 36, 6],
-    [2800, 340, 105, 1],
-    [3060, 830, 90, 7],
-    [2300, 260, 55, 3],
-    [3190, 1200, 60, 3],
-    [720, 2720, 50, 4],
-    [430, 2450, 80, 8],
-    [2780, 1150, 42, 5],
-    [2900, 2450, 30, 11],
-    [3130, 2640, 50, 12],
-    [2430, 2420, 36, 6],
-  ],
-  forest: { x: 2720, y: 2720, r: 560 },
-};
-
-/** Картинка карты для справки - тем же рисовальщиком, что и в игре. */
-export function paintValleyPreview(canvas: HTMLCanvasElement) {
-  const c = canvas.getContext("2d");
-  if (!c) return;
-  const world = 3400;
-  const scale = Math.max(canvas.width, canvas.height) / world;
-  c.fillStyle = "#e6eff9";
-  c.fillRect(0, 0, canvas.width, canvas.height);
-  c.setTransform(scale, 0, 0, scale, (canvas.width - world * scale) / 2, (canvas.height - world * scale) / 2);
-  drawValleyGround(c, PREVIEW, world, { x0: 0, y0: 0, x1: world, y1: world });
-  c.setTransform(1, 0, 0, 1, 0, 0);
-}
-
-/** Освободить память карты (после матча / при уходе на другую карту). */
-export function releaseValley() {
-  sprites.clear();
-  foodCache.clear();
-  decorFor = null;
-  cracks = null;
-  trails.clear();
-  prints.length = 0;
 }
