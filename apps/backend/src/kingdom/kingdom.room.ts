@@ -11,11 +11,12 @@ import { planSpend, storeLinked, type CostList } from './kingdom.funds';
 import { TRADE_CURRENCY, TRADE_GOODS, TRADE_MAX_QTY, TRADE_N, TRADE_SELLABLE, tradeInStock, tradePeriodOf } from './kingdom.trade';
 import { shipLand, FOREST_TRAIL } from './kingdom.map';
 import { Expedition, type ExHost, type PersistedEx, ROUTE, SQ } from './kingdom.expedition';
-import { Rescue, screenDir } from './kingdom.rescue';
+import { DIVE, Rescue, screenDir } from './kingdom.rescue';
+import { SQUID, SquidFight } from './kingdom.squid';
 import { ShipBuild, type PersistedShip, type ShipHost, type ShipResult } from './kingdom.ship';
 import { ShipNav, BERTH_H, BERTH_X, BERTH_Y, angDiff, type NavHost, type NavResult } from './kingdom.sail';
 import { Shipyard, type PersistedYard, type YardHost, type YardResult } from './kingdom.yard';
-import { DINGHY, ROUTE_ZONES, SHIP, SHIP_CODES, SHIPWRIGHT_JOB } from './kingdom.block2';
+import { DINGHY, DIVE_GEAR, ROUTE_ZONES, SHIP, SHIP_CODES, SHIPWRIGHT_JOB } from './kingdom.block2';
 import { Passage, Storm, STORM } from './kingdom.storm';
 import { PRODUCTION_CAMPAIGN, availableEnd, bigRangeOf, blockOf, campaignView, chapterDefOf, endForSaved, publishedEnd, reachedUnpublished, noBackpayOf, REWARD_REVISION, type CampaignRegistry, type CampaignView } from './kingdom.campaign';
 import { BAY, BEAR, BEAR_CUBS, FOE_SHOT_RADIUS, FOREST, FORT, FORT_BIT, FOX_FORT, KING } from './kingdom.config';
@@ -1678,15 +1679,16 @@ export class KingdomRoom {
   }
 
   /** Состояние главы 10 для клиентов: вехи экспедиции и верфь (строка верфи только когда она есть). */
-  exView(): ({ y?: number[]; sh?: number[]; sd?: number[]; dg?: number[] } & ReturnType<Expedition['view']>) | undefined {
+  exView(): ({ y?: number[]; sh?: number[]; sd?: number[]; dg?: number[]; gr?: number[] } & ReturnType<Expedition['view']>) | undefined {
     const live = this.chapter >= 31 || this.ex.touched();
     if (!live) return undefined;
-    const v: { y?: number[]; sh?: number[]; sd?: number[]; dg?: number[] } & ReturnType<Expedition['view']> = this.ex.view();
+    const v: { y?: number[]; sh?: number[]; sd?: number[]; dg?: number[]; gr?: number[] } & ReturnType<Expedition['view']> = this.ex.view();
     if (this.chapter >= 33 || this.yard.touched()) v.y = this.yard.row();
     if (this.chapter >= 35 || this.ship.touched()) v.sh = this.ship.launch === 2 ? [...this.ship.row(), ...this.nav.row()] : this.ship.row();
     if (v.sh && !this.ship.done()) v.sd = [...this.ship.delivered];
     const g = this.ship.dinghy;
     if (g.open) v.dg = [g.stage, this.dinghyBoat() ? 1 : 0, ...g.delivered];
+    if (this.ex.sq() >= SQ.home) v.gr = [this.ship.gear.suit ? 1 : 0, this.ship.gear.spears, this.ship.gear.hooked ? 1 : 0];
     return v;
   }
 
@@ -2610,6 +2612,7 @@ export class KingdomRoom {
       }
       this.ex.onOffline(p.uid);
       this.rescueOffline(this.slotIndex(p));
+      this.squid?.leave(this.slotIndex(p));
       if (this.nav.helm === this.slotIndex(p)) this.releaseHelm();
       p.guard = false;
       if (p.sit < 0) this.standUp(p);
@@ -2920,7 +2923,7 @@ export class KingdomRoom {
     }
     // здоровье не восстанавливается само: только едой (плоды, еда, хлеб) или отдыхом в доме за еду со склада
     if (p.boat) {
-      this.stepAboard(p, dt, T);
+      if (!this.squid?.divers.has(this.slotIndex(p))) this.stepAboard(p, dt, T);
       return;
     }
     if (p.deck) {
@@ -3044,8 +3047,9 @@ export class KingdomRoom {
     this.navLive = active || wasActive;
     if (this.chapter >= 38) this.ex.onShip(this.nav.x, this.nav.y, this.nav.moored, this.nav.docking);
     this.stepRoute(dt, T);
-    // пока идёт спасение, шторм главы не начинается
-    if (!this.rescueOn()) this.stepStorm(dt);
+    // пока идёт маршрут с затонувшим кораблём, шторм главы не начинается
+    const q = this.ex.sq();
+    if (q < SQ.collision || q >= SQ.treasure) this.stepStorm(dt);
   }
   private navLive = false;
 
@@ -3092,10 +3096,140 @@ export class KingdomRoom {
     }
   }
 
+  /** Бой с кальмаром и спуск за кладом. HP кальмара не сохраняется: после перезапуска бой начинается заново. */
+  squid: SquidFight | null = null;
+  private squidAt = 0;
+  private winch = 0;
+  private winchAt = 0;
+
+  private stepSquid(dt: number, T: number) {
+    const q = this.ex.sq();
+    const s = this.squid;
+    if (!s?.divers.size || (q !== SQ.equipped && q !== SQ.squid)) return;
+    const res = s.step(dt, T, (slot) => {
+      const p = this.players[slot];
+      if (!p || p.pw <= 0) return { ax: 0, ad: 0 };
+      const [sx, sy] = screenDir(p.ang);
+      return { ax: sx * p.pw, ad: sy * p.pw };
+    }, this.rand);
+    for (const e of res.events) this.emit(e[0] as string, ...e.slice(1));
+    const out = new Set(res.choked);
+    for (const h of res.hurt) {
+      const p = this.players[h.slot];
+      if (!p) continue;
+      p.hp = Math.max(0, p.hp - h.dmg);
+      this.emit('H', h.slot, p.hp);
+      // под водой не погибают: выносит к шлюпке с половиной сердец, ничего не теряется
+      if (p.hp <= 0) {
+        p.hp = Math.ceil(KINGDOM.player.maxHp / 2);
+        this.emit('H', h.slot, p.hp);
+        out.add(h.slot);
+      }
+    }
+    for (const slot of out) {
+      s.leave(slot);
+      this.emit('Iw', slot);
+    }
+    if (s.dead() && q === SQ.equipped) {
+      this.ex.advanceSq(SQ.squid);
+      this.exDirty = true;
+    }
+    this.squidAt += dt;
+    if (this.squidAt >= 100 || res.events.length || out.size) {
+      this.squidAt = 0;
+      this.emit('Oq', ...s.row());
+    }
+    this.posDirty = true;
+  }
+
+  /** Костюм и гарпуны готовы и шлюпка построена - можно отправляться к месту крушения. */
+  private checkEquipped() {
+    if (this.ex.sq() === SQ.home && this.ship.dinghy.done() && this.ship.gear.suit && this.ship.gear.spears > 0) this.ex.advanceSq(SQ.equipped);
+  }
+
+  /** Изготовить у верфи костюм (`Kg`) или связку гарпунов (`Kh`). */
+  private makeGear(p: Player, what: 'suit' | 'spears'): UseResult {
+    if (this.ex.sq() < SQ.home) return 'locked';
+    const g = this.ship.gear;
+    if (what === 'suit' ? g.suit : g.spears + DIVE_GEAR.spearsBatch > DIVE_GEAR.spearsMax) return 'none';
+    const cost = Object.entries(DIVE_GEAR[what]).map(([c, n]) => [c, scaled(n, this.solo)] as [string, number]);
+    if (!this.spend(p, cost)) return 'poor';
+    if (what === 'suit') g.suit = true;
+    else g.spears += DIVE_GEAR.spearsBatch;
+    this.dirty = true;
+    this.exDirty = true;
+    this.checkEquipped();
+    return 'ok';
+  }
+
+  /** `plunge` нырнуть из шлюпки, `shoot`, `struggle`, `surface`, `hook` клад, `winch` с палубы. */
+  private squidCmd(p: Player, slot: number, what: string): UseResult {
+    const q = this.ex.sq();
+    const g = this.ship.gear;
+    if (what === 'winch') {
+      if (q !== SQ.squid || !g.hooked || !p.deck) return 'bad';
+      if (this.time < this.winchAt) return 'busy';
+      this.winchAt = this.time + DIVE_GEAR.winchMs;
+      this.winch = Math.min(100, this.winch + DIVE_GEAR.winchStep);
+      this.emit('Ov', this.winch);
+      if (this.winch >= 100 && this.ex.advanceSq(SQ.treasure)) this.exDirty = true;
+      return 'ok';
+    }
+    if (what === 'plunge') {
+      if (q !== SQ.equipped && q !== SQ.squid) return 'locked';
+      if (p.boatId !== DINGHY.id) return 'far';
+      const Z = ROUTE_ZONES.wreck;
+      if (Math.hypot(this.nav.x - Z.x, this.nav.y - Z.y) > Z.r + 200) return 'far';
+      if (!g.suit) return 'locked';
+      if (!this.squid) {
+        this.squid = new SquidFight(this.solo);
+        if (q === SQ.squid) this.squid.hp = 0;
+      }
+      if (this.squid.divers.has(slot)) return 'bad';
+      p.pw = 0;
+      this.squid.join(slot, this.time);
+      this.emit('Oq', ...this.squid.row());
+      return 'ok';
+    }
+    const s = this.squid;
+    const me = s?.divers.get(slot);
+    if (!s || !me) return 'far';
+    if (what === 'shoot') {
+      if (g.spears <= 0) return 'none';
+      if (!s.shoot(slot, g.spears)) return 'busy';
+      g.spears--;
+      this.emit('Op', slot, Math.round(me.x), Math.round(me.d), Math.round(me.dx * 100), Math.round(me.dy * 100));
+      this.dirty = true;
+      this.exDirty = true;
+      return 'ok';
+    }
+    if (what === 'struggle') {
+      const r = s.struggle(slot);
+      if (r === 'free') this.emit('Of', slot);
+      return r === 'bad' ? 'bad' : r === 'partner' ? 'held' : 'ok';
+    }
+    if (what === 'surface') {
+      if (me.d > DIVE.surface || s.grabbed === slot) return 'far';
+      s.leave(slot);
+      this.emit('Oq', ...s.row());
+      return 'ok';
+    }
+    if (what !== 'hook') return 'bad';
+    const t = SQUID.treasure;
+    if (q !== SQ.squid || g.hooked) return 'bad';
+    if (Math.hypot(me.x - t.x, me.d - t.d) > t.r) return 'far';
+    g.hooked = true;
+    this.dirty = true;
+    this.exDirty = true;
+    return 'ok';
+  }
+
   private stepRoute(dt: number, T: number) {
     const route = this.ex.route();
     if (route !== ROUTE.wreck) return;
     const q = this.ex.sq();
+    this.checkEquipped();
+    this.stepSquid(dt, T);
     if (q === 0) {
       const Z = ROUTE_ZONES.wreck;
       if (this.chapter >= ROUTE_ZONES.chapter && !this.nav.moored && !this.nav.docking && !this.ex.finaleOn() && Math.hypot(this.nav.x - Z.x, this.nav.y - Z.y) <= Z.r && this.ex.advanceSq(SQ.collision)) {
@@ -3258,7 +3392,8 @@ export class KingdomRoom {
       return this.storm.take(slot, task.id) ? 'ok' : 'bad';
     }
     if (op === 'dive' || op === 'grab' || op === 'tie' || op === 'climb') return this.rescueCmd(p, slot, op);
-    if (this.inWaterScene(slot)) return 'busy';
+    if (op === 'plunge' || op === 'shoot' || op === 'struggle' || op === 'surface' || op === 'hook' || op === 'winch') return this.squidCmd(p, slot, op);
+    if (this.inWaterScene(slot) || this.squid?.divers.has(slot)) return 'busy';
     // во время спасения корабль стоит: якорь можно только отдать, паруса и ход не поднять
     if (this.rescueOn() && (op === 'sail' || op === 'dock' || op === 'cast' || op === 'thr' || (op === 'anchor' && (arg === false || (arg === undefined && this.nav.anchorWant))))) return 'busy';
     if (op === 'dinghy') return this.dinghyCmd(p, arg);
@@ -5701,6 +5836,10 @@ export class KingdomRoom {
         return def.type === 'apothecary' ? this.apothStore(a) : def.type === 'smelter' ? this.smeltStore() : 'bad';
       case 'L':
         return def.type === 'house' ? this.healResident(siteId, a, b) : 'bad';
+      case 'Kg':
+        return def.type === 'shipyard' ? this.makeGear(p, 'suit') : 'bad';
+      case 'Kh':
+        return def.type === 'shipyard' ? this.makeGear(p, 'spears') : 'bad';
       case 'Sl':
         return def.type === 'shipyard' ? this.shipCode(this.ship.launchNow()) : 'bad';
       case 'Yo':
