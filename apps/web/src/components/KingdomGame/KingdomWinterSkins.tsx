@@ -3,7 +3,7 @@
 import { useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import SkinPreview from "../FlockMiniGame/FlockSkinPreview";
-import styles from "./KingdomGame.module.scss";
+import styles from "./KingdomShop.module.scss";
 
 interface Props {
   skins: { id: number; price: number; owned: boolean }[];
