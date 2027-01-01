@@ -117,4 +117,28 @@ describe('головоломки Варрена 54-58', () => {
     expect([...s].sort((a, b) => a - b)).toEqual([12, 13, 14]);
     expect(t.race.size).toBe(0);
   });
+
+  it('«Быстрее зайцев»: финиш раньше кролика - первое место, позже - нет, но гонку можно повторить', () => {
+    const finish = (t: Trials, slot: number, T: number) => {
+      const out = [] as unknown[];
+      for (const f of ['1', '2', '3']) {
+        const [x, y] = raceCell(f);
+        Object.assign(t.race.get(slot)!, { x, y });
+        out.push(...t.step(slot, 0, 0, T));
+      }
+      return out;
+    };
+    const t = new Trials();
+    const done = () => true;
+    const start = (slot: number, T: number) => t.command(slot, 'race', RACE.enter[0], RACE.enter[1], done, T);
+    expect(start(0, 1000).events).toContainEqual({ k: 'rabbit', ms: RACE.rabbitMs });
+    const slow = finish(t, 0, 1001 + RACE.rabbitMs);
+    expect(slow).toContainEqual({ k: 'finish', first: false });
+    expect(slow).not.toContainEqual({ k: 'ach', id: 'hareRacer' });
+    expect(start(0, 100_000).r).toBe('ok');
+    // напарник присоединился позже - время кролика общее
+    expect(start(1, 105_000).events).toContainEqual({ k: 'rabbit', ms: RACE.rabbitMs - 5000 });
+    expect(finish(t, 1, 100_000 + RACE.rabbitMs)).toContainEqual({ k: 'ach', id: 'hareRacer' });
+    expect(t.race.size).toBe(0);
+  });
 });

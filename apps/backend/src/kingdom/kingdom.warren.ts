@@ -53,6 +53,8 @@ export interface PersistedWarren {
   w?: number;
   p?: number;
   s?: number;
+  /** В лабиринте уже сворачивали не туда. */
+  x?: number;
   /** Головоломки 54-58 (kingdom.warren.trials.ts). */
   t?: PersistedTrials;
 }
@@ -62,7 +64,7 @@ export const WARREN_OPS: readonly WarrenOp[] = ['gear', 'drop', 'wedge', 'lever'
 export type WarrenResult = 'ok' | 'bad' | 'far' | 'busy' | 'locked';
 
 /** Что сделано этим действием или шагом: комната отмечает точки и переносит игроков. */
-export type WarrenEvent = { k: 'point'; id: 0 | 3 | 4 | 5 } | { k: 'move'; slot: number; x: number; y: number; inside: boolean };
+export type WarrenEvent = { k: 'point'; id: 0 | 3 | 4 | 5 } | { k: 'ach'; id: 'mazeMaster' } | { k: 'move'; slot: number; x: number; y: number; inside: boolean };
 
 interface Hands {
   gear: number;
@@ -87,6 +89,10 @@ export class Warren {
   private readonly hands = new Map<number, Hands>();
   trials = new Trials();
   /** Кто в лабиринте: локальные координаты. Не сохраняется: после перезапуска все снова у входа. */
+  /** Свернули не туда: «Мастер лабиринтов» в этой попытке уже не получить. */
+  strayed = false;
+  /** Что каждая овечка подобрала сама (символы клеток). */
+  private readonly own = new Map<number, string>();
   readonly maze = new Map<number, { x: number; y: number }>();
 
   static restore(s?: PersistedWarren): Warren {
@@ -96,14 +102,15 @@ export class Warren {
     w.wedged = s?.w === 1;
     w.pieces = int(s?.p, 7);
     w.switches = int(s?.s, 7);
+    w.strayed = s?.x === 1;
     w.trials = Trials.restore(s?.t);
     return w;
   }
 
   serialize(): PersistedWarren | undefined {
     const t = this.trials.serialize();
-    if (!this.installed && !this.wedged && !this.pieces && !this.switches && !t) return undefined;
-    return { g: this.installed || undefined, w: this.wedged ? 1 : undefined, p: this.pieces || undefined, s: this.switches || undefined, t };
+    if (!this.installed && !this.wedged && !this.pieces && !this.switches && !this.strayed && !t) return undefined;
+    return { g: this.installed || undefined, w: this.wedged ? 1 : undefined, p: this.pieces || undefined, s: this.switches || undefined, x: this.strayed ? 1 : undefined, t };
   }
 
   private of(slot: number): Hands {
@@ -147,6 +154,9 @@ export class Warren {
       if (mazeDone) return done('bad');
       if (Math.hypot(x - mapPoint[0], y - mapPoint[1]) > mapPoint[2]) return done('far');
       const [sx, sy] = mazeCell('S');
+      // ничего ещё не собрано - это новая попытка пройти без ошибок
+      if (!this.pieces && !this.switches) this.strayed = false;
+      this.own.delete(slot);
       this.maze.set(slot, { x: sx, y: sy });
       this.hands.delete(slot);
       return done('ok', [{ k: 'move', slot, x: MAZE.origin.x + sx, y: MAZE.origin.y + sy, inside: true }]);
@@ -216,16 +226,51 @@ export class Warren {
     });
   }
 
+  /**
+   * Верный ли поворот из клетки `from` в соседнюю `to`: за ней (назад не возвращаясь, через открытые двери) есть то,
+   * чего эта овечка сама ещё не брала, или выход, когда карта собрана. Подобранное напарником ошибкой не делает.
+   */
+  private leadsSomewhere(slot: number, from: readonly [number, number], to: readonly [number, number]): boolean {
+    const mine = this.own.get(slot) ?? '';
+    const seen = new Set([from.join(), to.join()]);
+    const queue = [to];
+    for (const [cx, cy] of queue) {
+      const t = MAZE.map[cy][cx];
+      if ('123rgb'.includes(t) ? !mine.includes(t) && !this.taken(t) : t === 'E' && this.pieces === 7) return true;
+      // взятое напарником, пока эта овечка шла, тоже цель: она могла этого не видеть
+      if ('123rgb'.includes(t) && !mine.includes(t) && this.maze.size > 1) return true;
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const next: [number, number] = [cx + dx, cy + dy];
+        const n = MAZE.map[next[1]]?.[next[0]] ?? '#';
+        const door = 'RGB'.indexOf(n);
+        if (n === '#' || (door >= 0 && !(this.switches & (1 << door))) || seen.has(next.join())) continue;
+        seen.add(next.join());
+        queue.push(next);
+      }
+    }
+    return false;
+  }
+
+  private taken(t: string): boolean {
+    const piece = '123'.indexOf(t);
+    return piece >= 0 ? !!(this.pieces & (1 << piece)) : !!(this.switches & (1 << COLORS.indexOf(t)));
+  }
+
   /** Шаг по лабиринту: стены и закрытые двери, подбор частей, грибы, выход. */
   step(slot: number, ang: number, dist: number): WarrenEvent[] {
     const c = this.maze.get(slot);
     const out: WarrenEvent[] = [];
     if (!c || dist <= 0) return out;
+    const cell = (): [number, number] => [Math.floor(c.x / MAZE.cell), Math.floor(c.y / MAZE.cell)];
+    const from = cell();
     const nx = c.x + Math.cos(ang) * dist;
     const ny = c.y + Math.sin(ang) * dist;
     if (this.open(nx, c.y)) c.x = nx;
     if (this.open(c.x, ny)) c.y = ny;
+    const to = cell();
+    if (!this.strayed && (to[0] !== from[0] || to[1] !== from[1]) && !this.leadsSomewhere(slot, from, to)) this.strayed = true;
     const t = mazeTile(c.x, c.y);
+    if ('123rgb'.includes(t) && !this.taken(t)) this.own.set(slot, (this.own.get(slot) ?? '') + t);
     const piece = '123'.indexOf(t);
     if (piece >= 0 && !(this.pieces & (1 << piece))) {
       this.pieces |= 1 << piece;
@@ -238,6 +283,7 @@ export class Warren {
     }
     if (t === 'E' && this.pieces === 7) {
       out.push({ k: 'point', id: 5 });
+      if (!this.strayed) out.push({ k: 'ach', id: 'mazeMaster' });
       for (const s of [...this.maze.keys()]) {
         this.maze.delete(s);
         out.push({ k: 'move', slot: s, x: MAZE.out[0], y: MAZE.out[1], inside: false });
