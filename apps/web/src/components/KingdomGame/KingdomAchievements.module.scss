@@ -1,0 +1,105 @@
+.window {
+  width: min(420px, 100%);
+  max-height: 100%;
+}
+
+.list {
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 14px;
+  background: rgba(255, 215, 94, 0.18);
+  text-align: left;
+}
+
+.locked {
+  background: rgba(0, 0, 0, 0.08);
+}
+
+.medal {
+  width: 64px;
+  height: 64px;
+  flex: none;
+}
+
+.text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.prize {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.card {
+  position: absolute;
+  z-index: 12;
+  left: 50%;
+  top: 12%;
+  translate: -50% 0;
+  width: min(300px, calc(100% - 32px));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 16px 14px;
+  border: 3px solid #e6b53c;
+  border-radius: 22px;
+  background: radial-gradient(circle at 50% 30%, #3c6a86, #16303f 75%);
+  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.45);
+  color: #fdf6e3;
+  text-align: center;
+  cursor: pointer;
+  animation: achIn 0.45s cubic-bezier(0.2, 1.4, 0.4, 1);
+
+  b {
+    font-size: 18px;
+  }
+}
+
+@keyframes achIn {
+  from {
+    opacity: 0;
+    transform: translateY(-40px) scale(0.8);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card {
+    animation: none;
+  }
+}
+
+.close {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.1);
+  color: inherit;
+  cursor: pointer;
+}

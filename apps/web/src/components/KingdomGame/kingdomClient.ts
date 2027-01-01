@@ -23,6 +23,7 @@ export interface KingdomClientOpts {
   onRestarted?: () => void;
   onSnapshot: (s: SnapshotMsg) => void;
   onPartner: (m: { i: number; name?: string; skin?: number; online: boolean }) => void;
+  onAchievement?: (a: { id: string; rubies: number; balance: number }) => void;
   onReward: (r: { chapter: number; rubies: number; balance: number; secret?: number }) => void;
   /** Состав кампании изменился (открылся новый блок): сырой ответ сервера, разбирается `parseCampaignView`. */
   onCampaign?: (raw: unknown) => void;
@@ -94,6 +95,7 @@ export class KingdomClient {
     s.on("vs", (m: { f?: number; d?: VoicePayload }) => o.onVoice?.(m));
     s.on("pj", (m: Parameters<KingdomClientOpts["onPartner"]>[0]) => o.onPartner(m));
     s.on("r", (m: Parameters<KingdomClientOpts["onReward"]>[0]) => o.onReward(m));
+    s.on("ach", (m: { id: string; rubies: number; balance: number }) => o.onAchievement?.(m));
     s.on("cmp", (m: unknown) => o.onCampaign?.(m));
     s.on("ex", (m: { ms: number; m: number }) => o.onExpedition?.(m));
     // глава начата заново: переподключаемся тем же путём, что и после обрыва, и получаем свежее состояние мира
