@@ -1995,7 +1995,7 @@ export class KingdomRenderer {
         Y += (o.dy - 19) * z;
       }
     }
-    X += sway;
+    X += sway + this.winter.ladderShift(world, p, now) * z;
     // танец: рядом играют - в такт музыке
     let dance: ReturnType<typeof dancePose> | null = null;
     if (p.act?.k === ACT.dance && p.hp > 0) {

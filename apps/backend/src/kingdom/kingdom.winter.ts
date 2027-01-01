@@ -51,6 +51,8 @@ export const TREE_DONE = TREE_COSTS.length;
 export const TREE_BRANCHES = 4;
 export const TREE_LADDER = 8;
 export const TREE_TRIMMED = 9;
+/** Верхняя ступень лестницы: под самой звездой. */
+export const LADDER_TOP = 4;
 /** Сдача ресурсов с платформы: порция за раз, пауза между порциями и пауза на достройку части. */
 export const FEED = { chunk: 5, everyMs: 350, buildMs: 1400 } as const;
 export const ORNAMENTS = 24; // 4 формы по 6 цветов
@@ -770,7 +772,7 @@ export class Winter {
       if (!near(p, TREE.ladder[0], TREE.ladder[1], TREE.ladderReach)) return 'far';
     }
     const level = s.level + dir;
-    if (level < 0 || level > 2) return 'bad';
+    if (level < 0 || level > LADDER_TOP) return 'bad';
     s.level = level;
     s.hold = false;
     this.host.move(slot, TREE.ladder[0], TREE.ladder[1]);
