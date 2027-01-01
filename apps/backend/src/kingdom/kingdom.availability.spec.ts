@@ -7,9 +7,9 @@ import { ReplayGround } from './kingdom.replay';
 describe('доступность кампании', () => {
   const limited = createCampaign(campaignBlocksFor({ NODE_ENV: 'production' }));
 
-  it('production - только большие главы 1-11 (внутренние 1-50), локально - всё', () => {
-    expect(campaignTotal(limited)).toBe(50);
-    expect(PRODUCTION_LAST_BLOCK).toBe(3);
+  it('production - только большие главы 1-13 (внутренние 1-60), локально - всё', () => {
+    expect(campaignTotal(limited)).toBe(60);
+    expect(PRODUCTION_LAST_BLOCK).toBe(4);
     expect(campaignBlocksFor({ NODE_ENV: 'development' })).toBe(CAMPAIGN_BLOCKS);
     expect(campaignBlocksFor({})).toBe(CAMPAIGN_BLOCKS);
     expect(campaignBlocksFor({ NODE_ENV: 'production', KINGDOM_CAMPAIGN: 'all' })).toBe(CAMPAIGN_BLOCKS);
@@ -17,19 +17,19 @@ describe('доступность кампании', () => {
 
   it('тестировщик и закрытое тестирование не открывают скрытые главы', () => {
     const state = buildScenario({ chapter: 120, mode: 'solo', seed: 1, players: [{ uid: 'u', name: 'u', skin: 0 }], registry: limited });
-    expect(state.chapter).toBe(50);
+    expect(state.chapter).toBe(60);
     const room = KingdomRoom.restore(state, undefined, { registry: limited, preview: true, sandbox: true });
-    expect(room.campaignEnd).toBe(50);
+    expect(room.campaignEnd).toBe(60);
   });
 
   it('сохранение из скрытой главы не теряет номер главы', () => {
-    const state = buildScenario({ chapter: 65, mode: 'solo', seed: 1, players: [{ uid: 'u', name: 'u', skin: 0 }] });
+    const state = buildScenario({ chapter: 75, mode: 'solo', seed: 1, players: [{ uid: 'u', name: 'u', skin: 0 }] });
     const room = KingdomRoom.restore(state, undefined, { registry: limited });
-    expect(room.chapter).toBe(51);
-    expect(room.campaignEnd).toBe(50);
-    expect(room.serialize().chapter).toBe(65);
+    expect(room.chapter).toBe(61);
+    expect(room.campaignEnd).toBe(60);
+    expect(room.serialize().chapter).toBe(75);
     // и на полном конфиге продолжает с неё же
-    expect(KingdomRoom.restore(room.serialize()).chapter).toBe(65);
+    expect(KingdomRoom.restore(room.serialize()).chapter).toBe(75);
   });
 
   it('сводка для карты отдаёт, где стоят овечки', () => {

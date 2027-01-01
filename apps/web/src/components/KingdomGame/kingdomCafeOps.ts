@@ -53,7 +53,7 @@ export type CafeAction = "enter" | "leave" | "gather" | "store" | "drop" | "buil
 const near = (x: number, y: number, p: readonly [number, number], r: number = CAFE_LAYOUT.reach) => Math.hypot(x - p[0], y - p[1]) <= r;
 const TABLE_REACH = CAFE_LAYOUT.reach + 20;
 
-/** Действия внутри кафе; `(x, y)` - местные координаты. `canSail` - главы норы позади. */
+/** Действия внутри кафе; `(x, y)` - местные координаты. `canSail` - главы норы позади и корабль цел. */
 export function cafeActions(k: Kitchen, s: CafeState | null, slot: number, x: number, y: number, canSail: boolean): CafeAction[] {
   const out: CafeAction[] = [];
   const S = CAFE_LAYOUT.stations;
@@ -63,7 +63,7 @@ export function cafeActions(k: Kitchen, s: CafeState | null, slot: number, x: nu
   const busy = (station: StationKind) => k.jobs.some((j) => j.station === station);
   if (near(x, y, CAFE_LAYOUT.inside)) {
     out.push("leave");
-    if (canSail && s?.bought) out.push("sail");
+    if (canSail) out.push("sail");
   }
   if (!hand && Object.values(CAFE_LAYOUT.supply).some((p) => near(x, y, p))) out.push("gather");
   if (hand?.k === 1 && near(x, y, S.pantry)) out.push("store");

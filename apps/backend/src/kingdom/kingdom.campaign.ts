@@ -148,11 +148,11 @@ export const noBackpayOf = (done: readonly number[], rev: number): number[] =>
   Object.entries(LATE_REWARDS).flatMap(([r, list]) => (Number(r) > rev ? list.filter((ch) => done.includes(ch)) : []));
 
 /**
- * Единственный конфиг доступности кампании. На production открыты только большие главы 1-11 (блоки 1-3, внутренние главы 1-50):
- * главы 12-25 не видит никто, включая тестировщиков и закрытое тестирование. Локально открыто всё реализованное.
+ * Единственный конфиг доступности кампании. На production открыты только большие главы 1-13 (блоки 1-4, внутренние главы 1-60):
+ * главы 14-26 не видит никто, включая тестировщиков и закрытое тестирование. Локально открыто всё реализованное.
  * `KINGDOM_CAMPAIGN=all` открывает всё там, где локальный стенд запущен с `NODE_ENV=production` (docker-compose.dev.yml).
  */
-export const PRODUCTION_LAST_BLOCK = 3;
+export const PRODUCTION_LAST_BLOCK = 4;
 
 export function campaignBlocksFor(env: Record<string, string | undefined> = process.env): readonly CampaignBlock[] {
   const limited = env.NODE_ENV === 'production' && env.KINGDOM_CAMPAIGN !== 'all';
