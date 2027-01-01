@@ -258,3 +258,60 @@ export function pirateActions(s: PirateScene, now: number, me: Me, ship: { x: nu
   if (r.mode === 0 && !intro && me.hasBow && flames > 0 && Math.hypot(ship.x - r.x, ship.y - r.y) <= PIRATES.flameRange) out.push("flame");
   return out;
 }
+
+/** Зеркало `TROPHY` сервера: дальности буксира и перехода между кораблями. */
+export const TROPHY = { towRange: 700, cross: 280, boat: 380 } as const;
+
+export interface TrophyView {
+  /** Середина корпуса. */
+  x: number;
+  y: number;
+  h: number;
+  towed: boolean;
+  home: boolean;
+  /** Слот рулевого или -1. */
+  helm: number;
+  anchored: boolean;
+  sails: boolean;
+  crew: { slot: number; v: number; u: number }[];
+}
+
+/** `[x, y, курс*1000, на буксире, дома, рулевой+1, якорь %, паруса %, ход*10, (слот, v, u)...]` начиная с `from`. */
+export function parseTrophy(e: readonly unknown[], from = 0): TrophyView {
+  const n = (i: number) => Number(e[from + i]) || 0;
+  const crew: TrophyView["crew"] = [];
+  for (let i = from + 9; i + 2 < e.length; i += 3) crew.push({ slot: n(i - from), v: n(i - from + 1), u: n(i - from + 2) });
+  return { x: n(0), y: n(1), h: n(2) / 1000, towed: n(3) === 1, home: n(4) === 1, helm: n(5) - 1, anchored: n(6) >= 50, sails: n(7) >= 50, crew };
+}
+
+export type TrophyAction = "man" | "leave" | "helm" | "unhelm" | "sail" | "anchor" | "tow" | "untow";
+
+/** Действия с трофейным кораблём (те же условия, что у сервера). */
+export function trophyActions(t: TrophyView | null, me: Me, ship: { x: number; y: number }, dinghy: { x: number; y: number } | null, dinghyId: number): TrophyAction[] {
+  if (!t) return [];
+  if (t.crew.some((c) => c.slot === me.slot)) {
+    const out: TrophyAction[] = [t.helm === me.slot ? "unhelm" : "helm"];
+    if (!t.home && !t.towed) out.push("sail", "anchor");
+    const byShip = Math.hypot(ship.x - t.x, ship.y - t.y) <= TROPHY.cross;
+    if (byShip || (dinghy && Math.hypot(dinghy.x - t.x, dinghy.y - t.y) <= TROPHY.boat)) out.push("leave");
+    return out;
+  }
+  const near = Math.hypot(ship.x - t.x, ship.y - t.y);
+  if (me.boat > 0) return me.boatId === dinghyId && Math.hypot(me.x - t.x, me.y - t.y) <= TROPHY.boat ? ["man"] : [];
+  if (!me.deck) return [];
+  const out: TrophyAction[] = [];
+  if (near <= TROPHY.cross) out.push("man");
+  if (t.towed) out.push("untow");
+  else if (!t.home && t.helm < 0 && near <= TROPHY.towRange) out.push("tow");
+  return out;
+}
+
+/** Канат буксира: от нашей кормы к носу трофея, чуть провисает. */
+export function drawTowRope(c: CanvasRenderingContext2D, from: { X: number; Y: number }, to: { X: number; Y: number }, z: number) {
+  c.strokeStyle = "#cfa968";
+  c.lineWidth = 3 * z;
+  c.beginPath();
+  c.moveTo(from.X, from.Y);
+  c.quadraticCurveTo((from.X + to.X) / 2, Math.max(from.Y, to.Y) + 26 * z, to.X, to.Y);
+  c.stroke();
+}

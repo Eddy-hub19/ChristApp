@@ -19,7 +19,7 @@ import { WinterClient } from "./winter/state";
 import { FIR_TREES } from "./winter/scene";
 import { FIR_TRUNK, inValley } from "./winter/config";
 import { swingLift, type ToolKind, type WorkPose } from "./kingdomTools";
-import { parsePirates, pirateActions, PirateScene, type PirateAction } from "./kingdomRaiders";
+import { parsePirates, parseTrophy, pirateActions, trophyActions, PirateScene, type PirateAction, type TrophyAction, type TrophyView } from "./kingdomRaiders";
 import { DiveScene, parseRescue, parseSquid, WRECK_ZONE } from "./kingdomDive";
 import type { SeaAction } from "./KingdomDiveBar";
 import { FARM_MS, FARM_PENDING_MS, nearOpenBed, pickBed, type FarmTool } from "./kingdomFarm";
@@ -2729,7 +2729,25 @@ export class KingdomWorld {
   gear = { suit: false, spears: 0, hooked: false };
   /** Огненные стрелы против пиратов и трофейный корабль. */
   flames = 0;
-  trophy: { x: number; y: number; h: number } | null = null;
+  trophy: TrophyView | null = null;
+  /** Плавное положение трофея для рисунка и палубы. */
+  trophyPos = { x: 0, y: 0, h: 0 };
+
+  setTrophy(next: TrophyView | null) {
+    if (next && !this.trophy) this.trophyPos = { x: next.x, y: next.y, h: next.h };
+    this.trophy = next;
+  }
+
+  /** Овечка на палубе трофея: её место в локальных координатах корабля. */
+  trophyHand(slot: number) {
+    return this.trophy?.crew.find((c) => c.slot === slot) ?? null;
+  }
+
+  trophyButtons(): TrophyAction[] {
+    const me = this.me;
+    if (!me?.online || me.hp <= 0 || this.ex.cp) return [];
+    return trophyActions(this.trophy, me, this.navNow, this.boatById(DINGHY.id) ?? null, DINGHY.id);
+  }
   readonly pirates = new PirateScene();
 
   /** Кнопки пиратского боя. */
@@ -2759,6 +2777,7 @@ export class KingdomWorld {
 
   /** Действия со шлюпкой, доступные своему игроку (те же условия, что у сервера). */
   dinghyActions(): DinghyAction[] {
+    if (this.trophyHand(this.you)) return [];
     if (this.pirates.boarder(this.you, performance.now())) return [];
     if (this.sea.inWater(this.you, performance.now())) return [];
     const me = this.me;
@@ -2814,6 +2833,7 @@ export class KingdomWorld {
    * трап - с палубы у штурвала или с причала у трапа), а отказ сервера всё равно приходит текстом.
    */
   shipControls(): ShipControls | null {
+    if (this.trophyHand(this.you)) return null;
     if (this.sea.inWater(this.you, performance.now())) return null;
     const me = this.me;
     const sh = this.ship;
@@ -2850,6 +2870,7 @@ export class KingdomWorld {
 
   /** Кнопки трюма, ремонта и вечера прощания: считаем так же, как проверяет сервер (близость к кораблю/причалу), отказ всё равно придёт текстом. */
   voyageControls(): VoyageControls | null {
+    if (this.trophyHand(this.you)) return null;
     if (this.sea.inWater(this.you, performance.now())) return null;
     const me = this.me;
     const ch = this.chapter;
@@ -2942,8 +2963,7 @@ export class KingdomWorld {
     this.ship = parseShip(this.ex.sh, now);
     this.ship.sd = SHIP_CODES.map((_, i) => Number(this.ex.sd?.[i]) || 0);
     this.flames = Number(this.ex.pf?.[0]) || 0;
-    const tr = this.ex.tr;
-    this.trophy = tr ? { x: tr[0], y: tr[1], h: tr[2] / 1000 } : null;
+    this.setTrophy(this.ex.tr ? parseTrophy(this.ex.tr) : null);
     const gr = this.ex.gr;
     this.gear = { suit: gr?.[0] === 1, spears: Number(gr?.[1]) || 0, hooked: gr?.[2] === 1 };
     this.sea.hooked = this.gear.hooked;
@@ -3768,6 +3788,12 @@ export class KingdomWorld {
       case "Jw":
         this.pirates.clear();
         this.onSfx?.(e[1] === 2 || e[1] === 3 ? "chapter" : "rescue");
+        break;
+      case "Jn":
+        this.setTrophy(parseTrophy(e, 1));
+        break;
+      case "Jh":
+        this.onSfx?.("chapter");
         break;
       case "Bg": {
         // материал на шлюпку: летит к козлам на стапеле
@@ -5025,6 +5051,14 @@ export class KingdomWorld {
         p.moving = p.cart === 1 && cart.moving;
       } else if (this.sea.inWater(p.slot, performance.now())) {
         p.moving = false;
+      } else if (this.trophyHand(p.slot)) {
+        // на палубе трофея: положение в координатах его корпуса
+        const b = this.trophyHand(p.slot)!;
+        const at = this.trophyPos;
+        const [x, y] = deckToWorld(at.x, at.y, at.h, b.v, b.u);
+        p.moving = Math.hypot(x - p.x, y - p.y) > 0.6;
+        if (p.slot === this.you && this.inputPw > 0) p.ang = this.inputAng;
+        [p.x, p.y] = [x, y];
       } else if (this.pirates.boarder(p.slot, performance.now())) {
         // на палубе пиратов: положение в координатах их корабля
         const b = this.pirates.boarder(p.slot, performance.now())!;
