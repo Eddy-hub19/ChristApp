@@ -35,22 +35,24 @@ export function isHintId(id: unknown): id is string {
   return typeof id === 'string' && HINT_ID.test(id);
 }
 
-/** Что показать клиенту: вычисляется на сервере, чтобы правила не расходились между устройствами. */
 export function pendingUpdates(row: OnboardingRow) {
   return [...new Set(Object.entries(ONBOARDING_CONFIG.updates)
     .filter(([version]) => Number(version) > row.version)
     .flatMap(([, screens]) => screens))];
 }
 
+/** Что показать клиенту: вычисляется на сервере, чтобы правила не расходились между устройствами. */
 export function onboardingFlags(row: OnboardingRow) {
   const isNew = row.kind === 'new';
   const skipped = row.skippedAt !== null;
   const hasUpdates = pendingUpdates(row).length > 0;
+  const showLegacyOffer = hasUpdates && !skipped && row.kind === 'legacy' &&
+    ONBOARDING_CONFIG.legacyOffer && row.legacyOfferAt === null;
   return {
-    showUpdates: !skipped && hasUpdates && (row.tourDoneAt !== null || (row.kind === 'legacy' && (row.legacyOfferAt !== null || !ONBOARDING_CONFIG.legacyOffer))),
+    showUpdates: !skipped && hasUpdates && !showLegacyOffer && (row.tourDoneAt !== null || row.kind === 'legacy'),
     showWelcome: isNew && !skipped && row.welcomeDoneAt === null && row.tourDoneAt === null,
     showTour: isNew && !skipped && row.welcomeDoneAt !== null && row.tourDoneAt === null,
-    showLegacyOffer: hasUpdates && ONBOARDING_CONFIG.legacyOffer && row.kind === 'legacy' && row.legacyOfferAt === null && row.skippedAt === null,
+    showLegacyOffer,
     /**
      * Подсказки по разделам и мини-обучения: только по согласию. Согласие - тур пройден до конца (и не отказ после него)
      * либо явное «Показывать все подсказки снова» (hintsOnAt). Отказ (skippedAt), не принятое мягкое предложение и тот,
@@ -66,8 +68,8 @@ export type OnboardingPatch = Partial<{
   welcomeDoneAt: Date | null;
   skippedAt: Date | null;
   tourStep: number;
-  updateStep?: number;
-  updateVersion?: number;
+  updateStep: number;
+  updateVersion: number;
   tourDoneAt: Date | null;
   hintsSeen: string[];
   version: number;

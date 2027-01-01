@@ -3743,17 +3743,9 @@
   "onboarding": {
     "welcome": {
       "title": "Welcome to Christ App",
-      "text": "Chat, read Scripture and play together with friends",
+      "text": "Read Scripture, chat and play together with friends.",
       "start": "Start the tour",
-      "skip": "Not now",
-      "chips": {
-        "chat": "Chats and messages",
-        "bible": "Bible and notes",
-        "flock": "Flock",
-        "games": "Games and quiz",
-        "media": "Cinema and radio"
-      },
-      "chipsAria": "What's inside"
+      "skip": "Not now"
     },
     "tour": {
       "next": "Next",
@@ -3761,42 +3753,52 @@
       "step": "Step {current} of {total}",
       "aria": "Christ App tour",
       "steps": {
-        "chat": {
-          "title": "Talk",
-          "text": "A chat for everyone and private messages. Stickers, photos, voice and your own chat backgrounds."
-        },
         "word": {
-          "title": "Read the Word",
-          "text": "The Bible with verse search. Save verses with notes, memorize them step by step, and keep personal notes in the “Corner”."
+          "title": "Read and study the Bible",
+          "text": "Compare translations, search for verses and explore commentaries. Save verses with notes and learn them by heart."
+        },
+        "chat": {
+          "title": "Chats and channels",
+          "text": "Join the community chat or send private messages. Start a public or private channel, share posts and organize audio into collections."
+        },
+        "kingdom": {
+          "title": "Sheep Kingdom",
+          "text": "Build a kingdom on your own or invite a friend. Gather resources, build towers and defend your castle."
         },
         "flock": {
-          "title": "Play Flock",
-          "text": "A shared arena: eat grass, grow and hide from wolves. The bigger the sheep, the higher in the top."
-        },
-        "rewards": {
-          "title": "Earn rewards",
-          "text": "Play and finish quests to earn rubies and emeralds. Spend them on skins and artifacts for your sheep."
+          "title": "Flock and other games",
+          "text": "Grow your sheep in the shared arena and watch out for wolves. Test yourself with the Bible quiz in the Bible study section."
         },
         "fun": {
-          "title": "Relax together",
-          "text": "Mini-games, a quiz, cinema with friends and Christian radio."
+          "title": "Cinema and music",
+          "text": "Create a room to watch movies together. Tune in to Christ Radio and make your own playlists."
         },
-        "profile": {
-          "title": "Make it yours",
-          "text": "In your profile pick the language, theme and background. You can install the app on your screen and turn on notifications in settings."
+        "finish": {
+          "title": "Where would you like to start?",
+          "text": "Explore a section or personalize your language, theme and background in your profile. You can revisit this tour in profile settings."
         }
+      },
+      "back": "Back",
+      "finish": "Finish",
+      "error": "We couldn’t save your progress. Please try again.",
+      "reward": "Complete the tour to earn {count} rubies",
+      "destinations": {
+        "bible": "Bible",
+        "chat": "Chat",
+        "channels": "Channels",
+        "kingdom": "Sheep Kingdom",
+        "flock": "Flock",
+        "games": "All games",
+        "cinema": "Cinema",
+        "music": "Music",
+        "profile": "Profile"
       }
     },
-    "win": {
-      "title": "All set!",
-      "text": "Tour complete. Come on in, we're glad you're here.",
-      "reward": "Reward: {count} rubies",
-      "button": "Open the app"
-    },
     "offer": {
-      "text": "Want a quick look at what Christ App offers?",
+      "text": "Explore channels and Sheep Kingdom.",
       "cta": "See what's new",
-      "later": "Not now"
+      "later": "Not now",
+      "title": "What’s new in Christ App?"
     },
     "hint": {
       "next": "Next",
@@ -3826,7 +3828,10 @@
         "flock_mode_castles": "Flock: Castles",
         "flock_mode_snow": "Flock: Snowballs",
         "flock_mode_maze": "Flock: Maze",
-        "bible_memorize": "Memorize"
+        "bible_memorize": "Memorize",
+        "kingdom": "Sheep Kingdom",
+        "chat_channels": "Channels",
+        "bible_study": "Bible study"
       }
     },
     "hints": {
@@ -3882,12 +3887,20 @@
         "s2": {
           "title": "Listen together",
           "text": "Tap the live card to tune in; the sound keeps playing in other sections."
+        },
+        "s3": {
+          "title": "Your playlists",
+          "text": "Collect songs into playlists and listen to them in the player."
         }
       },
       "games": {
         "s1": {
           "title": "Flock",
           "text": "The main game: a shared arena with other players."
+        },
+        "s2": {
+          "title": "Sheep Kingdom",
+          "text": "The second game: build a kingdom alone or together."
         }
       },
       "profile": {
@@ -3966,6 +3979,40 @@
         "s1": {
           "title": "Memorize verses",
           "text": "Pick a verse and tap “Memorize”. Tasks and reminders are in the “Memorize” tab next to bookmarks."
+        }
+      },
+      "kingdom": {
+        "s1": {
+          "title": "Your kingdom",
+          "text": "Build on your own or invite a friend."
+        },
+        "s2": {
+          "title": "Resources and buildings",
+          "text": "Gather wood and stone, raise houses and towers, defend the castle."
+        },
+        "s3": {
+          "title": "Seasons and map",
+          "text": "Open new lands on the map. In winter there is a fir tree, a snow valley and skis."
+        }
+      },
+      "chat_channels": {
+        "s1": {
+          "title": "Channels",
+          "text": "The Channels tab: public and private, yours and others."
+        },
+        "s2": {
+          "title": "Posts and songs",
+          "text": "Publish posts and audio in a channel, add lyrics with chords and build collections."
+        }
+      },
+      "bible_study": {
+        "s1": {
+          "title": "Study",
+          "text": "The study tab: quizzes and games on Scripture, a random verse."
+        },
+        "s2": {
+          "title": "Memorizing",
+          "text": "Chosen verses come back on a schedule so that they stay with you."
         }
       }
     }
@@ -4201,17 +4248,38 @@
     "saveFailed": "Your answer wasn't saved. Check your connection."
   },
   "kingdom": {
+    "ctx": {"garden": "Garden", "plant": "Plant: {name}", "empty": "Put the tool away", "ancient": "Ancient site", "bench": "Bench", "cart": "Cart", "chest": "Chest"},
     "winter": {
-      "give": "Bring resources",
+      "fair": {"closed": "The stall is closed until morning", "gift": "Give a gift", "openGift": "Open a gift", "dress": "Dress the snowman", "stall": {"0": "Decoration stall", "1": "Treat stall", "2": "Gift stall", "3": "Winter gear"}, "item": {"0": "Christmas bauble", "1": "Garland", "2": "Star", "3": "Wreath", "4": "Hot tea", "5": "Cocoa", "6": "Gingerbread", "7": "Mandarin", "8": "Cookies", "9": "Red box", "10": "Blue box", "11": "Green box", "12": "Golden box", "13": "Painted skis", "14": "Passenger sleigh", "15": "Hat", "16": "Scarf", "17": "Broom"}},
+      "sleigh": {"title": "Sleigh", "rope": "Take the rope", "sit": "Sit in the sleigh", "drop": "Let go of the rope", "off": "Get off", "swap": "Swap places", "load": "Load cargo", "unload": "Take cargo · {n}"},
+      "placeOwned": "{name} from bag · {n}",
+      "menu": {
+        "fair": "Christmas fair",
+        "sleigh": "Find the sleigh",
+        "ladder": "Ladder",
+        "hold": "Take a snowball",
+        "stow": "Put the snowball away",
+        "building": "Building a snowman: {n}/{total}",
+        "here": "Build here",
+        "cancel": "Cancel",
+        "button": "Holiday",
+        "title": "Holiday menu",
+        "tree": "Christmas tree",
+        "decorate": "Decorate the kingdom",
+        "valley": "Snow Valley",
+        "routes": "Ski routes",
+        "lodge": "Rest area",
+        "show": "Show on map",
+        "back": "Back",
+        "step": "Step {n} of {total}",
+        "percent": "{n}% done",
+        "ready": "All done - the tree is shining",
+        "done": "Done",
+        "feed": "Step onto the platform with the resources in your backpack - they are handed in on their own"
+      },
       "take": "Take an ornament",
       "ornament": "Ornament {n}",
-      "takeGarland": "Take a garland",
-      "takeGift": "Take a gift",
-      "takeStar": "Take the star",
       "hang": "Hang on spot {n}",
-      "putGift": "Gift on spot {n}",
-      "hangGarland": "Hang the garland",
-      "setStar": "Place the star",
       "drop": "Put back",
       "hand": "Pass to partner",
       "up": "Climb up",
@@ -4228,6 +4296,9 @@
       "snow": "Make a snowball",
       "throw": "Throw snowball",
       "manStart": "Build a snowman",
+      "race": "Race your partner",
+      "countdown": "Start in {n}",
+      "routeResult": "Route {s} s · best {best} s",
       "manNext": "Keep building",
       "decorate": "Decorate",
       "close": "Close",
@@ -4236,16 +4307,16 @@
       "snowfallOff": "Turn snowfall off",
       "snowfallOn": "Turn snowfall on",
       "stage": {
-        "0": "Tree base",
-        "1": "The great spruce",
-        "2": "Wooden ladder",
-        "3": "Making ornaments",
-        "4": "Decorating the lower branches",
-        "5": "Middle branches",
-        "6": "Upper branches",
-        "7": "Garlands",
-        "8": "Gifts",
-        "9": "Golden star",
+        "0": "Base",
+        "1": "Lower trunk",
+        "2": "Upper trunk",
+        "3": "Lower branches",
+        "4": "Middle branches",
+        "5": "Upper branches",
+        "6": "Treetop",
+        "7": "Wooden ladder",
+        "8": "Ornaments and garlands",
+        "9": "Christmas star",
         "10": "The tree is ready"
       },
       "res": {
@@ -4255,6 +4326,8 @@
         "f": "food"
       },
       "decor": {
+        "toy": "Bauble",
+        "star": "Star",
         "garland": "Garland",
         "wreath": "Wreath",
         "fir": "Little fir",
@@ -4262,6 +4335,7 @@
         "lantern": "Lantern"
       },
       "err": {
+        "spot": "No room here: step away from buildings, roads and water",
         "bad": "You can't do that right now",
         "far": "Come closer",
         "poor": "Not enough resources",
@@ -7461,7 +7535,7 @@
       "quick": "Quick phrases",
       "unread": "Unread: {n}"
     },
-    "graphics": {
+    "graphics": {"aurora": "Northern lights", "snowfall": "Snowfall", 
       "title": "Graphics",
       "auto": "Auto",
       "high": "High quality",

@@ -28,6 +28,8 @@ interface Props {
   onSettings: () => void;
   onGuide: () => void;
   onClose: () => void;
+  /** Зимний сезон: нужен полноэкранному магазину, открытому отсюда. */
+  winter: boolean;
 }
 
 export default function KingdomConceptLobby(p: Props) {
@@ -93,7 +95,7 @@ export default function KingdomConceptLobby(p: Props) {
         </main>
       </div>
     </div>
-    {shop ? <KingdomShop full skin={p.skin} onClose={() => setShop(false)} onWallet={refreshWallet} onChanged={(sk) => { if (sk !== undefined) p.onSkin(sk); }} /> : null}
+    {shop ? <KingdomShop full winter={p.winter} skin={p.skin} onClose={() => setShop(false)} onWallet={refreshWallet} onChanged={(sk) => { if (sk !== undefined) p.onSkin(sk); }} /> : null}
     </>
   );
 }

@@ -399,7 +399,6 @@ export const CHAPTERS: readonly ChapterDef[] = [
   {
     id: 27,
     goals: [
-      { kind: "clue", id: 20 },
       { kind: "explore", zone: 0 },
       { kind: "beast", id: 2 },
       { kind: "build", site: 20 },
@@ -1162,6 +1161,40 @@ export function moveFlying(chapter: number, walk: Rect[], x: number, y: number, 
   if (airOk(chapter, walk, nx, y)) return [nx, y];
   if (airOk(chapter, walk, x, ny)) return [x, ny];
   return [x, y];
+}
+
+/**
+ * Праздничная изгородь высокая: перед нижними и правыми краями острова (там она стоит перед овечкой) ходить можно
+ * не ближе HEDGE_IN к краю. Проёмы под мосты, причалы и врата остаются.
+ */
+export const HEDGE_IN = 76;
+
+export function hedgeWalk(walk: Rect[], chapter: number, homePier: boolean): Rect[] {
+  let out = walk;
+  for (const t of TERRITORIES) {
+    if (t.chapter > chapter || t.id === FORT.territory) continue;
+    const r = t.rect;
+    for (const edge of ["s", "e"] as const) {
+      const gaps: [number, number][] = [];
+      for (const other of TERRITORIES) {
+        const b = other.bridge;
+        if (b && b.from === t.id && b.axis === (edge === "s" ? "y" : "x")) gaps.push(edge === "s" ? [b.rect.x0 - 12, b.rect.x1 + 12] : [b.rect.y0 - 12, b.rect.y1 + 12]);
+      }
+      if (edge === "e" && t.id === SECRET.gate.territory) gaps.push([SECRET.gate.y - SECRET.fenceGap, SECRET.gate.y + SECRET.fenceGap]);
+      if (edge === "s" && homePier && t.id === PIER.territory) gaps.push([PIER.x - PIER.half - 10, PIER.x + PIER.half + 10]);
+      if (riverOpen(chapter)) for (const l of openLandings(chapter)) if (l.territory === t.id && l.edge === edge) gaps.push(landingGeom(l).gap);
+      let from: number = edge === "s" ? r.x0 : r.y0;
+      const end: number = edge === "s" ? r.x1 : r.y1;
+      for (const [a, b] of [...gaps.sort((p, q) => p[0] - q[0]), [end, end]]) {
+        if (a > from) {
+          const strip = edge === "s" ? { x0: from, x1: a, y0: r.y1 - HEDGE_IN, y1: r.y1 } : { x0: r.x1 - HEDGE_IN, x1: r.x1, y0: from, y1: a };
+          out = out.flatMap((w) => subtractRect(w, strip));
+        }
+        from = Math.max(from, b);
+      }
+    }
+  }
+  return out;
 }
 
 /** Движение в границах открытой территории: целиком, скольжение вдоль оси, иначе стоим. */
@@ -3126,8 +3159,22 @@ export const fullMasks = (def: InteriorDef): ZoneState => [(1 << def.sections.le
 const floorOf = (s: InteriorDef["sections"][number]): readonly Rect[] => (s.gates ? [...s.walk, ...s.gates.map((g) => g.rect)] : s.walk);
 /** Зона, в которой лежит точка (-1 - снаружи). */
 export function interiorAt(x: number, y: number): number {
-  for (const d of INTERIORS) for (const s of d.sections) for (const r of floorOf(s)) if (x >= r.x0 - ZONE_MARGIN && x <= r.x1 + ZONE_MARGIN && y >= r.y0 - ZONE_MARGIN && y <= r.y1 + ZONE_MARGIN) return d.id;
+  // вызывается много раз за кадр, а почти всегда - снаружи: сначала общая рамка всех зон, без перебора и выделения памяти
+  const zones = (zoneFloors ??= buildZoneFloors());
+  if (x < zones.x0 || x > zones.x1 || y < zones.y0 || y > zones.y1) return -1;
+  for (const [id, r] of zones.list) if (x >= r.x0 - ZONE_MARGIN && x <= r.x1 + ZONE_MARGIN && y >= r.y0 - ZONE_MARGIN && y <= r.y1 + ZONE_MARGIN) return id;
   return -1;
+}
+let zoneFloors: (Rect & { list: readonly (readonly [number, Rect])[] }) | null = null;
+function buildZoneFloors() {
+  const list = INTERIORS.flatMap((d) => d.sections.flatMap((s) => floorOf(s).map((r) => [d.id, r] as const)));
+  return {
+    list,
+    x0: Math.min(...list.map(([, r]) => r.x0)) - ZONE_MARGIN,
+    x1: Math.max(...list.map(([, r]) => r.x1)) + ZONE_MARGIN,
+    y0: Math.min(...list.map(([, r]) => r.y0)) - ZONE_MARGIN,
+    y1: Math.max(...list.map(([, r]) => r.y1)) + ZONE_MARGIN,
+  };
 }
 export function interiorWalk(chapter: number, zones: readonly (readonly number[])[]): Rect[] {
   const out: Rect[] = [];

@@ -24,6 +24,10 @@ interface Props {
   onVoice: (change: Partial<VoiceSettings>) => void;
   graphics: GraphicsMode;
   onGraphics: (mode: GraphicsMode) => void;
+  snowfall: boolean;
+  onSnowfall: (on: boolean) => void;
+  aurora: boolean;
+  onAurora: (on: boolean) => void;
   hudLabels: boolean;
   onHudLabels: (on: boolean) => void;
   hudHidden: boolean;
@@ -105,6 +109,8 @@ export default function KingdomLobbySettings(p: Props) {
               ))}
             </select>
           </label>
+          <Switch label={t("graphics.snowfall")} on={p.snowfall} onClick={() => p.onSnowfall(!p.snowfall)} />
+          <Switch label={t("graphics.aurora")} on={p.aurora} onClick={() => p.onAurora(!p.aurora)} />
           <Switch label={t("hud.labels")} on={p.hudLabels} onClick={() => p.onHudLabels(!p.hudLabels)} />
           <Switch label={t("hud.hideAll")} on={p.hudHidden} onClick={() => p.onHudHidden(!p.hudHidden)} />
           {p.hudHidden ? <small>{t("hud.hideAllNote")}</small> : null}

@@ -8,7 +8,7 @@ import en from "../../../messages/en.json";
 import { ONBOARDING_CONFIG } from "../../../../backend/src/onboarding/onboarding.config";
 import { isHintId } from "../../../../backend/src/onboarding/onboarding.logic";
 import { HINTS, HINT_IDS, hintForPath } from "./hintIds";
-import { HINT_STEPS, TOUR_STEPS, WELCOME_CHIPS, hintKey } from "./onboardingData";
+import { HINT_STEPS, TOUR_STEPS, DESTINATIONS, hintKey } from "./onboardingData";
 
 const MESSAGES = { ru: ru.onboarding, ua: ua.onboarding, en: en.onboarding } as const;
 const LANGS = ["ru", "ua", "en"] as const;
@@ -32,17 +32,15 @@ describe("тексты онбординга", () => {
     }
   });
 
-  it("у каждого шага тура и чипа плашки есть тексты", () => {
+  it("у каждого шага тура и перехода есть тексты", () => {
     for (const l of LANGS) {
-      const m = MESSAGES[l] as unknown as { tour: { steps: Record<string, { title: string; text: string }> }; welcome: { chips: Record<string, string> } };
+      const m = MESSAGES[l] as unknown as { tour: { steps: Record<string, { title: string; text: string }>; destinations: Record<string, string> } };
       for (const s of TOUR_STEPS) {
         expect(m.tour.steps[s.id]?.title, `${l} ${s.id}`).toBeTruthy();
         expect(m.tour.steps[s.id]?.text, `${l} ${s.id}`).toBeTruthy();
       }
-      for (const c of WELCOME_CHIPS) expect(m.welcome.chips[c.id], `${l} chip ${c.id}`).toBeTruthy();
+      for (const key of Object.values(DESTINATIONS)) expect(m.tour.destinations[key], `${l} ${key}`).toBeTruthy();
     }
-    expect(WELCOME_CHIPS.length).toBeGreaterThanOrEqual(4);
-    expect(WELCOME_CHIPS.length).toBeLessThanOrEqual(6);
   });
 
   it("тексты шагов короткие: до двух предложений", () => {
@@ -115,21 +113,20 @@ describe("подсказки по разделам", () => {
   });
 
   it("подсказки без маршрута приходят только событием (игра)", () => {
-    expect(HINTS.filter((h) => !h.route).map((h) => h.id).sort()).toEqual(["flock.mode.castles", "flock.mode.maze", "flock.mode.snow", "flock.play"]);
+    expect(HINTS.filter((h) => !h.route).map((h) => h.id).sort()).toEqual(["bible.study", "chat.channels", "flock.mode.castles", "flock.mode.maze", "flock.mode.snow", "flock.play"]);
   });
 });
 
 describe("отказ: все кнопки отказа ставят флаг, подсказки не грузятся без согласия", () => {
   const read = (f: string) => fs.readFileSync(path.resolve(__dirname, f), "utf8");
 
-  it("плашка, каждый шаг тура, Esc и мягкое предложение отправляют skip", () => {
+  it("пропуск тура и отказ от приглашения сохраняют отказ, обзор обновлений закрывается отдельно", () => {
     const flow = read("OnboardingFlow.tsx");
-    // welcome «Не сейчас», «Пропустить» в туре и Esc идут через skip()
-    expect((flow.match(/onClick=\{skip\}/g) ?? []).length).toBe(2);
-    expect(flow).toMatch(/else skip\(\);/);
-    // отказ от предложения: skip, а не просто закрытие
-    const decline = flow.slice(flow.indexOf("const closeOffer"), flow.indexOf("// фокус внутрь"));
-    expect(decline).toContain('send({ type: "skip" })');
+    const visual = read("OnboardingVisual.tsx");
+    expect(visual).toContain("onClick={onSkip}");
+    expect(flow).toContain("onSkip={skip}");
+    expect(flow).toMatch(/event.key === "Escape"[\s\S]*?skip\(\);/);
+    expect(flow).toContain('full || offer ? { type: "skip" } : { type: "updates_seen", version }');
   });
 
   it("загрузчик не будит и не грузит подсказки без согласия (кроме явного запроса force)", () => {

@@ -1,4 +1,5 @@
 /** Звуки костра и казана: синтез на Web Audio (без файлов), позиционные. Треск и кипение - петли у двух ближайших костров. */
+import { FIRES } from "./winter/resort";
 import { spatialMix } from "./kingdomAmbience";
 import { playSynth, soundSettings, synthBus, trackAmbientSource } from "./kingdomSound";
 import type { KingdomWorld } from "./kingdomWorld";
@@ -186,12 +187,14 @@ export class CampSound {
       if (this.fire.size || this.boil.size || this.torches.size) this.dispose();
       return;
     }
+    // костры Снежной долины горят всегда и трещат так же, как походные
+    const winter = w.winter.on("valley") ? FIRES.map((f, i) => ({ id: 10_000 + i, mix: spatialMix(me, f, 560) })).filter((f) => f.mix.gain > 0.01) : [];
     const near = w.camps
       .map((c) => ({ c, mix: spatialMix(me, c, c.lit ? 560 : 1) }))
       .filter((x) => x.c.lit && x.mix.gain > 0.01)
       .sort((a, b) => b.mix.gain - a.mix.gain)
       .slice(0, 2);
-    const fire = new Map(near.map((x) => [x.c.id, x.mix]));
+    const fire = new Map([...near.map((x) => [x.c.id, x.mix] as const), ...winter.map((f) => [f.id, f.mix] as const)].sort((a, b) => b[1].gain - a[1].gain).slice(0, 2));
     const boil = new Map<number, { gain: number; pan: number }>();
     for (const x of near) if (w.campCooking(x.c, now) && x.c.recipe >= 0 && x.c.pot) boil.set(x.c.id, spatialMix(me, x.c, 380));
     const torches = new Map<number, { gain: number; pan: number }>();

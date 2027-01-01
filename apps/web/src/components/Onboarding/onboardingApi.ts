@@ -1,15 +1,18 @@
 import { apiFetch } from "@/lib/apiFetch";
 import { getHttpApiBase } from "@/lib/apiBase";
 import { getAuthToken } from "@/lib/auth";
+import { getAuthSessionSnapshot, subscribeAuthSession } from "@/lib/authSession";
+import { useSyncExternalStore } from "react";
 
 export type OnboardingView = {
-  state: { kind: "new" | "legacy"; welcomeDone: boolean; skipped: boolean; tourStep: number; tourDone: boolean; hintsSeen: string[]; version: number; rewardClaimed: boolean };
-  flags: { showWelcome: boolean; showTour: boolean; showLegacyOffer: boolean; hintsEnabled: boolean; rewardAvailable: boolean };
-  config: { rewardRubies: number; tutorialVersion: number; tourSteps: number };
+  state: { kind: "new" | "legacy"; welcomeDone: boolean; skipped: boolean; tourStep: number; updateStep: number; tourDone: boolean; hintsSeen: string[]; version: number; rewardClaimed: boolean };
+  flags: { showWelcome: boolean; showTour: boolean; showLegacyOffer: boolean; showUpdates: boolean; hintsEnabled: boolean; rewardAvailable: boolean };
+  config: { rewardRubies: number; tutorialVersion: number; tourSteps: number; updates: string[] };
 };
 
 export type OnboardingAction =
-  | { type: "welcome_done" }
+  | { type: "position" | "update_position"; step: number; version: number }
+  | { type: "updates_seen"; version: number }
   | { type: "skip" }
   | { type: "tour_step"; step: number }
   | { type: "tour_done" }
@@ -18,7 +21,12 @@ export type OnboardingAction =
   | { type: "replay" }
   | { type: "hints_reset" };
 
-export const onboardingKey = ["onboarding"] as const;
+export function useOnboardingUserId() {
+  const session = useSyncExternalStore(subscribeAuthSession, getAuthSessionSnapshot, getAuthSessionSnapshot);
+  return session.user?.id;
+}
+
+export const onboardingKey = (userId?: string) => ["onboarding", userId] as const;
 
 function headers(): Record<string, string> {
   const token = getAuthToken();

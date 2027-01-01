@@ -49,12 +49,31 @@ export function snowStep() {
   burst(bus.c, bus.out, t + 0.035, 3200, 1.4, 0.035, 0.008, 0.08);
 }
 
-export function winterSound(kind: "throw" | "stage" | "lit" | "finish") {
+/** Резкое торможение лыж: короткое шипение снега. */
+export function snowBrake() {
+  const bus = audioBus("effects");
+  if (bus) burst(bus.c, bus.out, bus.c.currentTime, 2900, 0.6, 0.14, 0.03, 0.42);
+}
+
+/** Тихие бубенцы пассажирских саней. */
+export function sleighBells() {
+  const bus = audioBus("effects");
+  if (!bus) return;
+  const t = bus.c.currentTime;
+  for (const [f, d] of [[2350, 0], [2800, 0.07], [2100, 0.13]]) bell(bus.c, bus.out, t + d, f, 0.025, 0.25);
+}
+
+export function winterSound(kind: "throw" | "stage" | "lit" | "finish" | "build") {
   const bus = audioBus("effects");
   if (!bus) return;
   const { c, out } = bus;
   const t = c.currentTime;
   if (kind === "throw") return burst(c, out, t, 900, 0.7, 0.16, 0.05, 0.3);
+  if (kind === "build") {
+    // два мягких деревянных стука и тихий звон
+    for (const d of [0, 0.13]) burst(c, out, t + d, 520 + Math.random() * 140, 5, 0.22, 0.004, 0.09);
+    return bell(c, out, t + 0.24, 1568, 0.03, 0.5);
+  }
   const notes = kind === "lit" ? [523, 659, 784, 1047, 1319, 1568] : kind === "finish" ? [659, 784, 1047] : [523, 784];
   notes.forEach((f, i) => bell(c, out, t + i * (kind === "lit" ? 0.16 : 0.1), f, 0.11, 1.4));
 }
@@ -72,7 +91,7 @@ const CAROL: [number | null, number][] = [
 /** Фон сезона: ветер, скольжение полозьев и колядка у ели. Вызывать несколько раз в секунду. */
 export class WinterAmbience {
   private wind: { src: AudioBufferSourceNode; gain: GainNode; filter: BiquadFilterNode } | null = null;
-  private slide: { src: AudioBufferSourceNode; gain: GainNode } | null = null;
+  private slide: { src: AudioBufferSourceNode; gain: GainNode; filter: BiquadFilterNode } | null = null;
   private note = 0;
   private nextAt = 0;
 
@@ -101,7 +120,9 @@ export class WinterAmbience {
       this.wind.filter.frequency.setTargetAtTime(380 + 160 * Math.sin(t / 4.7), t, 0.8);
     } else this.wind?.gain.gain.setTargetAtTime(0, t, 0.3);
     if (s.slide > 0) this.slide ??= loop(2600, "bandpass");
-    this.slide?.gain.gain.setTargetAtTime(0.07 * s.slide, t, 0.12);
+    this.slide?.gain.gain.setTargetAtTime(0.08 * s.slide, t, 0.12);
+    // чем быстрее, тем звонче скольжение
+    this.slide?.filter.frequency.setTargetAtTime(1500 + 1800 * s.slide, t, 0.15);
     if (s.music <= 0) {
       this.note = 0;
       this.nextAt = 0;

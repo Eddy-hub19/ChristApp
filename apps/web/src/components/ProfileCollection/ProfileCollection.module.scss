@@ -199,3 +199,16 @@
 .moreOpen {
   transform: rotate(180deg);
 }
+
+/* Телефоны: компактнее, в тон остальным карточкам профиля. */
+@media (max-width: 767px) {
+  .root { gap: 9px; padding: 11px; }
+  .title { font-size: 14px; }
+  .titleIcon { width: 16px; height: 16px; }
+  .list { gap: 8px; }
+  .item { padding: 9px 6px 9px 14px; }
+  .itemBody { gap: 4px; }
+  .text { font-size: 13.5px; line-height: 1.42; }
+  .empty { padding: 6px 0 2px; }
+  .more { min-height: 36px; }
+}

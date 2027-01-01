@@ -23,6 +23,7 @@ import { useCampaignCamera } from "./useCampaignCamera";
 import KingdomChapterTime, { useDuration } from "./KingdomChapterTime";
 import { arcRun, type ChapterTimes } from "./campaignTimes";
 import styles from "./KingdomCampaignMap.module.scss";
+import { winterBit } from "../winter/config";
 
 export interface CampaignRoom {
   code: string;
@@ -46,6 +47,9 @@ export interface CampaignMapProps {
   goalProgress?: readonly { have: number; need: number; done: boolean }[] | null;
   /** Настоящее сохранение королевства: здания и уровни, жители, противники, награды. Нет у очень старых ответов сервера. */
   snapshot?: CampaignSnapshot | null;
+  /** Маска зимнего сезона и этап ели: зимой карта заснежена. */
+  winter?: number;
+  winterTree?: number;
   goalLabel: (g: GoalDef) => string;
   /** Время и даты глав с сервера. */
   times?: ChapterTimes;
@@ -113,7 +117,7 @@ const isFreedGoal = (g: GoalDef) => g.kind === "curefree" || (g.kind === "stat" 
 
 export default function KingdomCampaignMap(props: CampaignMapProps) {
   const rewards = useKingdomRewards();
-  const { current, campaign = DEFAULT_VIEW, mode, partnerName, mySkin, partnerSkin, goalProgress, snapshot, goalLabel, seenKey, rooms, roomCode, onSelectRoom, initialSel, initialScene, onRestart, onReplay, getPeople, onContinue, onClose, times = {} } = props;
+  const { current, campaign = DEFAULT_VIEW, mode, partnerName, mySkin, partnerSkin, goalProgress, snapshot, winter, winterTree, goalLabel, seenKey, rooms, roomCode, onSelectRoom, initialSel, initialScene, onRestart, onReplay, getPeople, onContinue, onClose, times = {} } = props;
   const duration = useDuration();
   const t = useTranslations("kingdom");
   const reduced = usePrefersReducedMotion();
@@ -184,7 +188,9 @@ export default function KingdomCampaignMap(props: CampaignMapProps) {
     reducedRef.current = reduced;
   }, [reduced]);
 
-  const world = useMemo(() => worldBounds(end), [end]);
+  const valleyBits = winterBit("look") | winterBit("valley");
+  const valley = ((winter ?? 0) & valleyBits) === valleyBits;
+  const world = useMemo(() => worldBounds(end, valley), [end, valley]);
   const bounds = useMemo(() => (scene ? sceneBounds(scene) : world), [scene, world]);
   /** Где на карте идёт глава: остров-зона известен сразу, остальное - из мест глав (блок мог ещё не загрузиться). */
   const focusAt = useCallback(
@@ -258,9 +264,10 @@ export default function KingdomCampaignMap(props: CampaignMapProps) {
     resize();
     let raf = 0;
     let last = 0;
-    // в покое декор (вода, облака) идёт реже: 30 к/с, на экономном режиме 15; движение камеры — до q.fps (60 на высоком)
+    // в покое декор (вода, облака) идёт реже: 30 к/с, на экономном режиме 15. Пока камера движется, canvas рисуется
+    // каждый кадр: метки (DOM) двигаются сразу, и отстающий мир выглядел бы рывками
     const idleMs = 1000 / (q === QUALITY.saver ? 15 : 30) - 5; // допуск на шаг rAF (16.7 мс)
-    const moveMs = 1000 / q.fps - 1;
+    const moveMs = q === QUALITY.saver ? 1000 / q.fps - 1 : 0;
     const loop = (now: number) => {
       raf = requestAnimationFrame(loop);
       const since = now - last;
@@ -300,9 +307,9 @@ export default function KingdomCampaignMap(props: CampaignMapProps) {
 
   useEffect(() => {
     const q = readGraphics();
-    rendererRef.current?.setState({ seed, cur: shown, arcs, snapshot, live: goalProgress, solo: mode === "solo", reduced, fx: q === "saver" ? 0 : q === "high" ? 2 : 1 });
+    rendererRef.current?.setState({ seed, cur: shown, arcs, snapshot, live: goalProgress, solo: mode === "solo", winter, winterTree, reduced, fx: q === "saver" ? 0 : q === "high" ? 2 : 1 });
     dirty.current = true;
-  }, [seed, shown, arcs, snapshot, goalProgress, mode, reduced]);
+  }, [seed, shown, arcs, snapshot, goalProgress, mode, reduced, winter, winterTree]);
 
   // смена сцены: камера встаёт на новые границы (мир или подземелье)
   const prevScene = useRef<SceneId | null>(scene);

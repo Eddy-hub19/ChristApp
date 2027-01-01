@@ -348,7 +348,7 @@ export class KingdomClient {
   }
 
   /** Зимний сезон: ель, сани, лыжи, снежки, украшения (см. winter/state.ts). */
-  winter(op: string, arg = 0) {
+  winter(op: string, arg: number | string = 0) {
     if (this.socket.connected && this.joined) this.socket.emit("wn", [op, arg]);
   }
 

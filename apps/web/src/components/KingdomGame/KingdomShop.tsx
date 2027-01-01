@@ -37,6 +37,8 @@ function ParrotPreview() {
 interface Props {
   /** Магазин на весь экран (лобби). */
   full?: boolean;
+  /** Зимний пейзаж и палитра полноэкранного магазина. */
+  winter?: boolean;
   skin: number;
   onClose: () => void;
   /** После покупки/смены: сообщить игре (скин, перерасчёт скорости). */
@@ -49,7 +51,7 @@ interface Props {
   onParrot?: (on: boolean) => void;
 }
 
-export default function KingdomShop({ skin, onClose, onChanged, onWallet, wingsOn = false, onWings, parrotOn = true, onParrot, full }: Props) {
+export default function KingdomShop({ skin, onClose, onChanged, onWallet, wingsOn = false, onWings, parrotOn = true, onParrot, full, winter }: Props) {
   const t = useTranslations("kingdom.shop");
   const [s, setS] = useState<KingdomShopState | null>(null);
   const wear = skin;
@@ -101,7 +103,7 @@ export default function KingdomShop({ skin, onClose, onChanged, onWallet, wingsO
   }, () => onChanged());
 
   return (
-    <div data-key-shop className={`${styles.shop} ${full ? styles.full : ""}`} aria-modal={full || undefined} role="dialog" aria-label={t("title")} onPointerDown={(e) => e.stopPropagation()}>
+    <div data-key-shop className={`${styles.shop} ${full ? styles.full : ""} ${full && winter ? styles.winter : ""}`} aria-modal={full || undefined} role="dialog" aria-label={t("title")} onPointerDown={(e) => e.stopPropagation()}>
       <div className={styles.head}>
         <b>{t("title")}</b>
         <span className={styles.wallet}>{rubyAmount(s?.rubies ?? "…")}</span>

@@ -167,6 +167,8 @@ export default function KingdomObserver({ code }: { code: string }) {
     let lastInfo = 0;
     const loop = (now: number) => {
       raf = requestAnimationFrame(loop);
+      // не чаще 60 кадров в секунду: на экранах 120 Гц наблюдение рисовало бы вдвое больше без видимой пользы
+      if (now - last < 1000 / QUALITY.high.fps - 2) return;
       const dt = Math.min(0.1, (now - last) / 1000);
       last = now;
       for (const k of held) pan(KEYS[k][0] * 600 * dt, KEYS[k][1] * 600 * dt);

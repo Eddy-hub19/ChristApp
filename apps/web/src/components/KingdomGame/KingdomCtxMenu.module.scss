@@ -1,0 +1,48 @@
+@use "kingdomButton" as *;
+
+.wrap {
+  position: relative;
+  display: flex;
+  justify-content: flex-end;
+}
+
+/* раскрывается вверх от своей кнопки: не закрывает боевые кнопки и джойстик внизу */
+.menu {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 6px);
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 5px;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: min(260px, calc(100vw - 20px));
+  max-height: min(46dvh, 340px);
+  padding: 7px;
+  overflow-y: auto;
+  border: 1.5px solid rgba(255, 255, 255, 0.27);
+  border-radius: 15px;
+  background: rgba(34, 46, 52, 0.95);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.35);
+  color: #fff;
+
+  > * {
+    flex: none;
+  }
+}
+
+.grid {
+  flex-direction: row;
+  flex-wrap: wrap;
+  justify-content: center;
+  width: 244px;
+}
+
+.close {
+  @include kg-btn(30px, 10px, 13px);
+  align-self: flex-end;
+  width: 34px;
+  padding: 0;
+}

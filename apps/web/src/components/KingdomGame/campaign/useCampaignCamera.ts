@@ -6,6 +6,15 @@ import type { Pt, Rect } from "./campaignConfig";
 
 const DRAG_PX = 6;
 
+/** Прокрутка двумя пальцами (двигает карту), а не колесо мыши (меняет масштаб). */
+function isTrackpadScroll(e: WheelEvent) {
+  if (e.deltaMode !== 0 || e.ctrlKey) return false;
+  if (e.deltaX !== 0) return true;
+  // щелчок колеса в браузерах на WebKit/Blink всегда кратен 120
+  const notch = (e as WheelEvent & { wheelDeltaY?: number }).wheelDeltaY;
+  return notch ? Math.abs(notch) % 120 !== 0 : Math.abs(e.deltaY) < 50;
+}
+
 interface Opts {
   bounds: Rect;
   reducedMotion: boolean;
@@ -29,6 +38,7 @@ export function useCampaignCamera({ bounds, reducedMotion, onSettle, initialCame
   const raf = useRef(0);
   const lastDrag = useRef(0);
   const settleTimer = useRef(0);
+  const scaled = useRef<{ el: HTMLElement | null; z: number }>({ el: null, z: 0 });
   const cb = useRef({ onSettle, initialCamera, reducedMotion, onCamera });
   cb.current = { onSettle, initialCamera, reducedMotion, onCamera };
 
@@ -38,6 +48,9 @@ export function useCampaignCamera({ bounds, reducedMotion, onSettle, initialCame
     const el = worldRef.current;
     if (!el) return;
     el.style.transform = `translate3d(${c.x}px,${c.y}px,0) scale(${c.z})`;
+    // при перемещении масштаб не меняется: переменные меток не трогаем, чтобы не пересчитывать стили каждый кадр
+    if (scaled.current.el === el && scaled.current.z === c.z) return;
+    scaled.current = { el, z: c.z };
     // Метки не должны становиться крошечными при отдалении: масштабируем их мягче, чем мир.
     // значки не должны теряться на обзоре всей карты: на дальнем плане держим их не меньше ~22 px
     el.style.setProperty("--ns", String(Math.min(8, Math.max(Math.min(2.6, Math.pow(c.z, -0.55)), 0.66 / c.z)).toFixed(3)));
@@ -132,6 +145,11 @@ export function useCampaignCamera({ bounds, reducedMotion, onSettle, initialCame
     const onDown = (e: PointerEvent) => {
       if (e.pointerType === "mouse" && e.button !== 0) return;
       stop();
+      // первый палец или мышь: отпускание, потерянное за пределами окна, не должно превращать жест в щипок
+      if (e.isPrimary) {
+        pts.clear();
+        pinchDist = 0;
+      }
       pts.set(e.pointerId, local(e));
       if (pts.size === 1) {
         started = local(e);
@@ -151,6 +169,8 @@ export function useCampaignCamera({ bounds, reducedMotion, onSettle, initialCame
     const onMove = (e: PointerEvent) => {
       const prev = pts.get(e.pointerId);
       if (!prev) return;
+      // кнопку отпустили там, откуда pointerup не дошёл
+      if (e.pointerType === "mouse" && !(e.buttons & 1)) return onUp(e);
       const p = local(e);
       pts.set(e.pointerId, p);
       if (pts.size >= 2) {
@@ -222,6 +242,8 @@ export function useCampaignCamera({ bounds, reducedMotion, onSettle, initialCame
         raf.current = requestAnimationFrame(step);
       } else settle();
     };
+    let wheelAt = -Infinity;
+    let wheelPans = false;
     const onWheel = (e: WheelEvent) => {
       e.preventDefault();
       stop();
@@ -229,6 +251,16 @@ export function useCampaignCamera({ bounds, reducedMotion, onSettle, initialCame
       const k = e.ctrlKey ? 0.01 : 0.0016;
       const p = local(e);
       const c = cam.current;
+      // тип устройства определяется в начале жеста и не меняется до паузы: иначе он скачет между перемещением и зумом
+      const now = performance.now();
+      if (now - wheelAt > 160) wheelPans = isTrackpadScroll(e);
+      wheelAt = now;
+      if (wheelPans && !e.ctrlKey && !e.metaKey) {
+        apply(clampNow({ x: c.x - e.deltaX * unit, y: c.y - e.deltaY * unit, z: c.z }));
+        lastDrag.current = now;
+        settle();
+        return;
+      }
       const z = Math.min(MAX_ZOOM, Math.max(minZoomFor(view.current, bounds), c.z * Math.exp(-e.deltaY * unit * k)));
       apply(clampNow(zoomAt(c, z, p.x, p.y)));
       lastDrag.current = performance.now();

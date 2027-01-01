@@ -613,6 +613,40 @@ export function insideRects(x: number, y: number, rects: Rect[]): boolean {
   return false;
 }
 
+/**
+ * Праздничная изгородь высокая: перед нижними и правыми краями острова (там она стоит перед овечкой) ходить можно
+ * не ближе HEDGE_IN к краю. Проёмы под мосты, причалы и врата остаются.
+ */
+export const HEDGE_IN = 76;
+
+export function hedgeWalk(walk: Rect[], chapter: number, homePier: boolean): Rect[] {
+  let out = walk;
+  for (const t of TERRITORIES) {
+    if (t.chapter > chapter || t.id === FORT.territory) continue;
+    const r = t.rect;
+    for (const edge of ['s', 'e'] as const) {
+      const gaps: [number, number][] = [];
+      for (const other of TERRITORIES) {
+        const b = other.bridge;
+        if (b && b.from === t.id && b.axis === (edge === 's' ? 'y' : 'x')) gaps.push(edge === 's' ? [b.rect.x0 - 12, b.rect.x1 + 12] : [b.rect.y0 - 12, b.rect.y1 + 12]);
+      }
+      if (edge === 'e' && t.id === SECRET.gate.territory) gaps.push([SECRET.gate.y - SECRET.fenceGap, SECRET.gate.y + SECRET.fenceGap]);
+      if (edge === 's' && homePier && t.id === PIER.territory) gaps.push([PIER.x - PIER.half - 10, PIER.x + PIER.half + 10]);
+      if (riverOpen(chapter)) for (const l of openLandings(chapter)) if (l.territory === t.id && l.edge === edge) gaps.push(landingGeom(l).gap);
+      let from: number = edge === 's' ? r.x0 : r.y0;
+      const end: number = edge === 's' ? r.x1 : r.y1;
+      for (const [a, b] of [...gaps.sort((p, q) => p[0] - q[0]), [end, end]]) {
+        if (a > from) {
+          const strip = edge === 's' ? { x0: from, x1: a, y0: r.y1 - HEDGE_IN, y1: r.y1 } : { x0: r.x1 - HEDGE_IN, x1: r.x1, y0: from, y1: a };
+          out = out.flatMap((w) => subtractRect(w, strip));
+        }
+        from = Math.max(from, b);
+      }
+    }
+  }
+  return out;
+}
+
 /** Рух у межах відкритої території: спершу повністю, потім ковзання вздовж осі, інакше стоїмо. Те саме рахує клієнт. */
 export function moveWithin(rects: Rect[], x: number, y: number, nx: number, ny: number): [number, number] {
   if (insideRects(nx, ny, rects)) return [nx, ny];

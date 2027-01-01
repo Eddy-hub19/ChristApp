@@ -143,16 +143,18 @@ export class KingdomAmbience {
 
     const hour = w.hour(now), dark = darknessOf(hour), light = 1 - dark;
     const forest = forestNear(w, me);
-    place("wind", me, 0.09 + light * 0.06, 1);
-    place("crickets", forest ?? me, dark * 0.25, 850);
+    // зимой вместо летних звуков - мягкий ветер: без птиц, сверчков и шелеста листвы
+    const winter = w.winter.on("look");
+    place("wind", me, winter ? 0.2 : 0.09 + light * 0.06, 1);
+    if (!winter) place("crickets", forest ?? me, dark * 0.25, 850);
     // глава 23-24: густой лес (территория 8) - без птиц, низкий ветер; крепость (9) - ветер и треск факелов
     const deep = me.y >= 3460 && me.y < 4220 && me.x > 1200 && me.x < 1900;
     const fortress = me.y >= 4220 && me.x > 1200 && me.x < 1900;
     if (deep || fortress) place("wind", me, 0.2, 1);
     if (fortress) fortAmbience(w, now);
     const birdsGap = hour < 11 ? 3800 : 8000;
-    if (!deep && !fortress) place("birds", forest, light * 0.55, 650, birdsGap, birdsGap * 2);
-    place("leaves", forest, light * 0.27, 340, 6500, 16000);
+    if (!winter && !deep && !fortress) place("birds", forest, light * 0.55, 650, birdsGap, birdsGap * 2);
+    if (!winter) place("leaves", forest, light * 0.27, 340, 6500, 16000);
     place("owl", forest, dark * 0.45, 850, 26000, 52000);
     const den = LAIRS.reduce((a, b) => distance(me, a) < distance(me, b) ? a : b);
     place("wolf", den, dark * 0.32, 4100, 48000, 90000);

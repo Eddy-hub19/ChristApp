@@ -60,3 +60,35 @@
   .tile { gap: 10px; padding: 10px 8px; }
   .pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+/* Телефоны: карточки ниже примерно на 15-20% за счёт реальных размеров. ПК не затрагивается. */
+@media (max-width: 767px) {
+  .root { gap: 9px; }
+
+  .tiles { gap: 8px; }
+  /* Две колонки одной ширины внутри карточки: значки и подписи всех четырёх стоят ровно друг под другом. */
+  .tile { display: grid; grid-template-columns: 28px minmax(0, 88px); justify-content: center; align-content: center; column-gap: 10px; min-height: 64px; padding: 7px 8px; }
+  .tileIcon { justify-content: center; }
+  .tileIcon svg { width: 28px; height: 28px; }
+  .tileText strong { font-size: 20px; line-height: 1.15; }
+  .tileText small { font-size: 12px; line-height: 1.25; white-space: normal; }
+
+  .pair { gap: 8px; }
+  .row { gap: 12px; min-height: 64px; padding: 9px 12px 9px 14px; font-size: 15px; }
+  .rowIcon svg { width: 27px; height: 27px; }
+  .rowText { gap: 2px; }
+  .rowText small { font-size: 12.5px; }
+  .bible { min-height: 92px; }
+  .bibleHead em { font-size: 13px; }
+  .bar { height: 7px; margin-top: 5px; }
+  .round { width: 30px; height: 30px; }
+
+  .game { gap: 8px; padding: 11px; }
+  .game h2 { gap: 8px; font-size: 17px; }
+  .game h2 svg { width: 20px; height: 20px; }
+  .gameStats { gap: 6px; }
+  .gameStats span { gap: 1px; min-height: 48px; padding: 4px; }
+  .gameStats b { gap: 5px; font-size: 15px; }
+  .gameStats svg { width: 15px; height: 15px; }
+  .gameStats small { font-size: 11.5px; }
+}

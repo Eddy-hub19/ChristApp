@@ -13,6 +13,9 @@ export const KINGDOM_STAGES: readonly KingdomStage[] = [
   { id: "advanced", from: 16, image: `${ROOT}/kingdom-advanced.webp` },
 ];
 
+/** Зимняя копия летней иллюстрации лежит в /kingdom-winter под тем же именем. */
+export const winterArt = (image: string) => image.replace(ROOT, "/kingdom-winter");
+
 export function kingdomStageFor(chapter: number, stages: readonly KingdomStage[] = KINGDOM_STAGES): KingdomStage {
   const c = Number.isFinite(chapter) ? Math.max(1, Math.floor(chapter)) : 1;
   let found = stages[0];

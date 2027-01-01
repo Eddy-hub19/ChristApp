@@ -80,7 +80,7 @@ export function naturalIsland(src: Layer, r: Rect, grass: string): Layer {
   return { cv, sx0: x0, sy0: y0, k: src.k };
 }
 
-export function landSprite(land: Land, world: KingdomWorld, locked: boolean, res: number): Layer {
+export function landSprite(land: Land, world: KingdomWorld, locked: boolean, res: number, winter = false): Layer {
   const { box, def } = land;
   const cv = document.createElement("canvas");
   cv.width = Math.ceil((box.x1 - box.x0) * res);
@@ -116,6 +116,14 @@ export function landSprite(land: Land, world: KingdomWorld, locked: boolean, res
     const env: PieceEnv = { c, P, z, world, now: 4000, night: 0, gate: 1, W: cv.width, H: cv.height, lights: [] };
     for (const piece of [...art.pieces(world, def)].sort((a, b) => a.d - b.d)) piece.draw(env);
     world.zones[def.id] = real;
+  }
+  if (winter) {
+    // снег поверх всего нарисованного; море вокруг остаётся водой
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.globalCompositeOperation = "source-atop";
+    c.fillStyle = "rgba(236,245,253,0.62)";
+    c.fillRect(0, 0, cv.width, cv.height);
+    c.globalCompositeOperation = "source-over";
   }
   return { cv, sx0: box.x0, sy0: box.y0, k: 1 / res };
 }

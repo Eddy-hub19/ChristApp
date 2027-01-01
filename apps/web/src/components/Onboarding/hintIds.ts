@@ -14,6 +14,10 @@ export const HINTS: readonly HintMeta[] = [
   { id: "games", route: "/games", exact: true },
   { id: "profile", route: "/profile", exact: true },
   { id: "flock.lobby", route: "/games/flock" },
+  { id: "kingdom", route: "/games/kingdom" },
+  // приходят только из настроек: экран тот же, что у «chat.list» и «bible», отличается вкладка
+  { id: "chat.channels" },
+  { id: "bible.study" },
   { id: "flock.play" },
   { id: "flock.mode.castles" },
   { id: "flock.mode.snow" },
