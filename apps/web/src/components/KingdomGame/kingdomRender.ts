@@ -30,6 +30,7 @@ import { drawFox, drawGarden, drawHerbs, drawIsle, drawMush } from "./kingdomIsl
 import { WOOL_SKINS, residentColor } from "./kingdomPeople";
 import { bayPierDecor, shipGhostLayer, BAY_PIER_LAMPS } from "./kingdomBay";
 import { anchorStep, beginShipBuild, buildShipSprites, drawMoorLines, drawRipple, drawSailBundles, drawSailsLive, drawShipAnchor, drawShipFlag, drawShipGangway, drawShipIdleWater, drawShipWake, freeShipSprites, headPos, HEADINGS, shipDeckLift, RAIL_SLICES, railSlice, shipPlace, shipScreenOffset, deckU, DECK_SPOTS, LANTERNS, MAST_TOP, WL, WAKE_LIFE, WAKE_STEP, type ShipPlace, type ShipSprites, type WakePt } from "./kingdomShip";
+import { drawShipBlueprint, drawShipHaul, drawShipSite } from "./kingdomShipSite";
 import { shipyardSprite, shipstoreSprite, bigpierSprite, bayLights, drawBayLive, drawShipwrightProp } from "./kingdomBayBuildings";
 import { drawSmelterLive, smelterLights, smelterSprite } from "./kingdomSmelter";
 import { mountainPieces } from "./kingdomMountain";
@@ -42,7 +43,7 @@ import { ZONE_ART } from "./kingdomZoneArt";
 import { CUB_KIND, drawBearCub } from "./kingdomBearCub";
 import { MineDark, drawCaveMob, drawMineFloor, tintGlow, zoneLights, zonePieces } from "./kingdomMine";
 import { SKINS } from "../FlockMiniGame/flockSkins";
-import { BAY, BIGPIER_SITE, SHIP, SHIPWRIGHT_JOB, ANCIENT, HEN, MOUNTAIN, TEMPLE_ENTRANCE, TEMPLE_ZONE, TEMPLE_BOSS_BIT, TEMPLE_CROWN_POINT, TEMPLE_WARD_FIRST, BOSS_ARENA, BOAT_DOCK, CAMP, RECIPES, FOREST, FORT, FORT_BIT, FOX_HP, DOCK_SITE, FOX_PIER, PIER, BOW, FOX_ISLE, FOX_TOWN, RES_BOAT, RES_FOX, RES_HOME, RES_WAIT, captivePos, waitPos, ALPHA_VIEW, BOSS, INTERIORS, ISLE, MINE_ENTRANCE, CAMPAIGN_DONE, CHAPTERS, ISO_X, ISO_Y, LAIRS, PLAYER_RADIUS, interiorAt, RES_TAKEN, RES_WOUNDED, RESIDENT_POS, POP, SITES, TERRITORIES, LANDINGS, RIVER, openLandings, WORLD, maxLevelOf, nodeMax, outdoorK, warmthOf, reachOf, STORE_BUILT, TRAVELER, type BuildingType, type ResCode, STOCK_CAP, TRIAL, deckToWorld, PRODUCT_ICON } from "./kingdomMap";
+import { BAY, BIGPIER_SITE, SHIP, SHIP_STAGES, type ShipCode, SHIPWRIGHT_JOB, ANCIENT, HEN, MOUNTAIN, TEMPLE_ENTRANCE, TEMPLE_ZONE, TEMPLE_BOSS_BIT, TEMPLE_CROWN_POINT, TEMPLE_WARD_FIRST, BOSS_ARENA, BOAT_DOCK, CAMP, RECIPES, FOREST, FORT, FORT_BIT, FOX_HP, DOCK_SITE, FOX_PIER, PIER, BOW, FOX_ISLE, FOX_TOWN, RES_BOAT, RES_FOX, RES_HOME, RES_WAIT, captivePos, waitPos, ALPHA_VIEW, BOSS, INTERIORS, ISLE, MINE_ENTRANCE, CAMPAIGN_DONE, CHAPTERS, ISO_X, ISO_Y, LAIRS, PLAYER_RADIUS, interiorAt, RES_TAKEN, RES_WOUNDED, RESIDENT_POS, POP, SITES, TERRITORIES, LANDINGS, RIVER, openLandings, WORLD, maxLevelOf, nodeMax, outdoorK, warmthOf, reachOf, STORE_BUILT, TRAVELER, type BuildingType, type ResCode, STOCK_CAP, TRIAL, deckToWorld, PRODUCT_ICON } from "./kingdomMap";
 import { drawWoolArmor } from "./kingdomArmor";
 import { MS } from "./campaign/block2";
 import { isleGoal } from "./kingdomIsleGoal";
@@ -174,6 +175,9 @@ const smoothstep = (a: number, b: number, x: number) => {
   const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
   return t * t * (3 - 2 * t);
 };
+
+/** С этой подглавы корабль строят (стройплощадка видна). */
+const SHIP_SITE_CHAPTER = 35;
 
 export class KingdomRenderer {
   private ctx: CanvasRenderingContext2D;
@@ -760,6 +764,9 @@ export class KingdomRenderer {
       this.add(b.x + b.y + 1.5, 9, i, null);
     }
     this.prepShip(world, now);
+    const building = world.chapter >= SHIP_SITE_CHAPTER && world.ship.launch === 0 && world.ship.stage < SHIP_STAGES.length;
+    if (building) drawShipSite(c, this.pointer, this.zoom, now);
+    if (building && !this.shipP) this.add(SHIP.slip.cx + SHIP.slip.y0 - 5, 46, 0, null);
     if (this.shipP) {
       const sp = this.shipP;
       const F = this.shipF;
@@ -768,7 +775,7 @@ export class KingdomRenderer {
         if (F.docked) {
           this.add(sp.x + sp.y - 5, 40, 0, null);
           this.add(sp.x + sp.y + 0.85 * SHIP.len, 41, 0, null);
-          if (sp.stage >= 7) for (let i = 0; i < RAIL_SLICES; i++) this.add(sp.x + sp.y + railSlice(i).depth, 43, i, null);
+          if (sp.stage >= 8) for (let i = 0; i < RAIL_SLICES; i++) this.add(sp.x + sp.y + railSlice(i).depth, 43, i, null);
         } else {
           // на ходу: корпус и палуба под персонажами, каюта по своей глубине, оснастка над ними
           const cd = F.cx + F.cy;
@@ -1312,8 +1319,13 @@ export class KingdomRenderer {
         if (X > -60 && X < this.W + 60 && Y > -80 && Y < this.H + 80) drawHelper(this.ctx, h, X, Y, this.zoom, now);
         break;
       }
+      case 46:
+        drawShipBlueprint(this.ctx, this.pointer, this.zoom);
+        break;
       case 40:
         this.drawShip(false, world, now);
+        // контур будущего корабля поверх того, что уже стоит на стапеле
+        if (world.chapter >= SHIP_SITE_CHAPTER && world.ship.launch === 0 && world.ship.stage < SHIP_STAGES.length) drawShipBlueprint(this.ctx, this.pointer, this.zoom);
         break;
       case 41:
         this.drawShip(true, world, now);
@@ -2979,12 +2991,14 @@ export class KingdomRenderer {
     return (this.quality.decorFps >= 60 ? 40 : 28) * 1024 * 1024;
   }
 
-  private shipSprites(stage: number, floating: boolean, now: number, idx = 0, docked = true): ShipSprites {
-    const key = `${stage}${floating ? "w" : "s"}${idx}${docked ? "d" : "r"}`;
+  private shipSprites(stage: number, floating: boolean, now: number, idx = 0, docked = true, part = 0): ShipSprites {
+    // доля части - ступеньками по 1/24: спрайт пересобирается на каждую заметную порцию материалов, а не на каждый кадр
+    const q = part > 0 ? Math.min(23, Math.max(1, Math.round(part * 24))) : 0;
+    const key = `${stage}${floating ? "w" : "s"}${idx}${docked ? "d" : "r"}${q ? `+${q}` : ""}`;
     let e = this.shipCache.get(key);
     if (!e) {
       const t0 = performance.now();
-      e = this.putShip(key, buildShipSprites(stage, floating, idx, docked), now, performance.now() - t0);
+      e = this.putShip(key, buildShipSprites(stage, floating, idx, docked, q / 24), now, performance.now() - t0);
     }
     e.used = now;
     return e.s;
@@ -3027,7 +3041,7 @@ export class KingdomRenderer {
 
   /** Заранее строит соседний поворот в простое браузера двумя приёмами (геометрия, затем рисование): ни один кадр не ждёт всю сборку, при повороте вариант уже готов. Без своего цикла анимации. */
   private prebuildShip(idx: number, now: number) {
-    const key = `8w${idx}r`;
+    const key = `9w${idx}r`;
     if (this.shipCache.has(key) || this.idleBuild) return;
     const ric = (globalThis as { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number }).requestIdleCallback;
     const later = (cb: () => void, ms: number) => (ric ? ric(cb, { timeout: 400 }) : (setTimeout(cb, ms) as unknown as number));
@@ -3037,7 +3051,7 @@ export class KingdomRenderer {
         return;
       }
       const t0 = performance.now();
-      const fin = beginShipBuild(8, true, idx, false);
+      const fin = beginShipBuild(9, true, idx, false);
       const ms1 = performance.now() - t0;
       this.idleBuild = later(() => {
         this.idleBuild = 0;
@@ -3123,9 +3137,10 @@ export class KingdomRenderer {
     const F = this.shipF;
     const { X, Y } = this.scr(P.x, P.y);
     // смена этапа: предыдущий остаётся под новым, новый проявляется
-    if (P.stage !== this.shipShown) {
-      this.shipPrev = this.shipShown >= 0 && P.stage > this.shipShown && P.water === 0 ? this.shipShown : -1;
-      this.shipShown = P.stage;
+    const built = P.stage + Math.round(P.part * 24) / 24;
+    if (built !== this.shipShown) {
+      this.shipPrev = this.shipShown >= 0 && built > this.shipShown && P.water === 0 ? this.shipShown : -1;
+      this.shipShown = built;
       this.shipChangeAt = now;
     }
     const fadeK = this.shipPrev >= 0 ? Math.min(1, (now - this.shipChangeAt) / 900) : 1;
@@ -3146,7 +3161,7 @@ export class KingdomRenderer {
     // якорь на дальнем борту рисуется под корпусом
     const eastNear = Math.cos(a) + Math.sin(a) > 0;
     const anchorK = this.devAnchorK ?? (world.ship.launch === 2 ? F.aK : this.shipAnchorDown ? 1 : 0);
-    if (!rig && !cab && !railIdx && P.stage >= 7 && !eastNear && P.afloat) this.drawAnchor(X, Y, bob, anchorK, qn, P.water > 0.5, a, now);
+    if (!rig && !cab && !railIdx && P.stage >= 8 && !eastNear && P.afloat) this.drawAnchor(X, Y, bob, anchorK, qn, P.water > 0.5, a, now);
     c.save();
     c.translate(X, Y + lift);
     if (roll) {
@@ -3155,7 +3170,7 @@ export class KingdomRenderer {
       c.translate(-pvx * z, -pvy * z);
     }
     // паруса и такелаж слегка колышутся: оснастка рисуется горизонтальными полосами со своим смещением (без отдельных циклов анимации); сильнее на ходу
-    const flutter = rig && P.afloat && P.stage >= 6 && this.quality.decorFps >= 24;
+    const flutter = rig && P.afloat && P.stage >= 7 && this.quality.decorFps >= 24;
     const windK = 0.55 + 0.45 * Math.min(1, F.v / SHIP.nav.vMax);
     const blit = (spr: Sprite, alpha: number, wave: boolean) => {
       if (alpha <= 0.01) return;
@@ -3191,7 +3206,7 @@ export class KingdomRenderer {
       if (cab) return s.cab ? blit(s.cab, alpha, false) : undefined;
       if (!rig) return blit(s.base, alpha, false);
       // оснастка: полностью поставленные паруса - готовый спрайт, иначе оснастка без парусов и живые паруса (или сложенные валики)
-      const k = s.stage >= 6 ? F.sK : 1;
+      const k = s.stage >= 7 ? F.sK : 1;
       if (k >= 0.995) return blit(s.rig, alpha, true);
       blit(s.rigBare(), alpha, true);
       if (alpha < 1) c.globalAlpha = alpha;
@@ -3204,13 +3219,13 @@ export class KingdomRenderer {
     };
     if (underway) {
       const v = this.shipVariants();
-      put(this.shipSprites(8, true, now, v.i0, false), v.f > 0 ? 1 : 1);
-      if (v.f > 0) put(this.shipSprites(8, true, now, v.i1, false), v.f);
+      put(this.shipSprites(9, true, now, v.i0, false), v.f > 0 ? 1 : 1);
+      if (v.f > 0) put(this.shipSprites(9, true, now, v.i1, false), v.f);
       if (rig && Math.abs(F.w) > 0.01 && !this.idleBuild) this.prebuildShip((v.i0 + (F.w > 0 ? 2 : -1) + HEADINGS) % HEADINGS, now);
       else if (rig && F.v > 1 && !this.idleBuild) this.prebuildShip((v.i0 + 1) % HEADINGS, now);
     } else {
-      if (this.shipPrev >= 0 && fadeK < 1) put(this.shipSprites(this.shipPrev, false, now), 1);
-      if (P.water < 1) put(this.shipSprites(P.stage, false, now), this.shipPrev >= 0 ? fadeK : 1 - P.water);
+      if (this.shipPrev >= 0 && fadeK < 1) put(this.shipSprites(Math.floor(this.shipPrev), false, now, 0, true, this.shipPrev % 1), 1);
+      if (P.water < 1) put(this.shipSprites(P.stage, false, now, 0, true, P.part), this.shipPrev >= 0 ? fadeK : 1 - P.water);
       if (P.water > 0) put(this.shipSprites(P.stage, true, now), P.water);
     }
     c.restore();
@@ -3224,11 +3239,11 @@ export class KingdomRenderer {
       return;
     }
     // живые части: якорь, швартовы, флаг королевства и ночные огни
-    if (P.stage >= 7) {
+    if (P.stage >= 8) {
       if (eastNear || !P.afloat) this.drawAnchor(X, Y, bob, anchorK, qn, P.water > 0.5, a, now);
     }
     if (P.afloat && world.ship.launch === 2 && F.ropeK > 0.03) drawMoorLines(c, (x, y) => this.scr(x, y), z, now, F.cx, F.cy, F.h, bob, F.ropeK, F.ropeSlack);
-    if (P.stage >= 8 && P.water > 0.5) {
+    if (P.stage >= 9 && P.water > 0.5) {
       const [fx, fy] = shipScreenOffset(MAST_TOP.v, MAST_TOP.u, MAST_TOP.z, true, a);
       // ветер дует к северу-востоку экрана; на ходу флаг уносит к корме (вектор ветра минус ход корабля)
       const wa = -Math.PI / 2 + 0.3 * Math.sin(now / 17000);
@@ -3248,7 +3263,7 @@ export class KingdomRenderer {
       const k = Math.min(1, (world.nightK - 0.12) / 0.5);
       const fl = P.water > 0.5;
       const spots: [number, number, number, number][] = [];
-      for (const L of LANTERNS) if (P.stage >= 8) spots.push([L[0], L[1], L[2], 1]);
+      for (const L of LANTERNS) if (P.stage >= 9) spots.push([L[0], L[1], L[2], 1]);
       // окна каюты: тёплое пятно
       for (const u of [36, 64, 92]) spots.push([44, u, deckU(u) + 28, 0.55]);
       const flick = 0.96 + 0.04 * Math.sin(now / 170 + 1.3) * Math.sin(now / 410);
@@ -3259,7 +3274,7 @@ export class KingdomRenderer {
         this.lights.push(() => this.glow(lx, ly, (al === 1 ? 34 : 24) * z, "255,190,95", 0.36 * k * al * (al === 1 ? flick : 1)));
       }
       // тёплый отсвет фонарей на воде вокруг корпуса
-      if (P.afloat && P.stage >= 8) {
+      if (P.afloat && P.stage >= 9) {
         const [wx0, wy0] = deckToWorld(F.cx, F.cy, F.h, 0, SHIP.len / 2);
         const q = this.scr(wx0, wy0);
         this.lights.push(() => this.waterGlow(q.X, q.Y, 170 * z, 66 * z, 0.14 * k * flick, a));
@@ -3695,7 +3710,9 @@ export class KingdomRenderer {
     for (const f of world.fx) {
       const t = (now - f.born) / f.life;
       if (t < 0 || t > 1) continue;
-      if (f.kind === "chip") {
+      if (f.kind === "haul") {
+        drawShipHaul(c, this.pointer, z, f.x, f.y, f.vx, f.code as ShipCode, f.n ?? 0, t);
+      } else if (f.kind === "chip") {
         const x = f.x + f.vx * t * 0.6;
         const y = f.y + f.vy * t * 0.6;
         const { X, Y } = this.scr(x, y);

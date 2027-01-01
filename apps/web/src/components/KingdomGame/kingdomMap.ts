@@ -638,21 +638,21 @@ export const YARD_RECIPES: readonly YardRecipe[] = [
 export const YARD = { queueMax: 40, readyMax: 60, depotCap: 260, maxBatch: 20, speedPerCrew: 0.4, haulPerCrew: 0.35 } as const;
 export interface ShipStage {
   need: Partial<Record<ShipCode, number>>;
-  ms: number;
 }
 /** Этапы постройки корабля (зеркало SHIP_STAGES сервера). */
 export const SHIP_STAGES: readonly ShipStage[] = [
-  { need: { P: 10, F: 8 }, ms: 20000 },
-  { need: { P: 14, F: 12, R: 1 }, ms: 26000 },
-  { need: { P: 16, F: 12, R: 2 }, ms: 30000 },
-  { need: { P: 24, F: 16 }, ms: 26000 },
-  { need: { P: 16, F: 12, R: 4 }, ms: 26000 },
-  { need: { S: 6, R: 5 }, ms: 22000 },
-  { need: { P: 6, F: 6, R: 4 }, ms: 18000 },
-  { need: {}, ms: 12000 },
+  { need: { P: 10, F: 8 } },
+  { need: { P: 14, F: 12, R: 1 } },
+  { need: { P: 16, F: 12, R: 2 } },
+  { need: { P: 24, F: 16 } },
+  { need: { P: 10, F: 6 } },
+  { need: { P: 6, F: 6, R: 4 } },
+  { need: { S: 6, R: 5 } },
+  { need: { P: 4, F: 4, R: 4 } },
+  { need: { P: 2, F: 2 } },
 ];
 export const SHIP = {
-  len: 460, beam: 156, slip: { cx: -440, y0: 2110 }, berth: { cx: -252, y0: 2630 }, crewRef: 5, launchMs: 9000,
+  len: 460, beam: 156, slip: { cx: -440, y0: 2110 }, site: { x0: -360, x1: -270, y0: 2180, y1: 2450 }, dropMs: 150, berth: { cx: -252, y0: 2630 }, crewRef: 5, launchMs: 9000,
   /** Палуба у причала (проходимая часть): полуширина по длине с шагом `step` от кормы, препятствия (v0,u0,v1,u1) и трап к настилу причала. */
   deck: {
     step: 20,

@@ -493,7 +493,7 @@ export class CampaignWorldRenderer {
     const X = q.x * z + cam.x;
     const Y = q.y * z + cam.y;
     if (X < -600 * z || X > this.W + 600 * z || Y < -600 * z || Y > this.H + 300 * z) return;
-    this.ship ??= buildShipSprites(8, true, 2, false);
+    this.ship ??= buildShipSprites(9, true, 2, false);
     this.spr(this.ship.base, X, Y, z);
     this.spr(this.ship.rig, X, Y, z);
   }

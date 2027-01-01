@@ -1043,15 +1043,11 @@ export default function KingdomPanel({ world, site, onUse, stash, onTrade, onClo
     );
   };
 
-  /** Корабль на стапеле: этап, нужные материалы со склада верфи, ход работы корабелов, спуск на воду. */
+  /** Корабль на стапеле: этап, что ещё принести овечке на стройплощадку, спуск на воду. */
   const shipSection = () => {
     const sh = world.ship;
     const n = SHIP_STAGES.length;
     const next = sh.stage < n ? SHIP_STAGES[sh.stage] : null;
-    const need = next ? (SHIP_CODES.filter((c) => (next.need[c] ?? 0) > 0).map((c) => [c, next.need[c] ?? 0]) as [string, number][]) : [];
-    const have = need.every(([c, k]) => (world.yard.depot[SHIP_CODES.indexOf(c as (typeof SHIP_CODES)[number])] ?? 0) >= k);
-    const rate = sh.rate;
-    const prog = world.shipProgress(nowMs);
     return (
       <>
         <b>{t("bay.ship.title")}</b>
@@ -1064,37 +1060,21 @@ export default function KingdomPanel({ world, site, onUse, stash, onTrade, onClo
         )}
         {sh.launch === 1 ? <small className={styles.dim}>{t("bay.ship.launching")}</small> : null}
         {sh.launch === 2 ? <small className={styles.dim}>{t("bay.ship.afloat")}</small> : null}
-        {sh.launch === 0 && sh.building && next ? (
+        {sh.launch === 0 && next ? (
           <>
-            <div className={styles.meter}>
-              <span style={{ width: `${Math.min(100, (100 * prog) / next.ms)}%` }} />
-              <b>{rate > 0 ? t("bay.ship.working", { s: Math.max(0, Math.ceil((next.ms - prog) / 1000 / rate)) }) : t("bay.ship.wait")}</b>
-            </div>
-          </>
-        ) : null}
-        {sh.launch === 0 && !sh.building && next ? (
-          <>
-            {need.length > 0 ? (
-              <>
-                <small className={styles.dim}>{t("bay.ship.need")}</small>
-                <span className={styles.costs}>
-                  {need.map(([c, k]) => {
-                    const hv = world.yard.depot[SHIP_CODES.indexOf(c as (typeof SHIP_CODES)[number])] ?? 0;
-                    return (
-                      <span key={c} className={`${styles.cost} ${hv >= k ? styles.costOk : styles.costLack}`}>
-                        {RES_EMOJI[c]} {t(`res.${c}`)} {hv}/{k}
-                      </span>
-                    );
-                  })}
-                </span>
-              </>
-            ) : (
-              <small className={styles.dim}>{t("bay.ship.free")}</small>
-            )}
-            <button type="button" className={styles.primary} disabled={!have} onClick={() => onUse(site, "Sb")}>
-              {t("bay.ship.start")}
-            </button>
-            {!have ? <small className={styles.dim}>{t("bay.ship.lack")}</small> : null}
+            <small className={styles.dim}>{t("bay.ship.need")}</small>
+            <span className={styles.costs}>
+              {SHIP_CODES.map((c, i) => {
+                const k = next.need[c] ?? 0;
+                const got = sh.sd[i] ?? 0;
+                return k > 0 ? (
+                  <span key={c} className={`${styles.cost} ${got >= k ? styles.costOk : styles.costLack}`}>
+                    {RES_EMOJI[c]} {t(`res.${c}`)} {got}/{k}
+                  </span>
+                ) : null;
+              })}
+            </span>
+            <small className={styles.dim}>{t("bay.ship.bring")}</small>
           </>
         ) : null}
         {sh.launch === 0 && !next ? (

@@ -1,4 +1,5 @@
 import { ISO_X, ISO_Y, SHIP, deckToWorld } from "./kingdomMap";
+import { shipPart } from "./kingdomShipSite";
 import type { ShipView } from "./kingdomWorld";
 import type { Sprite } from "./kingdomSprites";
 
@@ -824,9 +825,6 @@ export interface ShipSprites {
 // ───── девять частей корабля ─────
 /** Части по порядку стройки: киль, каркас, обшивка, палуба, каюта и трюм, мачты, паруса и канаты, штурвал и якорь, фонари и отделка. */
 export const SHIP_PARTS = 9;
-/** Старые стадии 0..8 (сохранения и сервер) в частях: сколько частей готово и доля следующей. Стадия 2 - каркас без поперечных балок. */
-const STAGE_PARTS: readonly (readonly [number, number])[] = [[0, 0], [1, 0], [1, 0.8], [3, 0], [4, 0], [6, 0], [7, 0], [8, 0], [9, 0]];
-
 function mastsWithYards(sc: Scene) {
   mastsAndYards(sc, true);
 }
@@ -881,9 +879,8 @@ function addPart(sc: Scene, build: (sc: Scene, floating: boolean) => void, float
   sc.groups.length = lines[2];
 }
 
-function buildScene(stage: number, floating: boolean, progress?: readonly [number, number]): Scene {
+function buildScene(done: number, floating: boolean, part = 0): Scene {
   const sc: Scene = { base: [], rig: [], rail: [], cab: [], groups: [], lines: [], under: [], zoff: floating ? -WL : KZ };
-  const [done, part] = progress ?? STAGE_PARTS[clamp(Math.round(stage), 0, STAGE_PARTS.length - 1)];
   if (done <= 0) {
     // подготовка: брусья киля лежат на блоках, рядом стопка досок
     for (const [off, len] of [[-9, 300], [9, 340]] as const) box(sc, "base", off - 5, 70, 0.5, off + 5, 70 + len, 9, "#d4ab6c");
@@ -991,11 +988,11 @@ function cabBounds(): { x0: number; y0: number; x1: number; y1: number } {
  * Спрайты корабля для этапа 0-8: на стапеле или на воде (ватерлиния, пена). `idx` - поворот на воде (0 - у причала, как утверждено);
  * при повороте каюта идёт отдельным слоем, а борт, обращённый к зрителю, - в слое оснастки.
  */
-export function buildShipSprites(stage: number, floating: boolean, idx = 0, docked = true): ShipSprites {
+export function buildShipSprites(stage: number, floating: boolean, idx = 0, docked = true, part = 0): ShipSprites {
   setShipRot(floating ? headAngle(idx) : 0);
   DOCKED = docked;
   try {
-    return buildSprites(stage, floating, idx, docked);
+    return buildSprites(stage, floating, idx, docked, buildScene(stage, floating, part));
   } finally {
     setShipRot(0);
     DOCKED = true;
@@ -1025,8 +1022,7 @@ export function beginShipBuild(stage: number, floating: boolean, idx = 0, docked
   };
 }
 
-function buildSprites(stage: number, floating: boolean, idx: number, docked: boolean, scIn?: Scene): ShipSprites {
-  const sc = scIn ?? buildScene(stage, floating);
+function buildSprites(stage: number, floating: boolean, idx: number, docked: boolean, sc: Scene): ShipSprites {
   const b = bounds();
   const W = Math.ceil((b.x1 - b.x0) * SC);
   const H = Math.ceil((b.y1 - b.y0) * SC);
@@ -1190,7 +1186,9 @@ export interface ShipPlace {
   /** Начало координат корабля в мире (корма, ось). */
   x: number;
   y: number;
+  /** Готовых частей (0..9) и доля следующей. */
   stage: number;
+  part: number;
   /** 0..1: доля варианта «на воде» (плавный переход при спуске). */
   water: number;
   /** На воде у причала или на плаву (качка). */
@@ -1211,22 +1209,23 @@ const ease2 = (s: number) => s * s;
 export function shipPlace(sh: ShipView, now: number): ShipPlace | null {
   const sl = SHIP.slip;
   const br = SHIP.berth;
-  if (sh.launch === 2) return { x: br.cx, y: br.y0, stage: 8, water: 1, afloat: true, splash: 0, speed: 0 };
+  if (sh.launch === 2) return { x: br.cx, y: br.y0, stage: 9, part: 0, water: 1, afloat: true, splash: 0, speed: 0 };
   if (sh.launch === 1 && sh.launchAt !== null) {
     const k = clamp((now - sh.launchAt) / SHIP.launchMs, 0, 1);
-    if (k >= 1) return { x: br.cx, y: br.y0, stage: 8, water: 1, afloat: true, splash: 0, speed: 0 };
+    if (k >= 1) return { x: br.cx, y: br.y0, stage: 9, part: 0, water: 1, afloat: true, splash: 0, speed: 0 };
     const slide = 0.55;
     if (k < slide) {
       const d = SLIDE * ease2(k / slide);
-      return { x: sl.cx, y: sl.y0 + d, stage: 8, water: sm(clamp((d - 130) / 70, 0, 1)), afloat: d > 200, splash: clamp((d - 150) / 200, 0, 1) * (d > 150 ? 1 : 0), speed: d > 200 ? clamp((k / slide) * 0.9, 0, 1) : 0 };
+      return { x: sl.cx, y: sl.y0 + d, stage: 9, part: 0, water: sm(clamp((d - 130) / 70, 0, 1)), afloat: d > 200, splash: clamp((d - 150) / 200, 0, 1) * (d > 150 ? 1 : 0), speed: d > 200 ? clamp((k / slide) * 0.9, 0, 1) : 0 };
     }
     const g = (k - slide) / (1 - slide);
     const e = 1 - Math.pow(1 - g, 3);
-    return { x: sl.cx + (br.cx - sl.cx) * e, y: sl.y0 + SLIDE + (br.y0 - sl.y0 - SLIDE) * e, stage: 8, water: 1, afloat: true, splash: clamp(1 - g * 2.4, 0, 1) * 0.8, speed: Math.pow(1 - g, 2) * 0.9 };
+    return { x: sl.cx + (br.cx - sl.cx) * e, y: sl.y0 + SLIDE + (br.y0 - sl.y0 - SLIDE) * e, stage: 9, part: 0, water: 1, afloat: true, splash: clamp(1 - g * 2.4, 0, 1) * 0.8, speed: Math.pow(1 - g, 2) * 0.9 };
   }
   const stage = sh.stage;
-  if (stage <= 0 && !sh.building) return null;
-  return { x: sl.cx, y: sl.y0, stage, water: 0, afloat: false, splash: 0, speed: 0 };
+  const part = shipPart(stage, sh.sd);
+  if (stage <= 0 && part <= 0 && !sh.building) return null;
+  return { x: sl.cx, y: sl.y0, stage, part, water: 0, afloat: false, splash: 0, speed: 0 };
 }
 
 /** Флаг королевства на топе грот-мачты: рисуется каждый кадр (развевается), остальной корабль - готовый спрайт. */

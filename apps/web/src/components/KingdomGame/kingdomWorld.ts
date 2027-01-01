@@ -46,6 +46,7 @@ import { SHIP_CODES,
   SHIPWRIGHT_JOB,
   SHIP,
   SHIP_STAGES,
+  type ShipCode,
   JOBS,
   shipwrightPos,
   CART,
@@ -279,6 +280,8 @@ export interface ExState {
   sh?: number[];
   /** Трюм по `HOLD_KEYS`. */
   h?: number[];
+  /** Сдано материалов в текущую часть стройки [P,F,R,S]; нет, когда корабль достроен. */
+  sd?: number[];
   /** Пройденные буи (маска). */
   t?: number;
   /** Вечер прощания: слоты готовых игроков и число игроков в игре. */
@@ -295,6 +298,8 @@ export interface ShipView {
   stage: number;
   p: number;
   building: boolean;
+  /** Уже сдано в текущую часть, по `SHIP_CODES`. */
+  sd: number[];
   /** 0 на стапеле, 1 спускается, 2 на воде. */
   launch: 0 | 1 | 2;
   launchT: number;
@@ -307,8 +312,13 @@ export interface ShipView {
   /** Строка хода из `ex` (10 чисел) или null. */
   navRow: number[] | null;
 }
+/** Стройка идёт (зеркало сервера): что-то уже сдано, а корабль не достроен. Тогда корабелы работают у стапеля. */
+export function shipUnderway(sh: ShipView): boolean {
+  return sh.stage < SHIP_STAGES.length && (sh.stage > 0 || sh.sd.some((n) => n > 0));
+}
+
 export function parseShip(y: readonly number[] | undefined, now: number): ShipView {
-  const out: ShipView = { stage: 0, p: 0, building: false, launch: 0, launchT: 0, launchAt: null, rate: 0, at: now, nav: emptyNavState(), navRow: null };
+  const out: ShipView = { stage: 0, p: 0, building: false, sd: [0, 0, 0, 0], launch: 0, launchT: 0, launchAt: null, rate: 0, at: now, nav: emptyNavState(), navRow: null };
   if (!Array.isArray(y)) return out;
   out.stage = Math.max(0, Math.min(SHIP_STAGES.length, Number(y[0]) | 0));
   out.p = Math.max(0, Number(y[1]) || 0);
@@ -728,7 +738,7 @@ export interface SiteView {
 
 /** Короткоживучі ефекти (частинки, плаваючі значки). Кількість обмежена. */
 export interface Fx {
-  kind: "chip" | "dust" | "pop" | "ring" | "star" | "fly" | "shot" | "dmg" | "hop" | "leaf" | "healnum" | "soil" | "seed" | "jet" | "drop";
+  kind: "chip" | "dust" | "pop" | "ring" | "star" | "fly" | "shot" | "dmg" | "hop" | "leaf" | "healnum" | "soil" | "seed" | "jet" | "drop" | "haul";
   x: number;
   y: number;
   /** Для fly: куди летить (світові координати). */
@@ -1765,7 +1775,7 @@ export class KingdomWorld {
     const works = this.workList();
     if (!r.kid && r.job === SHIPWRIGHT_JOB && r.st === 0 && this.sites[SHIPYARD_SITE]?.built) {
       const slot = this.shipwrightSlot(r.id);
-      const W = shipwrightPos(r.id, slot, T, hourOf(this.clockBase + T), this.ship.building);
+      const W = shipwrightPos(r.id, slot, T, hourOf(this.clockBase + T), shipUnderway(this.ship));
       RESIDENT_POS.x = W.x;
       RESIDENT_POS.y = W.y;
       RESIDENT_POS.a = W.a;
@@ -2677,13 +2687,6 @@ export class KingdomWorld {
   ex: ExState = { ms: 0, m: 0 };
   /** Корабль на стапеле (разобранная строка `ex.sh`): этап, прогресс, спуск. */
   ship: ShipView = parseShip(undefined, 0);
-  /** Прогресс текущего этапа, мс базового времени: растёт между сообщениями сервера со скоростью, которую сервер сообщил. */
-  shipProgress(now: number): number {
-    const sh = this.ship;
-    if (!sh.building || sh.stage >= SHIP_STAGES.length) return 0;
-    return Math.max(0, Math.min(SHIP_STAGES[sh.stage].ms, sh.p + (now - sh.at) * sh.rate));
-  }
-
   /** Верфь бухты (разобранная строка `ex.y`): прогресс текущей партии, готово у верфи, склад верфи, очередь. */
   yard: YardView = { p: 0, ready: [0, 0, 0, 0], depot: [0, 0, 0, 0], queue: [], at: 0 };
   private hedged: { from: Rect[]; to: Rect[] } | null = null;
@@ -2808,6 +2811,7 @@ export class KingdomWorld {
       m: m?.m ?? 0,
       y: Array.isArray(m?.y) ? m!.y : undefined,
       sh: Array.isArray(m?.sh) ? m!.sh : undefined,
+      sd: Array.isArray(m?.sd) ? m!.sd : undefined,
       h: Array.isArray(m?.h) ? m!.h : undefined,
       t: typeof m?.t === "number" ? m.t : undefined,
       r: Array.isArray(m?.r) ? m!.r : undefined,
@@ -2820,6 +2824,7 @@ export class KingdomWorld {
     const walkKey = (sh: ShipView) => (sh.stage >= 1 && sh.launch === 0 ? 1 : 0) + this.deckModeOf(sh) * 2;
     const keyWas = walkKey(this.ship);
     this.ship = parseShip(this.ex.sh, now);
+    this.ship.sd = SHIP_CODES.map((_, i) => Number(this.ex.sd?.[i]) || 0);
     const row = this.ship.navRow;
     if (row) {
       // ход: у причала или стоит - точка из строки; на ходу позу ведут отсчёты `sn`
@@ -3553,6 +3558,17 @@ export class KingdomWorld {
         a.endKind = e[4] as number;
         if (a.endKind === 1) this.onSfx?.("arrowHit");
         else if (a.endKind === 2) this.onSfx?.("arrowStick");
+        break;
+      }
+      case "Bs": {
+        // материал сдан на стройплощадку: предмет летит из овечки на корпус, деталь появляется
+        const [, slot, code, stage] = e as [string, number, ShipCode, number, number];
+        const idx = SHIP_CODES.indexOf(code);
+        const p = this.players[slot];
+        if (idx < 0) break;
+        if (stage === this.ship.stage) this.ship.sd = this.ship.sd.map((v, i) => (i === idx ? (e[4] as number) : v));
+        if (p) this.pushFx({ kind: "haul", x: p.x, y: p.y, vx: stage, vy: 0, born: now, life: 700, code, n: e[4] as number });
+        this.onSfx?.("drop");
         break;
       }
       case "Sb": {
