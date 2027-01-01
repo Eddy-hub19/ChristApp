@@ -15,12 +15,14 @@ export interface RabbitLook {
   wave?: number;
   /** Рот открыт: говорит, ест или радуется. */
   joy?: boolean;
+  /** Постоянное зерно для движений и цвета одежды; в мире обязательно, иначе дрожит при движении камеры. */
+  seed?: number;
 }
 
 export const FUR = ["#d9c2a3", "#f1ece3", "#a98e74", "#8f8a86", "#c9a27e"] as const;
 
 /** Кролик, стоящий на (x, ground); `r` - размер туловища. */
-export function drawRabbit(c: CanvasRenderingContext2D, x: number, ground: number, r: number, { role = "folk", fur = FUR[0], face = 1, time, wave = 0, joy = false }: RabbitLook) {
+export function drawRabbit(c: CanvasRenderingContext2D, x: number, ground: number, r: number, { role = "folk", fur = FUR[0], face = 1, time, wave = 0, joy = false, seed: own }: RabbitLook) {
   c.save();
   c.translate(x, ground);
   c.scale(face, 1);
@@ -30,7 +32,7 @@ export function drawRabbit(c: CanvasRenderingContext2D, x: number, ground: numbe
     c.ellipse(px * r, py * r, rx * r, ry * r, rot, 0, TAU);
     c.fill();
   };
-  const seed = x * 0.013;
+  const seed = own ?? x * 0.013;
   const breath = Math.sin(time * 2.4 + seed) * 0.03;
   oval(0, 0, 0.72, 0.16, "rgba(30,20,10,0.3)");
   oval(-0.5, -0.42, 0.22, 0.22, "#fbf7ee"); // хвостик
@@ -68,7 +70,7 @@ export function drawRabbit(c: CanvasRenderingContext2D, x: number, ground: numbe
     c.lineTo(0.62 * r, -2.1 * r);
     c.stroke();
     oval(0.62, -2.18, 0.1, 0.2, "#c9cdd2");
-  } else oval(0, -0.86, 0.4, 0.16, ["#d8485c", "#3f8f4f", "#e0a030", "#3d6fb4"][Math.abs(Math.floor(x / 7)) % 4]);
+  } else oval(0, -0.86, 0.4, 0.16, ["#d8485c", "#3f8f4f", "#e0a030", "#3d6fb4"][Math.abs(Math.floor(seed * 11)) % 4]);
   // лапы
   const lift = wave > 0 ? Math.sin(time * 9) * 0.5 : 0;
   oval(-0.34, -0.66, 0.13, 0.22, fur, 0.5);

@@ -6,6 +6,8 @@ import { INTERIORS, rng, type InteriorDef, type Rect } from "./kingdomMap";
 import { ell, flame, post, prism, poly, WOOD, type Piece } from "./kingdomFort";
 import type { KingdomWorld } from "./kingdomWorld";
 import type { MineLight } from "./kingdomMine";
+import { drawRabbit, type RabbitRole } from "./kingdomRabbitArt";
+import { drawWarrenGate } from "./kingdomWarrenGate";
 
 type PFn = (x: number, y: number) => { X: number; Y: number };
 const mk = (x: number, y: number, margin: number, draw: Piece["draw"], dd = 0): Piece => ({ d: x + y + dd, x, y, ch: 51, terr: -1, margin, draw });
@@ -59,24 +61,27 @@ export function drawWarrenFloor(c: CanvasRenderingContext2D, P: PFn, z: number, 
   void now;
 }
 
-function rabbit(x: number, y: number, col: string, seed: number, pose = 0): Piece {
-  return mk(x, y, 80, ({ c, P, z, now }) => {
+/** Житель Варрена: тот же кролик, что в катсценах; `pose` 1 - радостно подпрыгивает и машет. */
+function rabbit(x: number, y: number, col: string, seed: number, pose = 0, role: RabbitRole = "folk"): Piece {
+  return mk(x, y, 90, ({ c, P, z, now }) => {
     const p = P(x, y);
-    const bob = Math.sin(now / 480 + seed) * 1.4 * z;
     const hop = pose === 1 ? Math.max(0, Math.sin(now / 260 + seed)) * 7 * z : 0;
-    ell(c, p.X, p.Y + 1 * z, 11 * z, 4 * z, "rgba(0,0,0,0.3)");
-    c.translate(0, -hop);
-    ell(c, p.X, p.Y - 9 * z + bob, 9 * z, 10 * z, col);
-    ell(c, p.X + 7 * z, p.Y - 3 * z, 4 * z, 4 * z, "#f4efe6");
-    ell(c, p.X, p.Y - 22 * z + bob, 7 * z, 7 * z, col);
-    ell(c, p.X - 3.5 * z, p.Y - 34 * z + bob, 2.6 * z, 8 * z, col);
-    ell(c, p.X + 3.5 * z, p.Y - 33 * z + bob, 2.6 * z, 8 * z, col);
-    ell(c, p.X - 3.5 * z, p.Y - 34 * z + bob, 1.2 * z, 5.5 * z, "#e8a0a8");
-    ell(c, p.X + 3.5 * z, p.Y - 33 * z + bob, 1.2 * z, 5.5 * z, "#e8a0a8");
-    ell(c, p.X - 2.4 * z, p.Y - 23 * z + bob, 1 * z, 1 * z, "#201810");
-    ell(c, p.X + 2.4 * z, p.Y - 23 * z + bob, 1 * z, 1 * z, "#201810");
-    ell(c, p.X, p.Y - 20 * z + bob, 1.2 * z, 0.9 * z, "#d88a90");
-    c.translate(0, hop);
+    drawRabbit(c, p.X, p.Y - hop, 19 * z, { role, fur: col, face: seed % 2 ? -1 : 1, time: now / 1000, wave: pose, joy: pose === 1, seed: seed * 0.37 });
+  });
+}
+
+/** Нора жителя у дальней стены: круглая дверь, тёплое окошко, земляной навес. */
+function home(x: number, y: number, seed: number): Piece {
+  const door = ["#c0563f", "#3d6fb4", "#e0a030", "#7a3f8f", "#3f8f4f"][seed % 5];
+  return mk(x, y, 120, ({ c, P, z, now }) => {
+    const p = P(x, y);
+    ell(c, p.X, p.Y - 20 * z, 38 * z, 34 * z, "#5a402a");
+    ell(c, p.X, p.Y - 46 * z, 30 * z, 10 * z, "#6f8a3c");
+    ell(c, p.X - 8 * z, p.Y - 15 * z, 15 * z, 19 * z, "#e9d6ac");
+    ell(c, p.X - 8 * z, p.Y - 15 * z, 11 * z, 15 * z, door);
+    ell(c, p.X - 3 * z, p.Y - 14 * z, 2 * z, 2 * z, "#f8e890");
+    ell(c, p.X + 18 * z, p.Y - 24 * z, 8 * z, 8 * z, "#6a4a2c");
+    ell(c, p.X + 18 * z, p.Y - 24 * z, 6 * z, 6 * z, `rgba(255,214,110,${0.85 + Math.sin(now / 300 + seed) * 0.1})`);
   });
 }
 
@@ -134,15 +139,9 @@ function marker(x: number, y: number, id: number, kind: string, seen: boolean): 
       c.fill();
     }
     switch (kind) {
-      case "gate": {
-        const frame = { l: "#6a4a2c", r: "#4d341e", t: "#84603a", line: "rgba(30,18,8,0.4)" };
-        post(c, P, z, x - 26, y, 0, 70, 5, frame);
-        post(c, P, z, x + 26, y, 0, 70, 5, frame);
-        prism(c, P, z, x - 34, y - 6, x + 34, y + 6, 70, 10, frame);
-        c.fillStyle = seen ? "rgba(255,210,120,0.55)" : "rgba(20,12,6,0.9)";
-        c.fillRect(p.X - 21 * z, p.Y - 66 * z, 42 * z, 66 * z);
+      case "gate":
+        drawWarrenGate(c, p.X, p.Y, z * 0.8, { gears: seen ? 3 : 0, lever: seen, wedged: false, open: seen ? 1 : 0 }, now);
         break;
-      }
       case "lantern":
         post(c, P, z, x, y, 0, 40, 2.5, WOOD);
         c.fillStyle = seen ? "rgba(255,210,120,0.95)" : "#4a3a2a";
@@ -291,6 +290,8 @@ export function warrenPieces(world: KingdomWorld, def: InteriorDef): Piece[] {
     const r = s.walk[0];
     const rnd = rng(s.id * 31 + 7);
     out.push(lantern(r.x0 + 30, r.y0 + 20, s.id), lantern(r.x1 - 30, r.y1 - 20, s.id + 9));
+    // норы жителей вдоль дальней стены, где нет точек задания
+    for (const [i, x] of [r.x0 + 110, r.x1 - 110].entries()) if (!def.points.some((p) => Math.hypot(p.x - x, p.y - r.y0) < 90)) out.push(home(x, r.y0 + 4, s.id * 2 + i));
     for (let i = 0; i < 4; i++) out.push(root(r.x0 + 40 + rnd() * (r.x1 - r.x0 - 80), r.y0 + 6, i + s.id));
     const glow = s.id === 1 || s.id === 5 || s.id === 6;
     for (let i = 0; i < (glow ? 5 : 2); i++) {
@@ -304,11 +305,11 @@ export function warrenPieces(world: KingdomWorld, def: InteriorDef): Piece[] {
     if (!opened(pt.section)) continue;
     out.push(...marker(pt.x, pt.y, pt.id, pt.kind, sees(pt.id)));
     const cols = ["#d8c8b0", "#b8a088", "#e8e0d0", "#a89078"];
-    const rab = (dx: number, dy: number, i: number, pose = 0) => out.push(rabbit(pt.x + dx, pt.y + dy, cols[(pt.id + i) % 4], pt.id + i, pose));
-    if (pt.kind === "scouts") (rab(-40, -26, 0), rab(46, -20, 1));
-    if (pt.kind === "gate") rab(-60, 24, 2);
-    if (pt.kind === "throne") rab(0, -4, 3);
-    if (pt.kind === "carrot") (rab(-50, 18, 0), rab(54, 12, 1));
+    const rab = (dx: number, dy: number, i: number, pose = 0, role: RabbitRole = "folk") => out.push(rabbit(pt.x + dx, pt.y + dy, cols[(pt.id + i) % 4], pt.id + i, pose, role));
+    if (pt.kind === "scouts") (rab(-40, -26, 0, 0, "sailor"), rab(46, -20, 1, 0, "guard"));
+    if (pt.kind === "gate") rab(-80, 30, 2, 0, "guard");
+    if (pt.kind === "throne") rab(0, -4, 3, 0, "queen");
+    if (pt.kind === "carrot") (rab(-50, 18, 0, 0, "cook"), rab(54, 12, 1));
     if (pt.kind === "flag" && pt.id === 12) rab(-36, 18, 2, 1);
     if (pt.kind === "bed" && pt.id === 15) rab(-48, 28, 3);
     if (pt.kind === "table") (rab(-56, 30, 0), rab(56, 30, 1), rab(-30, -32, 2), rab(30, -32, 3));
