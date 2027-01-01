@@ -1,4 +1,5 @@
 import { HEN } from './kingdom.config';
+import { PIRATES } from './kingdom.pirates';
 import type { PersistedRoom } from './kingdom.room';
 
 /**
@@ -24,11 +25,14 @@ export interface MapSummary {
   sx?: number[];
   /** Главы, награду за которые этот игрок получил в этом королевстве. */
   rewarded: number[];
+  /** Корабли на карте: [наш (0 нет, 1 в родных водах, 2 у Королевства кроликов), трофейный 0|1]. */
+  ships?: [number, number];
   /** Где сейчас стоят овечки королевства: [x, y, скин, это я 0|1]. */
   people?: [number, number, number, number][];
 }
 
 const MAX_RES = 64;
+const PARKED = 400;
 
 export function mapSummary(state: PersistedRoom | undefined | null, userId: string): MapSummary | undefined {
   if (!state || typeof state.seed !== 'number') return undefined;
@@ -47,6 +51,13 @@ export function mapSummary(state: PersistedRoom | undefined | null, userId: stri
   const people: [number, number, number, number][] = [];
   for (const p of state.players ?? []) if (Number.isFinite(p.x) && Number.isFinite(p.y)) people.push([p.x, p.y, p.skin | 0, p.uid === userId ? 1 : 0]);
   if (people.length) out.people = people;
+  const ship = state.ship;
+  if (ship?.l === 2) {
+    const n = ship.n;
+    // купленный в кафе стоит на якоре у норы, пока его не повели домой
+    const far = !!state.cafe?.bought && !!n && Math.hypot((n.x ?? 0) - PIRATES.escape.x, (n.y ?? 0) - PIRATES.escape.y) <= PARKED;
+    out.ships = [ship.w ? 0 : far ? 2 : 1, ship.r ? 1 : 0];
+  }
   if (state.zn) out.zn = state.zn.map((z) => [z[0], z[1]]);
   return out;
 }

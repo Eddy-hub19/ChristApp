@@ -35,6 +35,15 @@ describe('mapSummary (сводка сохранения для карты гла
     expect(s.rewarded).toEqual([1, 3]);
   });
 
+  it('корабли: разбитого на карте нет, купленный стоит у норы, трофей отдельно', () => {
+    const ship = (extra: object) => ({ v: 2 as const, s: 9, l: 2, ...extra });
+    expect(mapSummary(base({ ship: ship({}) }), 'A')!.ships).toEqual([1, 0]);
+    expect(mapSummary(base({ ship: ship({ w: 1, r: [0, 0, 0] }) }), 'A')!.ships).toEqual([0, 1]);
+    const bought = { st: 3, inv: {}, ready: [], g: [], coins: 0, served: 0, bought: 1 as const, id: 1 };
+    expect(mapSummary(base({ cafe: bought, ship: ship({ n: { x: -300, y: 4700 } }) }), 'A')!.ships).toEqual([2, 0]);
+    expect(mapSummary(base({ cafe: bought, ship: ship({ n: { x: 0, y: 0 } }) }), 'A')!.ships).toEqual([1, 0]);
+  });
+
   it('курочки и древний остров: строки как в welcome', () => {
     const s = mapSummary(base({ hen: { d: [200, 150, 150, 30], f: 7, w: 3, k: 1, p: 1 }, anc: { t: 7, r: 127, g: 7, gp: 0, d: [0, 1], p: 3, x: 1, f: 3 } }), 'A')!;
     expect(s.hn).toEqual([200, 150, 150, 30, 7, 3, 3, 1, 0, 3]);
