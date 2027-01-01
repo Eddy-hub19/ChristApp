@@ -4,6 +4,7 @@ import { PRODUCTION_CAMPAIGN } from './kingdom.campaign';
 import { interiorAt } from './kingdom.interior';
 import { KingdomRoom } from './kingdom.room';
 import { WARREN_ZONE } from './kingdom.warren';
+import { BERTH_X, BERTH_Y, type ShipNav } from './kingdom.sail';
 import { CafeKitchen, RECIPES, STATION_MS, SUPPLY, SUPPLY_CODES } from './kingdom.cafe.stations';
 
 const at = (k: CafeKitchen, [x, y]: readonly [number, number]) => Object.assign(k.inside.get(0)!, { x, y });
@@ -129,5 +130,35 @@ describe('кафе в комнате', () => {
     expect(interiorAt(r.players[0].x, r.players[0].y)).toBe(WARREN_ZONE);
     // без корабля домой не уплыть
     expect(r.zoneAct('a', 'cafe', 'sail')).toBe('locked');
+  });
+
+  it('соло после главы 60: купить, отплыть из норы, дойти до причала, выйти из гавани - путь на юг', () => {
+    const r = start(61);
+    r.ship.stage = 9;
+    r.ship.launch = 2;
+    r.ship.wrecked = true;
+    Object.assign(r.players[0], { x: CAFE_LAYOUT.door[0], y: CAFE_LAYOUT.door[1] });
+    r.step(50);
+    // с разбитым кораблём после главы 60 из норы никуда не переносит
+    expect(interiorAt(r.players[0].x, r.players[0].y)).toBe(WARREN_ZONE);
+    r.cafe.coins = CAFE.shipPrice;
+    expect(r.buyCafeShip()).toBe(true);
+    for (let i = 0; i < 20; i++) r.step(50);
+    expect([r.south, interiorAt(r.players[0].x, r.players[0].y)]).toEqual([0, WARREN_ZONE]);
+    expect(r.zoneAct('a', 'cafe', 'sail')).toBe('ok');
+    r.step(50);
+    expect([r.players[0].deck, r.south]).toEqual([true, 0]);
+    const nav = (r as unknown as { nav: ShipNav }).nav;
+    Object.assign(nav, { x: BERTH_X, y: BERTH_Y + 200, h: -Math.PI / 2, anchorWant: false, anchorK: 0 });
+    expect(nav.dock()).toBe('ok');
+    for (let i = 0; i < 2000 && !nav.atBerth(); i++) r.step(50);
+    expect([nav.atBerth(), r.south]).toEqual([true, 1]);
+    nav.setGangway(false);
+    for (let i = 0; i < 100; i++) r.step(50);
+    expect(nav.castOff()).toBe('ok');
+    for (let i = 0; i < 2000 && r.south !== 2; i++) r.step(50);
+    r.step(50);
+    expect(r.south).toBe(2);
+    expect(interiorAt(r.players[0].x, r.players[0].y)).toBe(6);
   });
 });

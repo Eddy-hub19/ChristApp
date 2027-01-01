@@ -1777,6 +1777,10 @@ export class KingdomRoom {
   buyCafeShip(): boolean {
     if (!this.cafeReady() || !this.cafe.buyShip()) return false;
     this.ship.wrecked = false;
+    // новое судно ждёт у острова кроликов, а не дома: домой его ведут сами (иначе путь на юг засчитался бы сразу)
+    const Z = PIRATES.escape;
+    this.releaseHelm();
+    Object.assign(this.nav, { x: Z.x, y: Z.y, h: -Math.PI / 2, v: 0, moored: false, docking: null, sailWant: false, sailK: 0, gwWant: false, gwK: 0, anchorWant: true, anchorK: 1 });
     this.dirty = true;
     this.exDirty = true;
     return true;
@@ -2848,6 +2852,8 @@ export class KingdomRoom {
     this.stepShipSite(T);
     this.stepRestartAsk();
     if (this.ship.launch === 2) this.stepNav(dt, T);
+    // причал и выход из гавани происходят в море, где интерьерные шаги не идут
+    this.stepSouth();
     if (this.chapter >= 38) this.ex.step(dt);
     this.depositTempleReserve();
     this.stepGold(T);
@@ -8955,7 +8961,6 @@ export class KingdomRoom {
   }
 
   private stepWarren(T: number) {
-    this.stepSouth();
     for (const p of this.players) if (this.warren.walk(this.slotIndex(p), p.x, p.y)) this.exDirty = true;
     // мостик и плоты трассы меняются сами: клиенту, пока кто-то бежит
     if (!this.warren.trials.race.size) return;
@@ -9004,8 +9009,9 @@ export class KingdomRoom {
   }
 
   /**
-   * Из Варрена домой на купленном корабле: вся команда сразу на палубе в море, дальше ведут сами. Пока идут главы самой норы,
-   * отплыть нельзя.
+   * Из Варрена домой на купленном корабле. Первый отход берёт всю команду; кто вернулся в игру позже, догоняет один:
+   * на палубу, если корабль ещё в море, или сразу на берег у причала, если он уже дома. Корабль при этом не переставляется.
+   * Пока идут главы самой норы, отплыть нельзя.
    */
   private sailHome(p: Player): UseResult {
     if (!this.cafe.bought || !this.shipUsable()) return 'locked';
@@ -9013,19 +9019,20 @@ export class KingdomRoom {
     const ashore = (q: Player) => this.kitchen.inside.has(this.slotIndex(q)) || interiorAt(q.x, q.y) === WARREN_ZONE;
     if (!ashore(p)) return 'far';
     const online = this.players.filter((q) => q.online);
-    // никого не оставляем в норе
-    if (!online.every(ashore)) return 'busy';
-    const Z = PIRATES.escape;
-    this.releaseHelm();
-    Object.assign(this.nav, { x: Z.x, y: Z.y, h: -Math.PI / 2, v: 0, moored: false, docking: null, sailWant: false, sailK: 0, anchorWant: false, anchorK: 0 });
-    for (const q of online) {
+    for (const q of online.every(ashore) ? online : [p]) {
       const slot = this.slotIndex(q);
       this.kitchen.leave(slot);
       this.standUp(q);
+      q.pw = 0;
+      if (this.nav.atBerth()) {
+        q.deck = false;
+        q.x = BAY.muster.x;
+        q.y = BAY.muster.y;
+        continue;
+      }
       q.deck = true;
       q.lv = slot % 2 ? -36 : 36;
       q.lu = 200;
-      q.pw = 0;
       [q.x, q.y] = deckToWorld(this.nav.x, this.nav.y, this.nav.h, q.lv, q.lu);
     }
     this.emit('cv');
