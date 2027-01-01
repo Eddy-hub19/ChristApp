@@ -2,12 +2,13 @@
 
 import { useEffect, useRef } from "react";
 import type { DiveAction } from "./kingdomDive";
+import type { CampAction } from "./kingdomIsland";
 import type { PirateAction, TrophyAction } from "./kingdomRaiders";
 import styles from "./KingdomGame.module.scss";
 
-export type SeaAction = DiveAction | PirateAction | "plunge" | "winch" | `t-${TrophyAction}`;
+export type SeaAction = DiveAction | PirateAction | "plunge" | "winch" | `t-${TrophyAction}` | `p-${CampAction}`;
 
-const ICON: Record<SeaAction, string> = { dive: "🤿", grab: "🤝", tie: "🪢", climb: "🪜", shoot: "🔱", struggle: "💪", surface: "⬆️", hook: "🪝", plunge: "🤿", winch: "⚙️", patch: "🔨", flame: "🔥", raid: "🏴‍☠️", retreat: "↩️", strike: "⚔️", "t-man": "🏴", "t-leave": "↩️", "t-helm": "☸️", "t-unhelm": "✋", "t-sail": "⛵", "t-anchor": "⚓", "t-tow": "🪢", "t-untow": "✂️" };
+const ICON: Record<SeaAction, string> = { dive: "🤿", grab: "🤝", tie: "🪢", climb: "🪜", shoot: "🔱", struggle: "💪", surface: "⬆️", hook: "🪝", plunge: "🤿", winch: "⚙️", patch: "🔨", flame: "🔥", raid: "🏴‍☠️", retreat: "↩️", strike: "⚔️", "t-man": "🏴", "t-leave": "↩️", "t-helm": "☸️", "t-unhelm": "✋", "t-sail": "⛵", "t-anchor": "⚓", "t-tow": "🪢", "t-untow": "✂️", "p-key": "🗝️", "p-free": "🔓", "p-gear": "🎒", "p-rope0": "🔪", "p-rope1": "🔪", "p-winch": "⚓", "p-lever": "🕹️", "p-wedge": "🪵", "p-pebble": "🪨", "p-sail": "⛵" };
 /** Лебёдку держат: команда повторяется, пока кнопка нажата, мс. */
 const HOLD_MS = 300;
 
@@ -39,7 +40,7 @@ export default function KingdomDiveBar({ actions, winch, spears, flames, t, onAc
           onPointerCancel={release}
         >
           <span aria-hidden>{ICON[a]}</span>
-          <span>{t(`ship.${a.replace("t-", "trophy.")}`)}{a === "winch" && winch > 0 ? ` ${winch}%` : a === "shoot" ? ` ${spears}` : a === "flame" ? ` ${flames}` : ""}</span>
+          <span>{t(`ship.${a.replace("t-", "trophy.").replace("p-", "prison.").replace(/rope[01]/, "rope")}`)}{a === "winch" && winch > 0 ? ` ${winch}%` : a === "shoot" ? ` ${spears}` : a === "flame" ? ` ${flames}` : ""}</span>
         </button>
       ))}
     </div>

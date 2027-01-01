@@ -527,6 +527,12 @@ export class KingdomRenderer {
   draw(world: KingdomWorld, now: number, opts: RenderOpts) {
     // своя овечка под водой - вместо мира разрез у борта (джойстик и кнопки работают как обычно)
     const clock = performance.now();
+    // плен: вместо мира - ночной лагерь пиратов
+    if (world.ex.cp) {
+      this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+      world.camp.draw(this.ctx, this.W, this.H, clock, world.you, (slot) => world.players[slot]?.skin ?? 0, this.dpr);
+      return;
+    }
     if (world.sea.inWater(world.you, clock)) {
       this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
       world.sea.draw(this.ctx, this.W, this.H, clock, world.you, (slot) => world.players[slot]?.skin ?? 0, this.dpr);
