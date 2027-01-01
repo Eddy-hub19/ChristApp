@@ -826,8 +826,11 @@ export interface CaveMobView {
   biteAt: number;
   swoopAt: number;
   walk: number;
-  /** Наибольшее здоровье, которое мы видели (для полоски энергокристалла). */
+  /** Наибольшее здоровье, которое мы видели (для полоски энергокристалла и медвежат). */
   maxHp?: number;
+  /** Когда начался замах (mode 1) и когда моб впервые появился: для анимаций медвежат. */
+  windAt?: number;
+  bornAt?: number;
 }
 
 /** Сюжетный зверь: 0 медведь, 1 король лисиц. `x/y` сглажены, `tx/ty` - позиция сервера. `atk` - текущая атака (код как в событии `Ya`), `dyingAt` - когда побеждён. */
@@ -2611,9 +2614,12 @@ export class KingdomWorld {
         m.hp = r[4];
         m.maxHp = Math.max(m.maxHp ?? 0, r[4]);
         m.ang = (r[5] * Math.PI) / 180;
+        if (r[6] === 1 && m.mode !== 1) {
+          m.windAt = now;
+          if (m.kind === 4) this.onBeastSfx?.("cubGrowl", m.x, m.y);
+        }
         m.mode = r[6];
-      } else this.caveMobs.set(r[0], { id: r[0], kind: r[1] >= 0 && r[1] <= 6 ? r[1] : 0, x: r[2], y: r[3], tx: r[2], ty: r[3], hp: r[4], ang: (r[5] * Math.PI) / 180, mode: r[6], hitAt: -1e9, biteAt: -1e9, swoopAt: -1e9, walk: 0, maxHp: r[4] });
-      void now;
+      } else this.caveMobs.set(r[0], { id: r[0], kind: r[1] >= 0 && r[1] <= 6 ? r[1] : 0, x: r[2], y: r[3], tx: r[2], ty: r[3], hp: r[4], ang: (r[5] * Math.PI) / 180, mode: r[6], hitAt: -1e9, biteAt: -1e9, swoopAt: -1e9, walk: 0, maxHp: r[4], windAt: now, bornAt: now });
     }
     for (const id of [...this.caveMobs.keys()]) if (!seen.has(id)) this.caveMobs.delete(id);
   }
@@ -4203,6 +4209,8 @@ export class KingdomWorld {
           if (m.kind === 6) {
             this.onBeastSfx?.("crystalHit", m.x, m.y);
             for (let k = 0; k < 4; k++) this.pushFx({ kind: "chip", x: m.x, y: m.y, vx: (Math.random() - 0.5) * 120, vy: (Math.random() - 0.5) * 120, born: now, life: 480, code: "c", n: k });
+          } else if (m.kind === 4) {
+            this.onBeastSfx?.("cubHurt", m.x, m.y);
           } else if (m.kind >= 2) {
             this.onAncientSfx?.("guardHit", m.x, m.y);
             for (let k = 0; k < 4; k++) this.pushFx({ kind: "chip", x: m.x, y: m.y, vx: (Math.random() - 0.5) * 120, vy: (Math.random() - 0.5) * 120, born: now, life: 480, code: "s", n: k });
@@ -4214,6 +4222,9 @@ export class KingdomWorld {
         if ((e[4] as number) === 6) {
           this.onBeastSfx?.("crystalBreak", e[2] as number, e[3] as number);
           for (let k = 0; k < 10; k++) this.pushFx({ kind: "chip", x: e[2] as number, y: e[3] as number, vx: (Math.random() - 0.5) * 170, vy: (Math.random() - 0.5) * 170, born: now, life: 700, code: "c", n: k });
+        } else if ((e[4] as number) === 4) {
+          this.onBeastSfx?.("cubDown", e[2] as number, e[3] as number);
+          this.pushFx({ kind: "dust", x: e[2] as number, y: e[3] as number, vx: 0, vy: 0, born: now, life: 800, code: "s" });
         } else if ((e[4] as number) >= 2) {
           this.onAncientSfx?.("guardDown", e[2] as number, e[3] as number);
           for (let k = 0; k < 9; k++) this.pushFx({ kind: "chip", x: e[2] as number, y: e[3] as number, vx: (Math.random() - 0.5) * 150, vy: (Math.random() - 0.5) * 150, born: now, life: 640, code: "s", n: k });
@@ -4227,7 +4238,8 @@ export class KingdomWorld {
         const m = this.caveMobs.get(e[1] as number);
         if (m) {
           m.biteAt = now;
-          if (m.kind >= 2) this.onAncientSfx?.(m.kind === 2 ? "golemSlam" : "guardBite", m.x, m.y);
+          if (m.kind === 4) this.onBeastSfx?.("cubBite", m.x, m.y);
+          else if (m.kind >= 2) this.onAncientSfx?.(m.kind === 2 ? "golemSlam" : "guardBite", m.x, m.y);
           else this.onBeastSfx?.(m.kind === 1 ? "batBite" : "ratBite", m.x, m.y);
         }
         break;

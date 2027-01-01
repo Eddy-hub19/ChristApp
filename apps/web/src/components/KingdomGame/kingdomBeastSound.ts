@@ -4,7 +4,7 @@ import { cave, zoneReverb } from "./kingdomMountainSound";
 import { playSynth, sample, audioReady, soundSettings, type Sfx } from "./kingdomSound";
 import type { KingdomWorld } from "./kingdomWorld";
 
-export type BeastSfx = "guardianWake" | "guardianWindup" | "guardianImpact" | "guardianWard" | "bearRoar" | "bearStep" | "bearSwipe" | "bearSlam" | "kingLaugh" | "kingRoar" | "kingStep" | "kingSlash" | "kingDash" | "kingTrap" | "kingThrow" | "foxShield" | "archerShot" | "gateOpen" | "cageOpen" | "torch" | "caveRoar" | "caveStep" | "caveSwipe" | "caveCharge" | "rockWarn" | "rockfall" | "zoneEnter" | "inspect" | "ratBite" | "ratHurt" | "batBite" | "batHurt" | "batScreech" | "keyFound" | "gateSocket" | "gateRumble" | "crystalHit" | "crystalBreak";
+export type BeastSfx = "guardianWake" | "guardianWindup" | "guardianImpact" | "guardianWard" | "bearRoar" | "bearStep" | "bearSwipe" | "bearSlam" | "kingLaugh" | "kingRoar" | "kingStep" | "kingSlash" | "kingDash" | "kingTrap" | "kingThrow" | "foxShield" | "archerShot" | "gateOpen" | "cageOpen" | "torch" | "caveRoar" | "caveStep" | "caveSwipe" | "caveCharge" | "rockWarn" | "rockfall" | "zoneEnter" | "inspect" | "ratBite" | "ratHurt" | "batBite" | "batHurt" | "batScreech" | "keyFound" | "gateSocket" | "gateRumble" | "crystalHit" | "crystalBreak" | "cubGrowl" | "cubBite" | "cubHurt" | "cubDown";
 /** Дальность слышимости и минимальная пауза между одинаковыми звуками (мс). */
 const SPEC: Record<BeastSfx, { range: number; gap: number; vol: number }> = {
   guardianWake: { range: 1200, gap: 420, vol: 0.84 },
@@ -45,6 +45,10 @@ const SPEC: Record<BeastSfx, { range: number; gap: number; vol: number }> = {
   gateRumble: { range: 2600, gap: 1200, vol: 1 },
   crystalHit: { range: 900, gap: 90, vol: 0.55 },
   crystalBreak: { range: 1300, gap: 150, vol: 0.9 },
+  cubGrowl: { range: 600, gap: 180, vol: 0.5 },
+  cubBite: { range: 500, gap: 120, vol: 0.5 },
+  cubHurt: { range: 500, gap: 90, vol: 0.5 },
+  cubDown: { range: 700, gap: 120, vol: 0.6 },
 };
 const last: Partial<Record<BeastSfx, number>> = {};
 
@@ -133,6 +137,23 @@ function draw(name: BeastSfx, c: AudioContext, out: AudioNode) {
     case "guardianWard":
       tone(c, out, "sine", 650, 330, 0.37, 0.005, 0.32);
       tone(c, out, "triangle", 950, 470, 0.11, 0.025, 0.3, 0.08);
+      break;
+    case "cubGrowl":
+      // тонкий детский рык: выше и короче медвежьего
+      tone(c, out, "sawtooth", 260, 190, 0.22, 0.03, 0.3, 0, 24);
+      hiss(c, out, "bandpass", 900, 0.1, 0.03, 0.25, 0, 1.6);
+      break;
+    case "cubBite":
+      hiss(c, out, "bandpass", 1900, 0.2, 0.01, 0.1, 0, 1.4);
+      tone(c, out, "triangle", 340, 170, 0.18, 0.005, 0.1);
+      break;
+    case "cubHurt":
+      tone(c, out, "triangle", 620, 380, 0.25, 0.008, 0.16, 0, 18);
+      break;
+    case "cubDown":
+      // обиженный писк убегающего медвежонка
+      tone(c, out, "triangle", 700, 300, 0.25, 0.01, 0.4, 0, 14);
+      hiss(c, out, "lowpass", 500, 0.12, 0.005, 0.2, 0.1);
       break;
     case "bearRoar":
       // низкий хриплый рёв с дрожанием
