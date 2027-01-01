@@ -6,6 +6,8 @@ import { STORM } from './kingdom.storm';
 import { insideRects, moveWithin, shipDeckLocal } from './kingdom.map';
 
 export const PIRATES = {
+  /** Куда выходит свой корабль после побега из плена. */
+  escape: { x: -300, y: 4700 },
   /** Катсцена перехвата: пока идёт, никто не гонится. */
   introMs: 11_000,
   spawnDist: 900,

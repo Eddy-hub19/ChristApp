@@ -14,6 +14,7 @@ import { Expedition, type ExHost, type PersistedEx, ROUTE, SQ, PO, PQ } from './
 import { DIVE, Rescue, screenDir } from './kingdom.rescue';
 import { SQUID, SquidFight } from './kingdom.squid';
 import { PIRATES, PirateFight, type PirateEvent } from './kingdom.pirates';
+import { freshPrison, Prison, PRISON, PRISON_OPS, type PrisonEvent, type PrisonOp } from './kingdom.prison';
 import { ShipBuild, type PersistedShip, type ShipHost, type ShipResult } from './kingdom.ship';
 import { ShipNav, BERTH_H, BERTH_X, BERTH_Y, angDiff, type NavHost, type NavResult } from './kingdom.sail';
 import { Shipyard, type PersistedYard, type YardHost, type YardResult } from './kingdom.yard';
@@ -2935,6 +2936,7 @@ export class KingdomRoom {
       return;
     }
     // здоровье не восстанавливается само: только едой (плоды, еда, хлеб) или отдыхом в доме за еду со склада
+    if (this.prison) return; // в плену: позиции ведёт `stepPrison`
     if (this.trophyCrew.has(this.slotIndex(p))) return; // на трофее: ведёт `stepTrophy`
     if (p.boat) {
       if (!this.squid?.divers.has(this.slotIndex(p)) && !this.pirates?.boarders.has(this.slotIndex(p))) this.stepAboard(p, dt, T);
@@ -3062,6 +3064,7 @@ export class KingdomRoom {
     if (this.chapter >= 38) this.ex.onShip(this.nav.x, this.nav.y, this.nav.moored, this.nav.docking);
     this.stepRoute(dt, T);
     this.stepTrophy(dt, T);
+    this.stepPrison(dt, T);
     // пока идёт маршрут с затонувшим кораблём, шторм главы не начинается
     const q = this.ex.sq();
     if ((q < SQ.collision || q >= SQ.treasure) && !(this.ex.route() === ROUTE.pirates && !this.ex.po())) this.stepStorm(dt);
@@ -3422,6 +3425,97 @@ export class KingdomRoom {
     else if (what === 'anchor') n.setAnchor(!n.anchorWant);
     else return 'bad';
     return done();
+  }
+
+  /** Лагерь пиратов, пока отряд в плену. Сделанное хранится в `ship.prison`, позиции - только в памяти: после перезапуска все снова в клетке. */
+  prison: Prison | null = null;
+  private prisonAt = 0;
+
+  private stepPrison(dt: number, T: number) {
+    if (!this.ex.captive() || this.ship.launch !== 2) {
+      this.prison = null;
+      return;
+    }
+    if (!this.prison) this.enterPrison();
+    const camp = this.prison!;
+    const actors = this.players.map((p, slot) => ({ slot, online: p.online, ang: p.ang, pw: T >= p.stunUntil ? p.pw : 0 }));
+    this.prisonOut(camp.step(dt, T, actors, KINGDOM.player.speed));
+    if (this.prison !== camp) return;
+    this.placeInmates(camp);
+    this.prisonAt += dt;
+    if (this.prisonAt >= 100) {
+      this.prisonAt = 0;
+      this.emit('Yr', ...camp.row());
+    }
+    this.posDirty = true;
+  }
+
+  private enterPrison() {
+    this.ship.prison ??= freshPrison();
+    this.prison = new Prison(this.ship.prison);
+    this.releaseHelm();
+    // корабль увели на буксире и привязали в бухте острова: стоит на якоре, пока его не отвяжут
+    Object.assign(this.nav, { v: 0, sailWant: false, sailK: 0, anchorWant: true, anchorK: 1 });
+    this.boats = this.boats.filter((b) => b.id !== DINGHY.id);
+    for (const p of this.players) {
+      p.deck = false;
+      p.boat = 0;
+      p.boatId = 0;
+      p.hp = Math.max(p.hp, Math.ceil(KINGDOM.player.maxHp / 2));
+      this.emit('H', this.slotIndex(p), p.hp);
+    }
+    this.dirty = true;
+  }
+
+  private placeInmates(camp: Prison) {
+    for (const [slot, c] of camp.inmates) {
+      const p = this.players[slot];
+      if (!p) continue;
+      p.x = PRISON.origin.x + c.x;
+      p.y = PRISON.origin.y + c.y;
+    }
+  }
+
+  private prisonOut(events: PrisonEvent[]) {
+    for (const e of events) {
+      if (e.k === 'caught') this.emit('Yc', e.slot);
+      else if (e.k === 'open') this.emit('Yo', e.slot);
+      else if (e.k === 'pebble') this.emit('Yp', Math.round(e.x), Math.round(e.y));
+      else if (e.k === 'wake') this.emit('Yw', e.guard);
+      else if (e.k === 'progress') this.dirty = true;
+      else this.escapePrison();
+    }
+  }
+
+  /** Отплытие: свой корабль выходит из бухты в море носом на север. */
+  private escapePrison() {
+    if (!this.ex.finishPirates(PO.escaped)) return;
+    this.prison = null;
+    this.ship.prison = null;
+    const Z = PIRATES.escape;
+    Object.assign(this.nav, { x: Z.x, y: Z.y, h: -Math.PI / 2, v: 0, moored: false, docking: null, sailWant: false, sailK: 0, anchorWant: false, anchorK: 0 });
+    for (const p of this.players) {
+      const slot = this.slotIndex(p);
+      p.deck = true;
+      p.lv = slot % 2 ? -36 : 36;
+      p.lu = 200;
+      p.pw = 0;
+      [p.x, p.y] = deckToWorld(this.nav.x, this.nav.y, this.nav.h, p.lv, p.lu);
+    }
+    this.emit('Ye');
+    this.posDirty = true;
+    this.dirty = true;
+    this.exDirty = true;
+  }
+
+  private prisonCmd(slot: number, what: unknown): UseResult {
+    const camp = this.prison;
+    if (!camp) return 'none';
+    if (!PRISON_OPS.includes(what as PrisonOp)) return 'bad';
+    const online = this.players.flatMap((p, i) => (p.online ? [i] : []));
+    const res = camp.command(slot, what as PrisonOp, this.time, online);
+    this.prisonOut(res.events);
+    return res.r;
   }
 
   /** Встреча с пиратами. Не сохраняется: после перезапуска перехват начинается заново (шаг `pq` и плен - сохраняются). */
@@ -3791,6 +3885,7 @@ export class KingdomRoom {
     }
     if (op === 'dive' || op === 'grab' || op === 'tie' || op === 'climb') return this.rescueCmd(p, slot, op);
     if (op === 'plunge' || op === 'shoot' || op === 'struggle' || op === 'surface' || op === 'hook' || op === 'winch') return this.squidCmd(p, slot, op);
+    if (op === 'prison') return this.prisonCmd(slot, arg);
     if (this.pirates?.tied.has(slot) || this.ex.captive()) return 'held';
     if (op === 'trophy') return this.trophyCmd(p, slot, arg);
     if (this.trophyCrew.has(slot)) return 'busy';
