@@ -535,7 +535,7 @@ export const CHAPTERS: readonly ChapterDef[] = [
   {
     id: 26,
     goals: [
-      { kind: 'have', res: 'w', need: 500 },
+      { kind: 'have', res: 'w', need: 300 },
       { kind: 'have', res: 's', need: 350 },
       { kind: 'have', res: 'food', need: 250 },
       { kind: 'have', res: 'i', need: 150 },

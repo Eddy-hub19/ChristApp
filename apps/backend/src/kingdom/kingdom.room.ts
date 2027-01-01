@@ -10789,7 +10789,8 @@ export class KingdomRoom {
       case 'have':
         return this.stats.hv & (1 << this.goalIndex(g)) ? this.goalNeed(g) : this.haveCount(g.res);
       case 'upgrades':
-        return this.upgradesExhausted() ? this.goalNeed(g) : this.stats.upg;
+        // засчитываются и улучшения, сделанные до этой главы (уровни построенных зданий)
+        return this.upgradesExhausted() ? this.goalNeed(g) : Math.max(this.stats.upg, this.upgradeLevels());
       case 'ms':
         return this.ex.has(g.id) ? 1 : 0;
       case 'zp':
@@ -10892,6 +10893,11 @@ export class KingdomRoom {
       this.statsDirty = true;
       this.dirty = true;
     }
+  }
+
+  /** Сколько улучшений уже сделано за всё время: уровни построенных зданий сверх первого. */
+  private upgradeLevels(): number {
+    return this.sites.reduce((n, s) => n + (s.built ? Math.max(0, s.level - 1) : 0), 0);
   }
 
   /**

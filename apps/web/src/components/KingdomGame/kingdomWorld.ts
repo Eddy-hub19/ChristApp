@@ -1946,7 +1946,8 @@ export class KingdomWorld {
     }
     if (g.kind === "upgrades") {
       const need = scaled(g.need, this.solo);
-      const have = this.upgradesExhausted() ? need : this.stats.upg;
+      const built = this.sites.reduce((n, s) => n + (s.built ? Math.max(0, s.level - 1) : 0), 0);
+      const have = this.upgradesExhausted() ? need : Math.max(this.stats.upg, built);
       return { have: Math.min(have, need), need, done: have >= need };
     }
     if (g.kind === "ms") {

@@ -97,12 +97,12 @@ describe("KingdomWorld: story and new goals", () => {
   });
 
   it("have goals count store and backpacks; latched bit keeps them done; food sums edible codes", () => {
-    const w = new KingdomWorld(welcome({ store: { w: 300, f: 100, q: 40 } }), 0);
+    const w = new KingdomWorld(welcome({ store: { w: 200, f: 100, q: 40 } }), 0);
     const g = CHAPTERS[25].goals;
-    expect(w.goalProgress(g[0])).toMatchObject({ have: 300, need: 500, done: false });
+    expect(w.goalProgress(g[0])).toMatchObject({ have: 200, need: 300, done: false });
     expect(w.goalProgress(g[2])).toMatchObject({ have: 100, done: false });
     w.stats.hv = 1;
-    expect(w.goalProgress(g[0])).toMatchObject({ have: 500, need: 500, done: true });
+    expect(w.goalProgress(g[0])).toMatchObject({ have: 300, need: 300, done: true });
     expect(w.goalProgress(g[1]).done).toBe(false);
   });
 
