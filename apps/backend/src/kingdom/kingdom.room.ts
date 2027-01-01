@@ -16,6 +16,8 @@ import { SQUID, SquidFight } from './kingdom.squid';
 import { PIRATES, PirateFight, type PirateEvent } from './kingdom.pirates';
 import { RABBIT_SHIP } from './kingdom.block3';
 import { MAZE, Warren, WARREN_OPS, WARREN_POINTS, WARREN_ZONE, type PersistedWarren, type WarrenEvent, type WarrenOp } from './kingdom.warren';
+import { CAFE_LAYOUT } from './kingdom.cafe.layout';
+import { CafeKitchen } from './kingdom.cafe.stations';
 import { RACE, type TrialEvent } from './kingdom.warren.trials';
 import { CAFE, Cafe, type PersistedCafe } from './kingdom.cafe';
 import { freshPrison, Prison, PRISON, PRISON_OPS, type PrisonEvent, type PrisonOp } from './kingdom.prison';
@@ -1699,15 +1701,19 @@ export class KingdomRoom {
   }
 
   /** Состояние главы 10 для клиентов: вехи экспедиции и верфь (строка верфи только когда она есть). */
-  exView(): ({ y?: number[]; sh?: number[]; sd?: number[]; dg?: number[]; gr?: number[]; pf?: number[]; tr?: number[]; sw?: 1; wp?: number[]; wq?: number[] } & ReturnType<Expedition['view']>) | undefined {
+  exView(): ({ y?: number[]; sh?: number[]; sd?: number[]; dg?: number[]; gr?: number[]; pf?: number[]; tr?: number[]; sw?: 1; wp?: number[]; wq?: number[]; cr?: number[]; cs?: number[] } & ReturnType<Expedition['view']>) | undefined {
     const live = this.chapter >= 31 || this.ex.touched();
     if (!live) return undefined;
-    const v: { y?: number[]; sh?: number[]; sd?: number[]; dg?: number[]; gr?: number[]; pf?: number[]; tr?: number[]; sw?: 1; wp?: number[]; wq?: number[] } & ReturnType<Expedition['view']> = this.ex.view();
+    const v: { y?: number[]; sh?: number[]; sd?: number[]; dg?: number[]; gr?: number[]; pf?: number[]; tr?: number[]; sw?: 1; wp?: number[]; wq?: number[]; cr?: number[]; cs?: number[] } & ReturnType<Expedition['view']> = this.ex.view();
     if (this.chapter >= 33 || this.yard.touched()) v.y = this.yard.row();
     if (this.ship.wrecked) v.sw = 1;
     if (storyOfChapter(this.chapter)?.zone === WARREN_ZONE) {
       v.wp = this.warren.row();
       v.wq = this.warren.trials.row(this.time);
+    }
+    if (this.cafeReady()) {
+      v.cr = this.kitchen.handRow();
+      v.cs = this.kitchen.stationRow();
     }
     if (this.chapter >= 35 || this.ship.touched()) v.sh = this.ship.launch === 2 ? [...this.ship.row(), ...this.nav.row()] : this.ship.row();
     if (v.sh && !this.ship.done()) v.sd = [...this.ship.delivered];
@@ -2675,6 +2681,8 @@ export class KingdomRoom {
       if (this.warren.maze.has(this.slotIndex(p))) [p.x, p.y] = MAZE.back;
       if (this.warren.trials.race.has(this.slotIndex(p))) [p.x, p.y] = RACE.enter;
       this.warren.drop(this.slotIndex(p));
+      if (this.kitchen.inside.has(this.slotIndex(p))) [p.x, p.y] = CAFE_LAYOUT.door;
+      this.kitchen.leave(this.slotIndex(p));
       this.trophyLeave(this.slotIndex(p));
       if (this.nav.helm === this.slotIndex(p)) this.releaseHelm();
       p.guard = false;
@@ -2989,6 +2997,7 @@ export class KingdomRoom {
     if (this.prison) return; // в плену: позиции ведёт `stepPrison`
     if (this.warren.maze.has(this.slotIndex(p))) return this.stepMaze(p, dt, T); // в лабиринте своя карта
     if (this.warren.trials.race.has(this.slotIndex(p))) return this.stepRace(p, dt, T); // и у гонок
+    if (this.kitchen.inside.has(this.slotIndex(p))) return this.stepCafeWalk(p, dt, T); // и у кафе
     if (this.rabbit.aboard.has(this.slotIndex(p))) return; // на плоту: ведёт `stepFerry`
     if (this.trophyCrew.has(this.slotIndex(p))) return; // на трофее: ведёт `stepTrophy`
     if (p.boat) {
@@ -3119,13 +3128,6 @@ export class KingdomRoom {
     this.stepTrophy(dt, T);
     this.stepPrison(dt, T);
     if (this.cafeReady() && this.players.some((p) => p.online)) this.cafe.step(this.time, isNightHour(this.hour()), this.solo);
-    for (const p of this.players) if (this.warren.walk(this.slotIndex(p), p.x, p.y)) this.exDirty = true;
-    // мостик и плоты трассы меняются сами: клиенту, пока кто-то бежит
-    if (this.warren.trials.race.size) {
-      const key = (this.warren.trials.bridgeDown(T) ? 2 : 0) + (this.warren.trials.platformUp(T) ? 1 : 0);
-      if (key !== this.raceKey) this.exDirty = true;
-      this.raceKey = key;
-    }
     // пока идёт маршрут с затонувшим кораблём, шторм главы не начинается
     const q = this.ex.sq();
     if ((q < SQ.collision || q >= SQ.treasure) && !(this.ex.route() === ROUTE.pirates && !this.ex.po())) this.stepStorm(dt);
@@ -8854,6 +8856,7 @@ export class KingdomRoom {
       return 'ok';
     }
     if (op === 'warren') return this.warrenCmd(p, arg);
+    if (op === 'cafe') return this.cafeCmd(p, arg);
     const zone = interiorAt(p.x, p.y);
     if (zone < 0) return 'far';
     const def = INTERIORS[zone];
@@ -8915,6 +8918,118 @@ export class KingdomRoom {
       return 'ok';
     }
     return 'bad';
+  }
+
+  private stepWarren(T: number) {
+    for (const p of this.players) if (this.warren.walk(this.slotIndex(p), p.x, p.y)) this.exDirty = true;
+    // мостик и плоты трассы меняются сами: клиенту, пока кто-то бежит
+    if (!this.warren.trials.race.size) return;
+    const key = (this.warren.trials.bridgeDown(T) ? 2 : 0) + (this.warren.trials.platformUp(T) ? 1 : 0);
+    if (key !== this.raceKey) this.exDirty = true;
+    this.raceKey = key;
+  }
+
+  /** Станции кафе (kingdom.cafe.stations.ts): продукты в лапах и блюда на плите. */
+  readonly kitchen = new CafeKitchen();
+  private kitchenAt = 0;
+
+  /** `enter`/`leave` у двери, остальное - действия внутри; `buy` - новый корабль за монеты. */
+  private cafeCmd(p: Player, what: unknown): UseResult {
+    if (typeof what !== 'string' || !this.cafeReady()) return 'locked';
+    const slot = this.slotIndex(p);
+    const inside = this.kitchen.inside.has(slot);
+    if (what === 'sail') return this.sailHome(p);
+    if (what === 'enter') {
+      if (inside || interiorAt(p.x, p.y) !== WARREN_ZONE) return 'bad';
+      if (Math.hypot(p.x - CAFE_LAYOUT.door[0], p.y - CAFE_LAYOUT.door[1]) > CAFE_LAYOUT.reach + 20) return 'far';
+      this.standUp(p);
+      this.kitchen.enter(slot);
+      this.cafe.dirty = true;
+      this.moveCafe(p, CAFE_LAYOUT.origin.x + CAFE_LAYOUT.inside[0], CAFE_LAYOUT.origin.y + CAFE_LAYOUT.inside[1], 1);
+      return 'ok';
+    }
+    if (!inside) return 'far';
+    const c = this.kitchen.inside.get(slot)!;
+    if (what === 'leave') {
+      if (Math.hypot(c.x - CAFE_LAYOUT.inside[0], c.y - CAFE_LAYOUT.inside[1]) > CAFE_LAYOUT.reach) return 'far';
+      this.kitchen.leave(slot);
+      this.moveCafe(p, CAFE_LAYOUT.door[0], CAFE_LAYOUT.door[1], 0);
+      return 'ok';
+    }
+    if (what === 'buy') {
+      if (Math.hypot(c.x - CAFE_LAYOUT.tray[0], c.y - CAFE_LAYOUT.tray[1]) > CAFE_LAYOUT.reach) return 'far';
+      return this.buyCafeShip() ? 'ok' : 'poor';
+    }
+    const res = this.kitchen.command(this.cafe, slot, what, this.time, this.solo);
+    if (res === 'ok') {
+      this.exDirty = true;
+      this.dirty = true;
+    }
+    return res;
+  }
+
+  /**
+   * Из Варрена домой на купленном корабле: вся команда сразу на палубе в море, дальше ведут сами. Пока идут главы самой норы,
+   * отплыть нельзя.
+   */
+  private sailHome(p: Player): UseResult {
+    if (!this.cafe.bought || !this.shipUsable()) return 'locked';
+    if (this.storyTarget()?.zone === WARREN_ZONE) return 'locked';
+    const ashore = (q: Player) => this.kitchen.inside.has(this.slotIndex(q)) || interiorAt(q.x, q.y) === WARREN_ZONE;
+    if (!ashore(p)) return 'far';
+    const online = this.players.filter((q) => q.online);
+    // никого не оставляем в норе
+    if (!online.every(ashore)) return 'busy';
+    const Z = PIRATES.escape;
+    this.releaseHelm();
+    Object.assign(this.nav, { x: Z.x, y: Z.y, h: -Math.PI / 2, v: 0, moored: false, docking: null, sailWant: false, sailK: 0, anchorWant: false, anchorK: 0 });
+    for (const q of online) {
+      const slot = this.slotIndex(q);
+      this.kitchen.leave(slot);
+      this.standUp(q);
+      q.deck = true;
+      q.lv = slot % 2 ? -36 : 36;
+      q.lu = 200;
+      q.pw = 0;
+      [q.x, q.y] = deckToWorld(this.nav.x, this.nav.y, this.nav.h, q.lv, q.lu);
+    }
+    this.emit('cv');
+    this.dirty = true;
+    this.exDirty = true;
+    this.posDirty = true;
+    return 'ok';
+  }
+
+  private moveCafe(p: Player, x: number, y: number, inside: 0 | 1) {
+    p.x = x;
+    p.y = y;
+    p.pw = 0;
+    this.emit('ce', this.slotIndex(p), inside);
+    this.dirty = true;
+    this.exDirty = true;
+    this.posDirty = true;
+  }
+
+  private stepCafeWalk(p: Player, dt: number, T: number) {
+    const slot = this.slotIndex(p);
+    if (p.pw <= 0 || T < p.stunUntil) return;
+    this.kitchen.walk(slot, p.ang, KINGDOM.player.speed * p.speedMul * p.pw * (dt / 1000));
+    const c = this.kitchen.inside.get(slot)!;
+    p.x = CAFE_LAYOUT.origin.x + c.x;
+    p.y = CAFE_LAYOUT.origin.y + c.y;
+    this.posDirty = true;
+  }
+
+  private stepKitchen(dt: number) {
+    if (!this.kitchen.jobs.size) return;
+    const changed = this.kitchen.step(this.cafe, dt);
+    this.kitchenAt += dt;
+    // прогресс станций клиенту дважды в секунду, смена состояния - сразу
+    if (changed || this.kitchenAt >= 500) {
+      this.kitchenAt = 0;
+      this.exDirty = true;
+      if (changed) this.dirty = true;
+    }
   }
 
   private raceKey = 0;
@@ -9113,7 +9228,7 @@ export class KingdomRoom {
   private onExpedition(): boolean {
     const zone = storyOfChapter(this.chapter)?.zone;
     const online = this.players.filter((p) => p.online);
-    return zone !== undefined && online.length > 0 && online.every((p) => interiorAt(p.x, p.y) === zone || this.warren.maze.has(this.slotIndex(p)) || this.warren.trials.race.has(this.slotIndex(p)));
+    return zone !== undefined && online.length > 0 && online.every((p) => interiorAt(p.x, p.y) === zone || this.warren.maze.has(this.slotIndex(p)) || this.warren.trials.race.has(this.slotIndex(p)) || this.kitchen.inside.has(this.slotIndex(p)));
   }
 
   /** Зона, в которой идёт бой по волнам (-1 - боя нет): незаконченный бой не сохраняется пройденным. */
@@ -9208,12 +9323,13 @@ export class KingdomRoom {
     this.stepFerry(target, T);
     for (const p of this.players) {
       if (!p.online || p.deadUntil > 0) continue;
-      if (this.warren.maze.has(this.slotIndex(p)) || this.warren.trials.race.has(this.slotIndex(p))) continue;
+      if (this.warren.maze.has(this.slotIndex(p)) || this.warren.trials.race.has(this.slotIndex(p)) || this.kitchen.inside.has(this.slotIndex(p))) continue;
       const z = interiorAt(p.x, p.y);
       // с острова потерпевших в Варрен только на кроличьем корабле (stepFerry)
       if (target && z !== target.zone) {
         if (!this.byFerry(z, target)) this.enterStoryZone(p, target);
-      } else if (!target && z >= 4 && storyOfZone(z) && storyOfZone(z)!.to < this.chapter) {
+        // из Варрена домой только своим ходом на новом корабле (sailHome)
+      } else if (!target && z >= 4 && z !== WARREN_ZONE && storyOfZone(z) && storyOfZone(z)!.to < this.chapter) {
         const def = INTERIORS[z];
         p.x = def.entrance.out.x + (this.slotIndex(p) === 0 ? -22 : 22);
         p.y = def.entrance.out.y;
@@ -9286,6 +9402,8 @@ export class KingdomRoom {
   private stepInterior(dt: number, T: number) {
     this.stepZoneStory(dt, T);
     this.stepWork(dt);
+    this.stepWarren(T);
+    this.stepKitchen(dt);
     const inside = this.players.filter((p) => p.online && interiorAt(p.x, p.y) >= 0);
     this.stepTemple(dt, T, inside.filter((p) => interiorAt(p.x, p.y) === TEMPLE_ZONE));
     if (inside.length === 0) {
