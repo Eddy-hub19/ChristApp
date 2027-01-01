@@ -57,9 +57,11 @@ export interface PrisonProgress {
   wedged: number;
   ropes: number;
   anchor: boolean;
+  /** Кого-то поймали хоть раз: тогда побег не «Тише тени». */
+  caught: boolean;
 }
 
-export const freshPrison = (): PrisonProgress => ({ gear: false, gate: false, wedged: -1, ropes: 0, anchor: false });
+export const freshPrison = (): PrisonProgress => ({ gear: false, gate: false, wedged: -1, ropes: 0, anchor: false, caught: false });
 
 export interface PrisonActor {
   slot: number;
@@ -188,6 +190,7 @@ export class Prison {
       if (g.see < 1) return;
       for (const [slot, c] of seen) {
         this.cageIt(c, slot);
+        this.progress.caught = true;
         out.push({ k: 'caught', slot });
       }
       g.see = 0;

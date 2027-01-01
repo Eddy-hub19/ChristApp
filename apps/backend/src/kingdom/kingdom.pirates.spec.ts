@@ -1,6 +1,7 @@
-import { BAY, BIGPIER_SITE, ISLE, KINGDOM, SHIPSTORE_SITE, SHIPYARD_SITE, SITES } from './kingdom.config';
+import { BAY, BIGPIER_SITE, INTERIORS, ISLE, KINGDOM, SHIPSTORE_SITE, SHIPYARD_SITE, SITES } from './kingdom.config';
 import { interiorAt } from './kingdom.interior';
 import { DINGHY, MS, ROUTE_ZONES, SHIP, SHIP_CODES, TROPHY } from './kingdom.block2';
+import { RABBIT_SHIP } from './kingdom.block3';
 import { PRODUCTION_CAMPAIGN } from './kingdom.campaign';
 import { PO, PQ, ROUTE } from './kingdom.expedition';
 import { PIRATES } from './kingdom.pirates';
@@ -278,6 +279,8 @@ describe('пираты: побег из плена', () => {
     Object.assign(camp.inmate(0), { x: PRISON.ship[0], y: PRISON.ship[1] });
     expect(r.shipCmd('a', 'prison', 'sail')).toBe('ok');
     expect(r.ex.po()).toBe(PO.escaped);
+    // ни разу не поймали
+    expect(r.achieved.quietShadow).toEqual(['a']);
     expect(r.ex.captive()).toBe(false);
     expect(r.prison).toBeNull();
     expect(r.players[0].x).toBeLessThan(PRISON.origin.x);
@@ -314,5 +317,58 @@ describe('крушение главы 12 и корабли главы 11', () =>
     expect(again.ship.trophy).not.toBeNull();
     expect(again.ship.launch).toBe(2);
     expect(again.ex.has(ISLE.storm)).toBe(true);
+    expect(again.ship.wrecked).toBe(true);
+    uids.forEach((u) => again.setOnline(u, true));
+    expect(again.shipCmd('a', 'anchor')).toBe('locked');
+    expect(again.exView()!.sw).toBe(1);
+  });
+});
+
+describe('кроличий корабль после главы 12', () => {
+  const ashore = (mode: 'solo' | 'coop') => {
+    const base = atSea(mode);
+    const r = restore({ ...base.serialize(), chapter: 50 });
+    const uids = mode === 'coop' ? ['a', 'b'] : ['a'];
+    uids.forEach((u) => r.setOnline(u, true));
+    r.ex.set(ISLE.storm);
+    r.step(DT);
+    // к финалу главы весь остров открыт
+    r.zones[ISLE.zone][0] = (1 << INTERIORS[ISLE.zone].sections.length) - 1;
+    (r as unknown as { setChapter: (n: number) => void }).setChapter(51);
+    r.step(DT);
+    return r;
+  };
+  const raft = INTERIORS[ISLE.zone].exit;
+
+  it.each(['solo', 'coop'] as const)('(%s) с острова не уйти домой: все садятся на плот, потом Варрен', (mode) => {
+    const r = ashore(mode);
+    const n = mode === 'coop' ? 2 : 1;
+    const zones = () => r.players.slice(0, n).map((p) => interiorAt(p.x, p.y));
+    expect(zones()).toEqual(Array(n).fill(ISLE.zone));
+    Object.assign(r.players[0], { x: raft.x, y: raft.y });
+    expect(r.zoneAct('a', 'exit', ISLE.zone)).toBe('locked');
+    run(r, RABBIT_SHIP.ms + 500);
+    if (mode === 'coop') {
+      // ждём напарника
+      expect(zones()).toEqual([ISLE.zone, ISLE.zone]);
+      Object.assign(r.players[1], { x: raft.x, y: raft.y });
+      run(r, RABBIT_SHIP.ms + 500);
+    }
+    expect(zones()).toEqual(Array(n).fill(RABBIT_SHIP.to));
+    expect(r.rabbit.aboard.size).toBe(0);
+  });
+
+  it('вышедший напарник не держит корабль, а вернувшись, доплывает сам', () => {
+    const r = ashore('coop');
+    r.setOnline('b', false);
+    Object.assign(r.players[0], { x: raft.x, y: raft.y });
+    run(r, RABBIT_SHIP.ms + 500);
+    expect(interiorAt(r.players[0].x, r.players[0].y)).toBe(RABBIT_SHIP.to);
+    r.setOnline('b', true);
+    run(r, 200);
+    expect(interiorAt(r.players[1].x, r.players[1].y)).toBe(ISLE.zone);
+    Object.assign(r.players[1], { x: raft.x, y: raft.y });
+    run(r, RABBIT_SHIP.ms + 500);
+    expect(interiorAt(r.players[1].x, r.players[1].y)).toBe(RABBIT_SHIP.to);
   });
 });
