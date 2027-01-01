@@ -604,7 +604,7 @@ export class Winter {
     q.left = Math.max(0, q.left - 1);
     q.at = this.host.time() + regrowMs;
     this.firs.set(i, q);
-    this.host.emit('Xh', slot, i, q.left);
+    this.host.emit('Xi', slot, i, q.left);
     this.changed();
   }
 

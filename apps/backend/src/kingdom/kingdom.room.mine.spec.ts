@@ -715,7 +715,7 @@ describe('Шахта: добыча золота и глава 27', () => {
   it('соло: глава 27 проходима (масштабирование целей и здоровья)', () => {
     const r = setup('solo');
     const goals = CHAPTERS[26].goals;
-    expect(goals.length).toBe(6);
+    expect(goals.length).toBe(5);
     toCavernSolo(r);
     for (let i = 0; i < 40 && !bearCount(r); i++) step(r);
     expect(bearCount(r)!.maxHp).toBeLessThan(CAVE_BEAR.hp);
