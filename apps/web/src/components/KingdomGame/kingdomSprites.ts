@@ -1114,6 +1114,12 @@ export interface Layer {
   k: number;
 }
 
+/** Зимнее оформление острова: снег на земле и свой забор поверх него. */
+export interface IslandWinter {
+  ground: (L: Layer) => void;
+  fence: (g: CanvasRenderingContext2D, runs: [number, number][][]) => void;
+}
+
 const GS = 0.7;
 const FENCE_IN = 26;
 const P = (x: number, y: number): [number, number] => [(x - y) * ISO_X, (x + y) * ISO_Y];
@@ -1143,8 +1149,8 @@ export function fenceGaps(terr: number, homePier = false, river = false): { edge
   return out;
 }
 
-function fenceEdge(g: CanvasRenderingContext2D, pts: (t: number) => [number, number], len: number, gaps: [number, number][]) {
-  // участки забора без проёмов
+/** Участки забора вдоль стороны без проёмов: для каждого - расстояния столбиков от начала стороны. */
+function fencePosts(len: number, gaps: [number, number][]): number[][] {
   const cuts: [number, number][] = [];
   let cur = 0;
   for (const [a, b] of [...gaps].sort((x, y) => x[0] - y[0])) {
@@ -1152,37 +1158,40 @@ function fenceEdge(g: CanvasRenderingContext2D, pts: (t: number) => [number, num
     cur = Math.max(cur, b);
   }
   if (cur < len) cuts.push([cur, len]);
-  g.lineCap = "round";
-  for (const [a, b] of cuts) {
+  return cuts.map(([a, b]) => {
     const n = Math.max(1, Math.round((b - a) / 50));
-    const pp: [number, number][] = [];
-    for (let i = 0; i <= n; i++) pp.push(pts(a + ((b - a) * i) / n));
-    g.strokeStyle = "rgba(60,35,15,0.28)";
-    g.lineWidth = 5;
+    return Array.from({ length: n + 1 }, (_, i) => a + ((b - a) * i) / n);
+  });
+}
+
+/** Летний забор по участку из изо-точек столбиков. */
+function fenceRun(g: CanvasRenderingContext2D, pp: [number, number][]) {
+  g.lineCap = "round";
+  g.strokeStyle = "rgba(60,35,15,0.28)";
+  g.lineWidth = 5;
+  g.beginPath();
+  pp.forEach(([x, y], i) => (i ? g.lineTo(x, y + 3) : g.moveTo(x, y + 3)));
+  g.stroke();
+  for (const h of [10, 20]) {
+    g.strokeStyle = h === 20 ? "#c99a62" : "#b0824d";
+    g.lineWidth = 4;
     g.beginPath();
-    pp.forEach(([x, y], i) => (i ? g.lineTo(x, y + 3) : g.moveTo(x, y + 3)));
+    pp.forEach(([x, y], i) => (i ? g.lineTo(x, y - h) : g.moveTo(x, y - h)));
     g.stroke();
-    for (const h of [10, 20]) {
-      g.strokeStyle = h === 20 ? "#c99a62" : "#b0824d";
-      g.lineWidth = 4;
-      g.beginPath();
-      pp.forEach(([x, y], i) => (i ? g.lineTo(x, y - h) : g.moveTo(x, y - h)));
-      g.stroke();
-    }
-    for (const [x, y] of pp) {
-      g.strokeStyle = "#8a5d33";
-      g.lineWidth = 6;
-      g.beginPath();
-      g.moveTo(x, y + 2);
-      g.lineTo(x, y - 26);
-      g.stroke();
-      g.strokeStyle = "#d9b27c";
-      g.lineWidth = 3;
-      g.beginPath();
-      g.moveTo(x - 0.5, y - 25);
-      g.lineTo(x - 0.5, y - 26);
-      g.stroke();
-    }
+  }
+  for (const [x, y] of pp) {
+    g.strokeStyle = "#8a5d33";
+    g.lineWidth = 6;
+    g.beginPath();
+    g.moveTo(x, y + 2);
+    g.lineTo(x, y - 26);
+    g.stroke();
+    g.strokeStyle = "#d9b27c";
+    g.lineWidth = 3;
+    g.beginPath();
+    g.moveTo(x - 0.5, y - 25);
+    g.lineTo(x - 0.5, y - 26);
+    g.stroke();
   }
 }
 
@@ -1316,8 +1325,12 @@ function earthPolished(g: CanvasRenderingContext2D, c: { ll: [number, number]; b
  * Остров территории одним offscreen-полотном: земляной бок, трава с клеточками, пятна, площадки под здания, травинки и цветы, забор по
  * краю с проёмами под мосты. Для территории 0 - площадь у точки появления. Декор зависит от seed и номера острова.
  */
-export function islandSprite(terr: number, seed: number, homePier = false, river = false, polish = true): Layer {
-  if (terr === BAY.territory) return baySprite(seed, { tree: treeSprite, bush: bushSprite, rock: rockSprite });
+export function islandSprite(terr: number, seed: number, homePier = false, river = false, polish = true, winter?: IslandWinter): Layer {
+  if (terr === BAY.territory) {
+    const bay = baySprite(seed, { tree: treeSprite, bush: bushSprite, rock: rockSprite });
+    winter?.ground(bay);
+    return bay;
+  }
   const R = TERRITORIES[terr].rect;
   const thick = 46;
   const pad = 30;
@@ -1475,21 +1488,27 @@ export function islandSprite(terr: number, seed: number, homePier = false, river
   g.strokeStyle = fort ? "rgba(60,56,70,0.6)" : "rgba(255,255,255,0.4)";
   g.lineWidth = 3;
   g.stroke();
+  const layer: Layer = { cv, sx0: minSx, sy0: minSy, k: 1 / GS };
+  // снег ложится на землю до забора, чтобы не закрашивать дерево
+  winter?.ground(layer);
   // забор по периметру (чёткая граница, за неё не выйти) с проёмами под мосты
-  if (fort) return { cv, sx0: minSx, sy0: minSy, k: 1 / GS };
+  if (fort) return layer;
   const gaps = fenceGaps(terr, homePier, river);
   const IN = FENCE_IN;
   const gapsOf = (edge: string) => gaps.filter((x) => x.edge === edge);
+  const runs: [number, number][][] = [];
   const edge = (e: "n" | "e" | "s" | "w", from: [number, number], to: [number, number], base: number) => {
     const len = Math.hypot(to[0] - from[0], to[1] - from[1]);
     const cut = gapsOf(e).map((x) => [x.a - base, x.b - base] as [number, number]);
-    fenceEdge(g, (t) => P(from[0] + ((to[0] - from[0]) * t) / len, from[1] + ((to[1] - from[1]) * t) / len), len, cut);
+    for (const posts of fencePosts(len, cut)) runs.push(posts.map((t) => [from[0] + ((to[0] - from[0]) * t) / len, from[1] + ((to[1] - from[1]) * t) / len]));
   };
   edge("n", [R.x0 + IN, R.y0 + IN], [R.x1 - IN, R.y0 + IN], R.x0 + IN);
   edge("w", [R.x0 + IN, R.y0 + IN], [R.x0 + IN, R.y1 - IN], R.y0 + IN);
   edge("e", [R.x1 - IN, R.y0 + IN], [R.x1 - IN, R.y1 - IN], R.y0 + IN);
   edge("s", [R.x0 + IN, R.y1 - IN], [R.x1 - IN, R.y1 - IN], R.x0 + IN);
-  return { cv, sx0: minSx, sy0: minSy, k: 1 / GS };
+  if (winter) winter.fence(g, runs);
+  else for (const run of runs) fenceRun(g, run.map(([x, y]) => P(x, y)));
+  return layer;
 }
 
 /** Лесная земля главы 23: тропа к пещере, подстилка из листьев, папоротники, следы медведя у мест из `CLUES`. */

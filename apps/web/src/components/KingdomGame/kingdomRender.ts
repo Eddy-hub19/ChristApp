@@ -677,9 +677,8 @@ export class KingdomRenderer {
           A.islands[t] = null;
         }
         if (!A.islands[t]) {
-          A.islands[t] = islandSprite(t, A.seed, homePier, river);
+          A.islands[t] = islandSprite(t, A.seed, homePier, river, true, snowOn ? this.winter.island(t) : undefined);
           A.islandRiver[t] = river;
-          if (snowOn) this.winter.island(A.islands[t]!, t);
         }
         this.layer(A.islands[t]!, alpha);
       }

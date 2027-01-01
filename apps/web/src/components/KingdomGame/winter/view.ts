@@ -1,12 +1,13 @@
 /** Зимний слой рендерера: всё, что сезон добавляет в кадр. Без сезона не создаёт ни кэшей, ни предметов. */
 import { ISO_X, ISO_Y, SITES, SOLID_RADIUS, TERRITORIES, inWater, insideRects } from "../kingdomMap";
-import type { Layer, Sprite } from "../kingdomSprites";
+import type { Layer, Sprite, IslandWinter } from "../kingdomSprites";
 import type { KingdomWorld, PlayerView } from "../kingdomWorld";
 import { PLAZA_R, ROUTE_COLORS, SLED_BASES, SNOWMAN_PARTS, TREE, TREE_DONE, TREE_SCALE, VALLEY, heightAt } from "./config";
 import * as resort from "./resort";
 import { FestiveView } from "./festiveView";
 import { CORNERS, Plaza, post } from "./plaza";
 import * as scene from "./scene";
+import { winterFence } from "./fence";
 import { Snowfall, Tracks, drawFloes, garlandPoints, noise, snowLayer, snowSprite } from "./snow";
 
 export interface WinterHost {
@@ -94,8 +95,11 @@ export class WinterView {
     return out;
   }
 
-  island(L: Layer, territory: number) {
-    snowLayer(L, TERRITORIES[territory].rect, territory * 101 + 7);
+  island(territory: number): IslandWinter {
+    return {
+      ground: (L) => void snowLayer(L, TERRITORIES[territory].rect, territory * 101 + 7),
+      fence: winterFence,
+    };
   }
 
   /** То, что лежит на земле: долина, льдины, следы. */
