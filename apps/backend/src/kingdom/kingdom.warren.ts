@@ -5,9 +5,11 @@
  * Лабиринт (52): своя карта в `MAZE.origin`; три части карты в разных тупиках, цветные грибы открывают двери своего цвета, выход - с тремя частями.
  * Тупиков без выхода нет: двери, раз открытые, не закрываются, из лабиринта всегда можно выйти назад.
  */
+import { Trials, type PersistedTrials } from './kingdom.warren.trials';
+
 export const WARREN_ZONE = 5;
 /** Точки зоны, которые отмечают головоломки, а не осмотр. */
-export const WARREN_POINTS: readonly number[] = [0, 3, 4, 5];
+export const WARREN_POINTS: readonly number[] = [0, 3, 4, 5, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 23];
 
 export const GATE = {
   lever: [15380, 625] as const,
@@ -51,6 +53,8 @@ export interface PersistedWarren {
   w?: number;
   p?: number;
   s?: number;
+  /** Головоломки 54-58 (kingdom.warren.trials.ts). */
+  t?: PersistedTrials;
 }
 
 export type WarrenOp = 'gear' | 'drop' | 'wedge' | 'lever' | 'install' | 'crank' | 'enter' | 'leave';
@@ -81,6 +85,7 @@ export class Warren {
   pieces = 0;
   switches = 0;
   private readonly hands = new Map<number, Hands>();
+  trials = new Trials();
   /** Кто в лабиринте: локальные координаты. Не сохраняется: после перезапуска все снова у входа. */
   readonly maze = new Map<number, { x: number; y: number }>();
 
@@ -91,12 +96,14 @@ export class Warren {
     w.wedged = s?.w === 1;
     w.pieces = int(s?.p, 7);
     w.switches = int(s?.s, 7);
+    w.trials = Trials.restore(s?.t);
     return w;
   }
 
   serialize(): PersistedWarren | undefined {
-    if (!this.installed && !this.wedged && !this.pieces && !this.switches) return undefined;
-    return { g: this.installed || undefined, w: this.wedged ? 1 : undefined, p: this.pieces || undefined, s: this.switches || undefined };
+    const t = this.trials.serialize();
+    if (!this.installed && !this.wedged && !this.pieces && !this.switches && !t) return undefined;
+    return { g: this.installed || undefined, w: this.wedged ? 1 : undefined, p: this.pieces || undefined, s: this.switches || undefined, t };
   }
 
   private of(slot: number): Hands {
@@ -113,6 +120,7 @@ export class Warren {
   drop(slot: number) {
     this.hands.delete(slot);
     this.maze.delete(slot);
+    this.trials.drop(slot);
   }
 
   /** Отошёл от рычага - отпустил. */
