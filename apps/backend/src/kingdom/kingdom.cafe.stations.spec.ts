@@ -1,0 +1,133 @@
+import { Cafe, CAFE, DISHES } from './kingdom.cafe';
+import { CAFE_LAYOUT } from './kingdom.cafe.layout';
+import { PRODUCTION_CAMPAIGN } from './kingdom.campaign';
+import { interiorAt } from './kingdom.interior';
+import { KingdomRoom } from './kingdom.room';
+import { WARREN_ZONE } from './kingdom.warren';
+import { CafeKitchen, RECIPES, STATION_MS, SUPPLY, SUPPLY_CODES } from './kingdom.cafe.stations';
+
+const at = (k: CafeKitchen, [x, y]: readonly [number, number]) => Object.assign(k.inside.get(0)!, { x, y });
+
+function setup() {
+  const cafe = new Cafe();
+  const k = new CafeKitchen();
+  k.enter(0);
+  return { cafe, k };
+}
+
+/** Сходить к грядке и отнести на склад. */
+function fetch(cafe: Cafe, k: CafeKitchen, code: (typeof SUPPLY_CODES)[number], now: number) {
+  at(k, CAFE_LAYOUT.supply[code]);
+  expect(k.command(cafe, 0, 'gather', now, true)).toBe('ok');
+  at(k, CAFE_LAYOUT.stations.pantry);
+  expect(k.command(cafe, 0, 'store', now, true)).toBe('ok');
+}
+
+const wait = (cafe: Cafe, k: CafeKitchen, ms: number) => {
+  for (let t = 0; t < ms; t += 100) k.step(cafe, 100);
+};
+
+describe('кафе: станции', () => {
+  it('в одиночку: стройка из штабелей, блюдо по шагам, подача гостю и уборка', () => {
+    const { cafe, k } = setup();
+    let now = 0;
+    for (const code of ['wood', 'stone'] as const) for (let i = 0; i * SUPPLY.build < 60; i++) fetch(cafe, k, code, (now += SUPPLY.regrowMs));
+    at(k, CAFE_LAYOUT.tray);
+    for (let i = 0; i < CAFE.stages.length; i++) expect(k.command(cafe, 0, 'build', now, true)).toBe('ok');
+    expect(cafe.opened).toBe(true);
+    // яблочный пирог: доска, потом печь
+    const pie = DISHES.findIndex((d) => d.key === 'applePie');
+    at(k, CAFE_LAYOUT.stations.board);
+    expect(k.command(cafe, 0, `cook:${pie}`, now, true)).toBe('poor');
+    fetch(cafe, k, 'flour', (now += SUPPLY.regrowMs));
+    fetch(cafe, k, 'apple', (now += SUPPLY.regrowMs));
+    at(k, CAFE_LAYOUT.stations.board);
+    expect(k.command(cafe, 0, `cook:${pie}`, now, true)).toBe('ok');
+    wait(cafe, k, STATION_MS.hand);
+    expect(k.hands.get(0)).toMatchObject({ k: 2, i: pie });
+    at(k, CAFE_LAYOUT.stations.oven);
+    expect(k.command(cafe, 0, 'put', now, true)).toBe('ok');
+    wait(cafe, k, STATION_MS.cook);
+    expect(cafe.ready[pie]).toBe(0);
+    expect(k.command(cafe, 0, 'collect', now, true)).toBe('ok');
+    expect(cafe.ready[pie]).toBe(1);
+    expect(cafe.have('flour')).toBe(SUPPLY.food - 1);
+    // гость заказал пирог
+    cafe.guests.push({ id: 1, table: 0, dish: pie, st: 1, until: now + 60_000, tip: 0 });
+    at(k, CAFE_LAYOUT.tray);
+    expect(k.command(cafe, 0, `tray:${pie}`, now, true)).toBe('ok');
+    at(k, CAFE_LAYOUT.tables[0]);
+    expect(k.command(cafe, 0, 'serve', now, true)).toBe('ok');
+    cafe.step(now + CAFE.eatMs + 1, true, true);
+    expect(cafe.coins).toBeGreaterThan(0);
+    expect(k.command(cafe, 0, 'clean', now, true)).toBe('ok');
+  });
+
+  it('отошёл от доски - работа брошена без потерь; забытое в печи сгорает и станция освобождается', () => {
+    const { cafe, k } = setup();
+    cafe.stage = CAFE.stages.length;
+    cafe.add('water', 2);
+    cafe.add('greens', 2);
+    at(k, CAFE_LAYOUT.stations.board);
+    expect(k.command(cafe, 0, 'cook:0', 0, true)).toBe('poor');
+    at(k, CAFE_LAYOUT.stations.kettle);
+    expect(k.command(cafe, 0, 'cook:2', 0, true)).toBe('ok');
+    wait(cafe, k, STATION_MS.cook + STATION_MS.burn + 200);
+    expect(cafe.have('water')).toBe(1);
+    expect(cafe.ready[2]).toBe(0);
+    expect(k.command(cafe, 0, 'collect', 0, true)).toBe('ok');
+    expect(k.jobs.size).toBe(0);
+    cafe.add('carrot', 1);
+    cafe.add('cabbage', 1);
+    at(k, CAFE_LAYOUT.stations.board);
+    expect(k.command(cafe, 0, 'cook:0', 0, true)).toBe('ok');
+    at(k, CAFE_LAYOUT.tray);
+    wait(cafe, k, STATION_MS.hand);
+    expect(k.jobs.size).toBe(0);
+    expect(cafe.have('carrot')).toBe(1);
+  });
+
+  it('у каждого блюда есть шаги, а до всех станций, раздачи и столов можно дойти', () => {
+    expect(RECIPES.length).toBe(DISHES.length);
+    const k = new CafeKitchen();
+    const seen = new Set<string>();
+    const q: [number, number][] = [[...CAFE_LAYOUT.inside] as [number, number]];
+    for (const [x, y] of q) {
+      for (const [nx, ny] of [[x + 10, y], [x - 10, y], [x, y + 10], [x, y - 10]] as const) {
+        if (seen.has(`${nx},${ny}`) || !k.walkable(nx, ny)) continue;
+        seen.add(`${nx},${ny}`);
+        q.push([nx, ny]);
+      }
+    }
+    const targets = [...Object.values(CAFE_LAYOUT.stations), ...CAFE_LAYOUT.tables, CAFE_LAYOUT.tray, ...Object.values(CAFE_LAYOUT.supply)];
+    for (const [x, y] of targets) expect([x, y, q.some(([a, b]) => Math.hypot(a - x, b - y) <= CAFE_LAYOUT.reach)]).toEqual([x, y, true]);
+  });
+});
+
+describe('кафе в комнате', () => {
+  const T0 = 1_700_000_000_000;
+  const start = (chapter: number) => {
+    const base = new KingdomRoom(7, () => 0.1, 'solo');
+    base.addPlayer('a', 'A', 0);
+    const r = KingdomRoom.restore({ ...base.serialize(), chapter }, () => 0.1, { registry: PRODUCTION_CAMPAIGN, now: () => T0, preview: true });
+    r.addPlayer('a', 'A', 0);
+    r.setOnline('a', true);
+    r.step(50);
+    return r;
+  };
+
+  it('вход из норы, ходьба не выбрасывает наружу, выход обратно', () => {
+    const r = start(59);
+    Object.assign(r.players[0], { x: CAFE_LAYOUT.door[0], y: CAFE_LAYOUT.door[1] });
+    expect(r.zoneAct('a', 'cafe', 'enter')).toBe('ok');
+    r.setInput('a', -Math.PI / 2, 1);
+    r.step(50);
+    expect(r.players[0].x).toBeGreaterThanOrEqual(CAFE_LAYOUT.origin.x);
+    expect(r.exView()!.cr![0]).toBe(1);
+    Object.assign(r.kitchen.inside.get(0)!, { x: CAFE_LAYOUT.inside[0], y: CAFE_LAYOUT.inside[1] });
+    expect(r.zoneAct('a', 'cafe', 'leave')).toBe('ok');
+    expect(interiorAt(r.players[0].x, r.players[0].y)).toBe(WARREN_ZONE);
+    // без корабля домой не уплыть
+    expect(r.zoneAct('a', 'cafe', 'sail')).toBe('locked');
+  });
+});
