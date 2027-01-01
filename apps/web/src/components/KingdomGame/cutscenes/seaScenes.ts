@@ -84,7 +84,7 @@ function reef(c: CanvasRenderingContext2D, x: number, y: number, u: number) {
 }
 
 /** Юнга - тот же, что в экипаже: овечка в синей шапочке с помпоном. */
-function cabinBoy(c: CanvasRenderingContext2D, x: number, ground: number, r: number, time: number, dpr: number) {
+export function cabinBoy(c: CanvasRenderingContext2D, x: number, ground: number, r: number, time: number, dpr: number) {
   drawSheep(c, 0, x, ground, r, Math.PI / 2, { time, wow: 1, dpr });
   const top = ground - r * 1.62;
   c.fillStyle = "#3d6fb4";
@@ -213,7 +213,7 @@ export function drawDiveScene(c: CanvasRenderingContext2D, w: number, h: number,
   fade(c, w, h, 1 - smooth(0, 0.6, t));
 }
 
-function seabed(c: CanvasRenderingContext2D, w: number, h: number, bed: number, u: number) {
+export function seabed(c: CanvasRenderingContext2D, w: number, h: number, bed: number, u: number) {
   c.fillStyle = "#1c2c2a";
   c.beginPath();
   c.moveTo(0, bed + h);
@@ -234,7 +234,7 @@ function seabed(c: CanvasRenderingContext2D, w: number, h: number, bed: number, 
 }
 
 /** Лежащий на боку корпус со сломанной мачтой и приоткрытым сундуком. */
-function wreck(c: CanvasRenderingContext2D, x: number, y: number, u: number, t: number, calm: number) {
+export function wreck(c: CanvasRenderingContext2D, x: number, y: number, u: number, t: number, calm: number) {
   c.save();
   c.translate(x, y);
   c.rotate(-0.13);
@@ -278,7 +278,7 @@ function wreck(c: CanvasRenderingContext2D, x: number, y: number, u: number, t: 
 }
 
 /** Два огромных глаза в темноте: кальмара пока не видно целиком. */
-function squidEyes(c: CanvasRenderingContext2D, x: number, y: number, u: number, t: number, open: number) {
+export function squidEyes(c: CanvasRenderingContext2D, x: number, y: number, u: number, t: number, open: number) {
   if (open <= 0) return;
   const blink = t % 2.6 < 0.14 ? 0.15 : 1;
   for (const dx of [-34, 34]) {
@@ -294,7 +294,7 @@ function squidEyes(c: CanvasRenderingContext2D, x: number, y: number, u: number,
   }
 }
 
-function anchor(c: CanvasRenderingContext2D, x: number, y: number, u: number) {
+export function anchor(c: CanvasRenderingContext2D, x: number, y: number, u: number) {
   c.strokeStyle = "#5d6a72";
   c.lineWidth = 8 * u;
   c.lineCap = "round";
@@ -310,7 +310,7 @@ function anchor(c: CanvasRenderingContext2D, x: number, y: number, u: number) {
   c.stroke();
 }
 
-function fish(c: CanvasRenderingContext2D, x: number, y: number, s: number, dir: number, color: string) {
+export function fish(c: CanvasRenderingContext2D, x: number, y: number, s: number, dir: number, color: string) {
   c.fillStyle = color;
   c.beginPath();
   c.ellipse(x, y, s, s * 0.5, 0, 0, TAU);

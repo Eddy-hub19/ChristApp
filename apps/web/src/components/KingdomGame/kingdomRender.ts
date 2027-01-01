@@ -524,6 +524,13 @@ export class KingdomRenderer {
   }
 
   draw(world: KingdomWorld, now: number, opts: RenderOpts) {
+    // своя овечка под водой - вместо мира разрез у борта (джойстик и кнопки работают как обычно)
+    const clock = performance.now();
+    if (world.sea.inWater(world.you, clock)) {
+      this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+      world.sea.draw(this.ctx, this.W, this.H, clock, world.you, (slot) => world.players[slot]?.skin ?? 0, this.dpr);
+      return;
+    }
     this.drawScene(world, now, opts);
     if (world.debug) this.drawDebug(world);
   }
@@ -1283,6 +1290,7 @@ export class KingdomRenderer {
         break;
       case 2: {
         const p = it.o as PlayerView;
+        if (world.sea.inWater(p.slot, performance.now())) break;
         const deckL = this.shipP?.afloat && world.ship.launch === 2 ? (p.deck ? Math.max(0, deckU(p.lu) - WL) : shipDeckLift(p.x, p.y)) : 0;
         if (p.air) {
           // в когтях - прямо под орлом (тем же расчётом позиции), в падении - там, где отпустил

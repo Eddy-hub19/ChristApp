@@ -77,6 +77,7 @@ import KingdomStash, { CartUpgradeBox, type StashApi } from "./KingdomStash";
 import { chestCraftState } from "./kingdomStashLogic";
 import { MOOD_EMOJI, WOOL_COLORS, WOOL_NAMES, moodOf, residentColor, residentName } from "./kingdomPeople";
 import { arcBig, arcOf, subLabel } from "./campaign/campaignArcs";
+import { DIVE_GEAR } from "./kingdomDive";
 import styles from "./KingdomPanel.module.scss";
 
 export const RES_EMOJI: Record<string, string> = { w: "🪵", s: "🪨", f: "🌾", i: "⛏️", a: "🍎", p: "🍐", b: "🫐", h: "🌾", r: "🍞", c: "💎", q: "💧", k: "🐟", o: "🐠", g: "🌟", u: "🍄", e: "🌱", v: "🥕", t: "🥔", d: "🍅", l: "🧶", n: "🏹", j: "🍢", m: "🥘", x: "🍲", z: "🫕", H: "🌿", Y: "🩹", D: "🧪", K: "🧰", G: "🪙", B: "🥇", P: "📐", F: "🔩", R: "🪢", S: "⛵", W: "🐺" };
@@ -948,6 +949,41 @@ export default function KingdomPanel({ world, site, onUse, stash, onTrade, onClo
     );
   };
 
+  /** Водолазное снаряжение: костюм один раз, гарпуны связками. */
+  const gearSection = () => {
+    const g = world.gear;
+    const cost = (c: Record<string, number>) => Object.entries(c).map(([code, n]) => [code, scaled(n, solo)] as [string, number]);
+    return (
+      <>
+        <b>{t("bay.gear.title")}</b>
+        <ul className={styles.rows}>
+          <li className={styles.apoRow}>
+            <span className={styles.armInfo}>
+              <span className={styles.rowName}>
+                <span aria-hidden>🤿</span> {t("bay.gear.suit")}
+              </span>
+              {g.suit ? null : costRow(cost(DIVE_GEAR.suit))}
+            </span>
+            <button type="button" className={styles.small} disabled={g.suit} onClick={() => onUse(site, "Kg")}>
+              {g.suit ? "✓" : t("bay.gear.make")}
+            </button>
+          </li>
+          <li className={styles.apoRow}>
+            <span className={styles.armInfo}>
+              <span className={styles.rowName}>
+                <span aria-hidden>🔱</span> {t("bay.gear.spears")} +{DIVE_GEAR.spearsBatch} ({g.spears})
+              </span>
+              {costRow(cost(DIVE_GEAR.spears))}
+            </span>
+            <button type="button" className={styles.small} disabled={g.spears + DIVE_GEAR.spearsBatch > DIVE_GEAR.spearsMax} onClick={() => onUse(site, "Kh")}>
+              {t("bay.gear.make")}
+            </button>
+          </li>
+        </ul>
+      </>
+    );
+  };
+
   /** Верфь: заказ корабельных материалов (доски, скобы, канаты, парусина), очередь с прогрессом, готовое забирается в рюкзак. */
   const shipyard = () => {
     const y = world.yard;
@@ -962,6 +998,7 @@ export default function KingdomPanel({ world, site, onUse, stash, onTrade, onClo
     return (
       <>
         {world.chapter >= 35 ? shipSection() : null}
+        {(world.ex.sq ?? 0) >= 4 && (world.ex.sq ?? 0) < 7 ? gearSection() : null}
         <small className={styles.dim}>{t("bay.yard.hint")}</small>
         <b>{t("bay.yard.recipe")}</b>
         <p className={styles.line}>

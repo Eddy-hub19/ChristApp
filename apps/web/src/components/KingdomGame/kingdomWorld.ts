@@ -19,6 +19,8 @@ import { WinterClient } from "./winter/state";
 import { FIR_TREES } from "./winter/scene";
 import { FIR_TRUNK, inValley } from "./winter/config";
 import { swingLift, type ToolKind, type WorkPose } from "./kingdomTools";
+import { DiveScene, parseRescue, parseSquid, WRECK_ZONE } from "./kingdomDive";
+import type { SeaAction } from "./KingdomDiveBar";
 import { FARM_MS, FARM_PENDING_MS, nearOpenBed, pickBed, type FarmTool } from "./kingdomFarm";
 import { cartNearForge, cartTakeLocked, cartUpgradeState, chestsNearOf, countCodes, upsertChest, type ChestView } from "./kingdomStashLogic";
 import { SHIP_CODES,
@@ -283,6 +285,8 @@ export interface ExState {
   h?: number[];
   /** Сдано материалов в текущую часть стройки [P,F,R,S]; нет, когда корабль достроен. */
   sd?: number[];
+  /** Снаряжение [костюм, гарпунов, клад на крюке] - после возвращения в бухту. */
+  gr?: number[];
   /** Шлюпка [частей, спущена, P, F, R, S сдано]; нет - сюжет ещё не открыл. */
   dg?: number[];
   /** Пройденные буи (маска). */
@@ -2714,8 +2718,28 @@ export class KingdomWorld {
     return this.makeBoat(DINGHY.id, x, y, (ang * 180) / Math.PI);
   }
 
+  gear = { suit: false, spears: 0, hooked: false };
+  /** Подводная сцена (спасение и кальмар). */
+  readonly sea = new DiveScene();
+
+  /** Кнопки моря: под водой - действия пловца, на палубе и в шлюпке - нырнуть и лебёдка. */
+  seaActions(): SeaAction[] {
+    const me = this.me;
+    if (!me?.online || me.hp <= 0) return [];
+    const now = performance.now();
+    if (this.sea.inWater(me.slot, now)) return this.sea.actions(me.slot, now);
+    const sq = this.ex.sq ?? 0;
+    const out: SeaAction[] = [];
+    if (sq === 2 && me.deck && this.sea.rescueNow(now)) out.push("dive");
+    const nearWreck = Math.hypot(this.navNow.x - WRECK_ZONE.x, this.navNow.y - WRECK_ZONE.y) <= WRECK_ZONE.r;
+    if ((sq === 5 || sq === 6) && me.boat > 0 && me.boatId === DINGHY.id && this.gear.suit && nearWreck) out.push("plunge");
+    if (sq === 6 && this.gear.hooked && me.deck) out.push("winch");
+    return out;
+  }
+
   /** Действия со шлюпкой, доступные своему игроку (те же условия, что у сервера). */
   dinghyActions(): DinghyAction[] {
+    if (this.sea.inWater(this.you, performance.now())) return [];
     const me = this.me;
     const d = this.dinghy;
     if (!me?.online || me.hp <= 0 || !d.open || d.stage < DINGHY.stages.length || this.ship.launch !== 2) return [];
@@ -2769,6 +2793,7 @@ export class KingdomWorld {
    * трап - с палубы у штурвала или с причала у трапа), а отказ сервера всё равно приходит текстом.
    */
   shipControls(): ShipControls | null {
+    if (this.sea.inWater(this.you, performance.now())) return null;
     const me = this.me;
     const sh = this.ship;
     if (!me?.online || me.hp <= 0 || sh.launch !== 2 || me.boat || me.cart) return null;
@@ -2804,6 +2829,7 @@ export class KingdomWorld {
 
   /** Кнопки трюма, ремонта и вечера прощания: считаем так же, как проверяет сервер (близость к кораблю/причалу), отказ всё равно придёт текстом. */
   voyageControls(): VoyageControls | null {
+    if (this.sea.inWater(this.you, performance.now())) return null;
     const me = this.me;
     const ch = this.chapter;
     if (!me?.online || me.hp <= 0 || me.boat || me.cart || ch < 37 || ch > 39 || this.ship.launch !== 2) return null;
@@ -2864,6 +2890,7 @@ export class KingdomWorld {
       sh: Array.isArray(m?.sh) ? m!.sh : undefined,
       sd: Array.isArray(m?.sd) ? m!.sd : undefined,
       dg: Array.isArray(m?.dg) ? m!.dg : undefined,
+      gr: Array.isArray(m?.gr) ? m!.gr : undefined,
       h: Array.isArray(m?.h) ? m!.h : undefined,
       t: typeof m?.t === "number" ? m.t : undefined,
       r: Array.isArray(m?.r) ? m!.r : undefined,
@@ -2879,6 +2906,9 @@ export class KingdomWorld {
     const keyWas = walkKey(this.ship);
     this.ship = parseShip(this.ex.sh, now);
     this.ship.sd = SHIP_CODES.map((_, i) => Number(this.ex.sd?.[i]) || 0);
+    const gr = this.ex.gr;
+    this.gear = { suit: gr?.[0] === 1, spears: Number(gr?.[1]) || 0, hooked: gr?.[2] === 1 };
+    this.sea.hooked = this.gear.hooked;
     const g = this.ex.dg;
     this.dinghy = { open: !!g, stage: Number(g?.[0]) || 0, out: g?.[1] === 1, sd: SHIP_CODES.map((_, i) => Number(g?.[i + 2]) || 0) };
     const row = this.ship.navRow;
@@ -3616,6 +3646,51 @@ export class KingdomWorld {
         else if (a.endKind === 2) this.onSfx?.("arrowStick");
         break;
       }
+      // подводная сцена: спасение (I*) и кальмар (O*)
+      case "Ik":
+        this.onSfx?.("build");
+        break;
+      case "If":
+        this.onSfx?.("hurt");
+        break;
+      case "Iq":
+        this.sea.rescue = parseRescue(e, performance.now());
+        break;
+      case "Iw":
+        if (e[1] === this.you) this.onSfx?.("hurt");
+        break;
+      case "Is":
+        this.sea.rescue = null;
+        this.onSfx?.("rescue");
+        break;
+      case "Oq":
+        this.sea.setSquid(parseSquid(e, performance.now()));
+        break;
+      case "Oa":
+        this.sea.warn(e, performance.now());
+        break;
+      case "Og":
+        this.sea.struggles = 0;
+        if (e[1] === this.you) this.onSfx?.("hurt");
+        break;
+      case "Of":
+        this.sea.struggles = 0;
+        this.onSfx?.("drop");
+        break;
+      case "Op":
+        this.sea.harpoon(e, performance.now());
+        if (e[1] === this.you) this.onSfx?.("sword");
+        break;
+      case "Oh":
+        this.sea.hit(e, performance.now());
+        this.onSfx?.("chop");
+        break;
+      case "Ow":
+        this.onSfx?.("rescue");
+        break;
+      case "Ov":
+        this.sea.winch = Number(e[1]) || 0;
+        break;
       case "Bg": {
         // материал на шлюпку: летит к козлам на стапеле
         const [, slot, code, part, count] = e as [string, number, ShipCode, number, number];
@@ -4870,6 +4945,8 @@ export class KingdomWorld {
         const cart = this.cart;
         [p.x, p.y] = p.cart === 1 ? cartPusherPoint(this.walk, this.sites, cart.x, cart.y, cart.sang) : [cart.x, cart.y];
         p.moving = p.cart === 1 && cart.moving;
+      } else if (this.sea.inWater(p.slot, performance.now())) {
+        p.moving = false;
       } else if (p.deck && this.ship.launch === 2) {
         this.stepDeckPlayer(p, dt, rt, now);
       } else if (p.slot === this.you && p.boat > 0) {
