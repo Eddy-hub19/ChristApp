@@ -3445,7 +3445,7 @@ export class KingdomRoom {
     this.prisonAt += dt;
     if (this.prisonAt >= 100) {
       this.prisonAt = 0;
-      this.emit('Yr', ...camp.row());
+      this.emit('mr', ...camp.row());
     }
     this.posDirty = true;
   }
@@ -3478,10 +3478,10 @@ export class KingdomRoom {
 
   private prisonOut(events: PrisonEvent[]) {
     for (const e of events) {
-      if (e.k === 'caught') this.emit('Yc', e.slot);
-      else if (e.k === 'open') this.emit('Yo', e.slot);
-      else if (e.k === 'pebble') this.emit('Yp', Math.round(e.x), Math.round(e.y));
-      else if (e.k === 'wake') this.emit('Yw', e.guard);
+      if (e.k === 'caught') this.emit('mc', e.slot);
+      else if (e.k === 'open') this.emit('mo', e.slot);
+      else if (e.k === 'pebble') this.emit('mp', Math.round(e.x), Math.round(e.y));
+      else if (e.k === 'wake') this.emit('mw', e.guard);
       else if (e.k === 'progress') this.dirty = true;
       else this.escapePrison();
     }
@@ -3502,7 +3502,7 @@ export class KingdomRoom {
       p.pw = 0;
       [p.x, p.y] = deckToWorld(this.nav.x, this.nav.y, this.nav.h, p.lv, p.lu);
     }
-    this.emit('Ye');
+    this.emit('me');
     this.posDirty = true;
     this.dirty = true;
     this.exDirty = true;
@@ -9377,7 +9377,7 @@ export class KingdomRoom {
     if (this.players.some((p) => p.online && p.deadUntil <= 0 && !p.boat && territoryAt(p.x, p.y) === FORT.territory && p.y >= FORT.courtY)) {
       this.fort |= FORT_BIT.court;
       this.dirty = true;
-      this.emit('Yc');
+      this.emit('mc');
     }
   }
 
@@ -9422,7 +9422,7 @@ export class KingdomRoom {
       b.cd.summon = T + KING.firstMs + 2500;
     }
     this.beast = b;
-    this.emit('Yw', type, Math.round(b.x), Math.round(b.y), maxHp);
+    this.emit('mw', type, Math.round(b.x), Math.round(b.y), maxHp);
     this.beginAttack(b, 'roar', T, type === 0 ? BEAR.roarMs : type === 2 ? CAVE_BEAR.roarMs : type >= 3 ? 1300 : KING.roarMs, 0, 0, 0);
     this.dirty = true;
   }
@@ -9544,7 +9544,7 @@ export class KingdomRoom {
         this.cancelBeast(b);
         b.engaged = false;
         if (b.type === 1) this.clearHelpers();
-        this.emit('Yr', b.type);
+        this.emit('mr', b.type);
       }
       b.hp = Math.min(b.maxHp, b.hp + (b.maxHp * C.resetHealPerSec * dt) / 1000);
       b.phase = b.hp / b.maxHp <= (b.type === 0 ? BEAR.enrageFrac : b.type === 2 ? CAVE_BEAR.enrageFrac : KING.phase3Frac) ? b.phase : 1;
@@ -9565,7 +9565,7 @@ export class KingdomRoom {
     if (ph > b.phase) {
       b.phase = ph;
       this.cancelBeast(b);
-      this.emit('Yp', b.type, ph);
+      this.emit('mp', b.type, ph);
       this.beginAttack(b, 'roar', T, C.roarMs, b.face, 0, 0);
       b.gcd = T + C.roarMs + 600;
       if (b.type === 1) {
@@ -9628,7 +9628,7 @@ export class KingdomRoom {
     b.phase++;
     this.cancelBeast(b);
     this.emit('Tc');
-    this.emit('Yp', b.type, b.phase);
+    this.emit('mp', b.type, b.phase);
     this.beginAttack(b, 'roar', T, 1050, b.face, 0, 0);
     b.gcd = T + 1500;
     b.cd.pattern = 0;
@@ -9665,7 +9665,7 @@ export class KingdomRoom {
     if (!live.length) {
       this.clearGuardian();
       this.beast = null;
-      this.emit('Yr', b.type);
+      this.emit('mr', b.type);
       this.emit('Yd', b.type);
       return;
     }
