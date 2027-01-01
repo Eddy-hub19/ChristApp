@@ -3842,7 +3842,7 @@ export class KingdomRoom {
       this.emit('Wx', -1);
       this.ex.set(ISLE.storm);
       this.releaseHelm();
-      this.stowDinghy();
+      this.leaveShips();
       this.nav.homeNow();
       return;
     }
@@ -3853,6 +3853,19 @@ export class KingdomRoom {
       this.emit('Wx', left, flood, crash, ...tasks.flat());
     }
     this.posDirty = true;
+  }
+
+  /**
+   * Крушение: все покидают шлюпку, воду и трофей, иначе ведущие их модули не отпустят овечку на остров.
+   * Трофей не пропадает: буксир отцеплен, он остаётся там же на воде и сохраняется.
+   */
+  private leaveShips() {
+    this.stowDinghy();
+    this.squid = null;
+    for (const slot of [...this.trophyCrew.keys()]) this.trophyLeave(slot);
+    if (this.ship.trophy) this.ship.trophy.towed = false;
+    this.dirty = true;
+    this.exDirty = true;
   }
 
   private releaseHelm() {
