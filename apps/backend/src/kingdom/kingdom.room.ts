@@ -1477,7 +1477,7 @@ export class KingdomRoom {
     if (!boat) return;
     for (const p of this.crewOf(boat)) this.toDeck(p, 1);
     this.boats = this.boats.filter((b) => b !== boat);
-    this.emit('Dg', 0, Math.round(boat.x), Math.round(boat.y), this.deg(boat.ang));
+    this.emit('Dy', 0, Math.round(boat.x), Math.round(boat.y), this.deg(boat.ang));
     this.dirty = true;
     this.exDirty = true;
     this.posDirty = true;
@@ -1521,7 +1521,7 @@ export class KingdomRoom {
       const [x, y] = ladderWorld(side);
       this.boats.push({ id: DINGHY.id, x, y, ang: this.nav.h, lostAt: 0, back: null, moved: true });
       this.dinghyLowerUntil = this.time + DINGHY.lowerMs;
-      this.emit('Dg', 1, Math.round(x), Math.round(y), this.deg(this.nav.h));
+      this.emit('Dy', 1, Math.round(x), Math.round(y), this.deg(this.nav.h));
     } else if (!boat) {
       return 'none';
     } else if (this.time < this.dinghyLowerUntil) {
