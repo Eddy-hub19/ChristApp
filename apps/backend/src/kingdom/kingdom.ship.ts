@@ -32,7 +32,7 @@ export interface PersistedShip {
   g?: PersistedDinghy;
   /** Снаряжение маршрутов: [костюм 0/1, гарпунов, клад привязан 0/1, огненных стрел]. */
   k?: number[];
-  /** Трофейный пиратский корабль: [x, y, курс*1000]. */
+  /** Трофейный пиратский корабль: [x, y, курс*1000, на буксире 0/1, приведён домой 0/1]. */
   r?: number[];
 }
 
@@ -103,7 +103,7 @@ export class ShipBuild {
   /** Водолазный костюм, запас гарпунов и канат на кладе. */
   gear = { suit: false, spears: 0, hooked: false, flames: 0 };
   /** Захваченный у пиратов корабль: свой идентификатор - это поле (трофей всегда один), положение и курс. */
-  trophy: { x: number; y: number; h: number } | null = null;
+  trophy: { x: number; y: number; h: number; towed: boolean; home: boolean } | null = null;
   readonly dinghy: DinghyBuild;
 
   constructor(private readonly host: ShipHost) {
@@ -129,7 +129,7 @@ export class ShipBuild {
     }
     if (b.launch === 2) b.dinghy.restore(s.g);
     if (b.launch === 2 && Array.isArray(s.k)) b.gear = { suit: !!s.k[0], spears: int(s.k[1], 999), hooked: !!s.k[2], flames: int(s.k[3], 999) };
-    if (b.launch === 2 && Array.isArray(s.r) && s.r.length === 3 && s.r.every((v) => Number.isFinite(v))) b.trophy = { x: s.r[0], y: s.r[1], h: s.r[2] / 1000 };
+    if (b.launch === 2 && Array.isArray(s.r) && s.r.length >= 3 && s.r.every((v) => Number.isFinite(v))) b.trophy = { x: s.r[0], y: s.r[1], h: s.r[2] / 1000, towed: !!s.r[3], home: !!s.r[4] };
     return b;
   }
 
@@ -139,7 +139,7 @@ export class ShipBuild {
 
   serialize(): PersistedShip | undefined {
     if (!this.touched()) return undefined;
-    return { v: 2, s: this.stage || undefined, d: this.delivered.some((n) => n > 0) ? [...this.delivered] : undefined, l: this.launch || undefined, t: this.launch === 1 ? Math.round(this.launchT) : undefined, g: this.dinghy.serialize(), k: this.gear.suit || this.gear.spears || this.gear.flames ? [this.gear.suit ? 1 : 0, this.gear.spears, this.gear.hooked ? 1 : 0, this.gear.flames] : undefined, r: this.trophy ? [Math.round(this.trophy.x), Math.round(this.trophy.y), Math.round(this.trophy.h * 1000)] : undefined };
+    return { v: 2, s: this.stage || undefined, d: this.delivered.some((n) => n > 0) ? [...this.delivered] : undefined, l: this.launch || undefined, t: this.launch === 1 ? Math.round(this.launchT) : undefined, g: this.dinghy.serialize(), k: this.gear.suit || this.gear.spears || this.gear.flames ? [this.gear.suit ? 1 : 0, this.gear.spears, this.gear.hooked ? 1 : 0, this.gear.flames] : undefined, r: this.trophy ? [Math.round(this.trophy.x), Math.round(this.trophy.y), Math.round(this.trophy.h * 1000), this.trophy.towed ? 1 : 0, this.trophy.home ? 1 : 0] : undefined };
   }
 
   /** Строка для клиента: [этапов, 0, 0, спуск, прошло мс спуска, 0]. Сданное в этап идёт отдельным полем (`delivered`). */
