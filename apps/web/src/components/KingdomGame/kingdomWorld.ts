@@ -175,6 +175,10 @@ import { SHIP_CODES,
   storeLinkedAt,
   PLAYER_BORDER,
 } from "./kingdomMap";
+import { parseWarren, warrenActions, type WarrenAction, type WarrenRow } from "./kingdomMaze";
+
+const WARREN_ZONE = 5;
+const WARREN_PUZZLE_POINTS: readonly number[] = [0, 3, 4, 5];
 
 export { SOLID_RADIUS };
 
@@ -312,6 +316,8 @@ export interface ExState {
   cp?: number;
   /** «Горизонт» разбит: до покупки нового корабля. */
   sw?: number;
+  /** Головоломки Варрена (kingdomMaze.ts). */
+  wp?: number[];
 }
 
 /** Разобранное состояние корабля на стапеле. `at` - локальное время получения. */
@@ -2959,6 +2965,22 @@ export class KingdomWorld {
   /** Кроличий корабль после главы 12: кто на борту, когда и на сколько отплыл, сколько раз мы приплыли на глазах. */
   rabbit = { mask: 0, from: 0, ms: 0 };
   ferried = 0;
+  /** Головоломки Варрена, пока идут главы норы. */
+  warren: WarrenRow | null = null;
+
+  get inMaze(): boolean {
+    return !!this.warren && this.you >= 0 && !!(this.warren.inside & (1 << this.you));
+  }
+
+  warrenButtons(): WarrenAction[] {
+    const me = this.me;
+    const w = this.warren;
+    if (!w || !me || me.hp <= 0) return [];
+    if (!this.inMaze && interiorAt(me.x, me.y) !== WARREN_ZONE) return [];
+    const map = INTERIORS[WARREN_ZONE].points[3];
+    const nearMap = this.zoneOpen(WARREN_ZONE, map.section) && Math.hypot(me.x - map.x, me.y - map.y) <= map.r + INTERIORS[WARREN_ZONE].reach;
+    return warrenActions(w, this.you, me.x, me.y, this.pointSeen(WARREN_ZONE, 0), this.pointSeen(WARREN_ZONE, 5), nearMap);
+  }
 
   rabbitAboard(slot: number): boolean {
     return this.myZone === ISLE.zone && ((this.rabbit.mask >> slot) & 1) === 1;
@@ -2991,8 +3013,10 @@ export class KingdomWorld {
       po: typeof m?.po === "number" && m.po > 0 ? m.po : undefined,
       cp: m?.cp === 1 ? 1 : undefined,
       sw: m?.sw === 1 ? 1 : undefined,
+      wp: Array.isArray(m?.wp) ? m!.wp : undefined,
     };
     this.finaleAt = this.ex.fn === undefined ? null : now - this.ex.fn;
+    this.warren = this.ex.wp ? parseWarren(this.ex.wp) : null;
     this.yard = parseYard(this.ex.y, now);
     const walkKey = (sh: ShipView) => (sh.stage >= 1 && sh.launch === 0 ? 1 : 0) + this.deckModeOf(sh) * 2;
     const keyWas = walkKey(this.ship);
@@ -3073,6 +3097,7 @@ export class KingdomWorld {
   zoneButton(): { kind: "enter" | "exit" | "inspect"; zone: number; point: number } | null {
     const p = this.me;
     if (!p || p.hp <= 0 || p.boat) return null;
+    if (this.inMaze) return null;
     const here = interiorAt(p.x, p.y);
     const range = STORY_RANGES[here];
     const stranded = !!range && this.chapter >= range[0] && this.chapter <= range[1];
@@ -3088,6 +3113,7 @@ export class KingdomWorld {
     const def = INTERIORS[here];
     for (const pt of def.points) {
       if (!this.zoneOpen(here, pt.section) || this.pointSeen(here, pt.id)) continue;
+      if (here === WARREN_ZONE && WARREN_PUZZLE_POINTS.includes(pt.id)) continue; // отмечаются головоломкой, не осмотром
       if (pt.kind === "ward" && !((this.beast?.wards ?? 0) & (1 << (pt.id - TEMPLE_WARD_FIRST)))) continue;
       if (pt.kind === "altar" && !(this.beasts & TEMPLE_BOSS_BIT)) continue;
       if (pt.kind === "armor" && p.templeArmor) continue;
