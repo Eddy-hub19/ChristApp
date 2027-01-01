@@ -163,6 +163,14 @@ export class Expedition {
     return true;
   }
 
+  /**
+   * Боковая ветка маршрута ещё не пройдена: шторм следующей главы не начинается, иначе он разобьёт корабль по дороге к ней.
+   * Пираты добавятся сюда вместе со своим признаком завершения.
+   */
+  stormHeld(): boolean {
+    return this.route() === ROUTE.wreck && this.seq < SQ.treasure;
+  }
+
   /** Нужное количество в трюме. */
   holdNeed(i: number): number {
     return this.host.scaled(HOLD_NEEDS[HOLD_KEYS[i]]);

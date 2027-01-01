@@ -3191,7 +3191,7 @@ export class KingdomRoom {
   }
 
   private stepStorm(dt: number) {
-    const due = this.chapter >= ISLE.first && this.chapter <= ISLE.last && !this.nav.moored && !this.nav.docking && !this.ex.has(ISLE.storm);
+    const due = this.chapter >= ISLE.first && this.chapter <= ISLE.last && !this.nav.moored && !this.nav.docking && !this.ex.has(ISLE.storm) && !this.ex.stormHeld();
     if (!due) {
       if (this.storm) {
         this.storm = null;

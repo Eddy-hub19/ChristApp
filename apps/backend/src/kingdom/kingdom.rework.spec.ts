@@ -61,6 +61,19 @@ describe('глава 11: маршрут и ход спасения', () => {
     expect(other.ex.advanceSq(SQ.collision)).toBe(false);
   });
 
+  it('пока ветка кальмара не пройдена, шторм следующей главы придержан; другим маршрутам не мешает', () => {
+    const room = ready();
+    act(room, 'site', 0);
+    act(room, 'plan');
+    expect(room.ex.stormHeld()).toBe(true);
+    for (let n = SQ.collision; n <= SQ.treasure; n++) room.ex.advanceSq(n);
+    expect(room.ex.stormHeld()).toBe(false);
+    const other = ready();
+    act(other, 'site', 2);
+    act(other, 'plan');
+    expect(other.ex.stormHeld()).toBe(false);
+  });
+
   it('старое сохранение с выбранным берегом без закреплённого маршрута идёт прежним путём', () => {
     const room = ready();
     act(room, 'site', 0);
