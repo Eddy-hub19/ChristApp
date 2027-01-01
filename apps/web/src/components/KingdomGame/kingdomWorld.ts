@@ -2886,6 +2886,15 @@ export class KingdomWorld {
     return this.off === null ? -1 : (this.ex.sq ?? 0);
   }
 
+  /** Маршрут пиратов (`ex.pq`) и плен (`ex.cp`); -1 - состояние сервера ещё не получено. */
+  get pirateStep(): number {
+    return this.off === null ? -1 : (this.ex.pq ?? 0);
+  }
+
+  get captive(): number {
+    return this.off === null ? -1 : (this.ex.cp ?? 0);
+  }
+
   applyEx(m: Partial<ExState> | null | undefined, now = 0) {
     this.ex = {
       ms: m?.ms ?? 0,
