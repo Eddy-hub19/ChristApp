@@ -14,6 +14,7 @@ import { Expedition, type ExHost, type PersistedEx, ROUTE, SQ, PO, PQ } from './
 import { DIVE, Rescue, screenDir } from './kingdom.rescue';
 import { SQUID, SquidFight } from './kingdom.squid';
 import { PIRATES, PirateFight, type PirateEvent } from './kingdom.pirates';
+import { RABBIT_SHIP } from './kingdom.block3';
 import { freshPrison, Prison, PRISON, PRISON_OPS, type PrisonEvent, type PrisonOp } from './kingdom.prison';
 import { ShipBuild, type PersistedShip, type ShipHost, type ShipResult } from './kingdom.ship';
 import { ShipNav, BERTH_H, BERTH_X, BERTH_Y, angDiff, type NavHost, type NavResult } from './kingdom.sail';
@@ -1324,6 +1325,11 @@ export class KingdomRoom {
     return r;
   }
 
+  /** Свой корабль на воде и цел: палуба, шлюпка и команды доступны. */
+  private shipUsable(): boolean {
+    return this.ship.launch === 2 && !this.ship.wrecked;
+  }
+
   /** Корпус корабля стоит на стапеле (непроходим). */
   private shipOnSlip(): boolean {
     return this.ship.stage >= 1 && this.ship.launch === 0;
@@ -1375,7 +1381,7 @@ export class KingdomRoom {
       takeStock: (codes, n) => this.stockTake(codes, n),
       nearShip: (uid, reach) => {
         const p = this.players[this.slotOf(uid)];
-        if (!p || this.ship.launch !== 2) return false;
+        if (!p || !this.shipUsable()) return false;
         return p.deck || Math.hypot(p.x - this.nav.x, p.y - this.nav.y) <= reach + SHIP.len / 2;
       },
       nearBerth: (uid, reach) => {
@@ -1455,7 +1461,7 @@ export class KingdomRoom {
 
   /** Сюжет открывает постройку шлюпки (после спасения). Идемпотентно. */
   openDinghy(): boolean {
-    if (this.ship.launch !== 2) return false;
+    if (!this.shipUsable()) return false;
     if (!this.ship.dinghy.open) {
       this.ship.dinghy.open = true;
       this.dirty = true;
@@ -1564,6 +1570,7 @@ export class KingdomRoom {
 
   /** Стройка корабля: овечка в строительной зоне сдаёт из рюкзака по одному нужному предмету. Корабелы за игроков не достраивают. */
   private stepShipSite(T: number) {
+    if (this.ship.wrecked) return;
     const dinghy = this.ship.launch === 2 && this.ship.dinghy.open && !this.ship.dinghy.done();
     if (!dinghy && (this.ship.done() || (this.chapter < 35 && !this.ship.touched()))) return;
     for (const p of this.players) {
@@ -1596,7 +1603,7 @@ export class KingdomRoom {
 
   /** Режим проходимости палубы: 0 - нет (корабль ещё не на воде или в плавании), 1 - у причала при поднятом трапе, 2 - у причала, трап опущен. */
   private shipDeckMode(): 0 | 1 | 2 {
-    if (this.ship.launch !== 2 || !this.nav.atBerth()) return 0;
+    if (!this.shipUsable() || !this.nav.atBerth()) return 0;
     return this.nav.rampOpen() ? 2 : 1;
   }
 
@@ -1639,7 +1646,7 @@ export class KingdomRoom {
   /** Игрок на борту (на палубе или у причала внутри борта). */
   private aboard(p: Player): boolean {
     if (p.deck) return true;
-    return this.ship.launch === 2 && this.nav.atBerth() && insideRects(p.x, p.y, shipDeckRects(false));
+    return this.shipUsable() && this.nav.atBerth() && insideRects(p.x, p.y, shipDeckRects(false));
   }
 
   /** Положение игрока в координатах корабля (v, u), если он на борту. */
@@ -1686,11 +1693,12 @@ export class KingdomRoom {
   }
 
   /** Состояние главы 10 для клиентов: вехи экспедиции и верфь (строка верфи только когда она есть). */
-  exView(): ({ y?: number[]; sh?: number[]; sd?: number[]; dg?: number[]; gr?: number[]; pf?: number[]; tr?: number[] } & ReturnType<Expedition['view']>) | undefined {
+  exView(): ({ y?: number[]; sh?: number[]; sd?: number[]; dg?: number[]; gr?: number[]; pf?: number[]; tr?: number[]; sw?: 1 } & ReturnType<Expedition['view']>) | undefined {
     const live = this.chapter >= 31 || this.ex.touched();
     if (!live) return undefined;
-    const v: { y?: number[]; sh?: number[]; sd?: number[]; dg?: number[]; gr?: number[]; pf?: number[]; tr?: number[] } & ReturnType<Expedition['view']> = this.ex.view();
+    const v: { y?: number[]; sh?: number[]; sd?: number[]; dg?: number[]; gr?: number[]; pf?: number[]; tr?: number[]; sw?: 1 } & ReturnType<Expedition['view']> = this.ex.view();
     if (this.chapter >= 33 || this.yard.touched()) v.y = this.yard.row();
+    if (this.ship.wrecked) v.sw = 1;
     if (this.chapter >= 35 || this.ship.touched()) v.sh = this.ship.launch === 2 ? [...this.ship.row(), ...this.nav.row()] : this.ship.row();
     if (v.sh && !this.ship.done()) v.sd = [...this.ship.delivered];
     const g = this.ship.dinghy;
@@ -2937,6 +2945,7 @@ export class KingdomRoom {
     }
     // здоровье не восстанавливается само: только едой (плоды, еда, хлеб) или отдыхом в доме за еду со склада
     if (this.prison) return; // в плену: позиции ведёт `stepPrison`
+    if (this.rabbit.aboard.has(this.slotIndex(p))) return; // на плоту: ведёт `stepFerry`
     if (this.trophyCrew.has(this.slotIndex(p))) return; // на трофее: ведёт `stepTrophy`
     if (p.boat) {
       if (!this.squid?.divers.has(this.slotIndex(p)) && !this.pirates?.boarders.has(this.slotIndex(p))) this.stepAboard(p, dt, T);
@@ -3336,7 +3345,7 @@ export class KingdomRoom {
       moved = true;
     }
     // «Собственный флот»: трофей дома и наш корабль у причала
-    if (t.home && this.nav.atBerth()) this.achieve('fleet');
+    if (t.home && !this.ship.wrecked && this.nav.atBerth()) this.achieve('fleet');
     for (const [slot, c] of this.trophyCrew) {
       const p = this.players[slot];
       if (!p) continue;
@@ -3490,6 +3499,7 @@ export class KingdomRoom {
   /** Отплытие: свой корабль выходит из бухты в море носом на север. */
   private escapePrison() {
     if (!this.ex.finishPirates(PO.escaped)) return;
+    if (this.ship.prison && !this.ship.prison.caught) this.achieve('quietShadow');
     this.prison = null;
     this.ship.prison = null;
     const Z = PIRATES.escape;
@@ -3844,6 +3854,7 @@ export class KingdomRoom {
       this.releaseHelm();
       this.leaveShips();
       this.nav.homeNow();
+      this.ship.wrecked = true;
       return;
     }
     this.stormAt += dt;
@@ -3864,6 +3875,13 @@ export class KingdomRoom {
     this.squid = null;
     for (const slot of [...this.trophyCrew.keys()]) this.trophyLeave(slot);
     if (this.ship.trophy) this.ship.trophy.towed = false;
+    // кто был на палубе (в том числе вышедшие из игры), остаётся на берегу у причала, а не на пропавшем корабле
+    for (const p of this.players) {
+      if (!p.deck) continue;
+      p.deck = false;
+      p.x = BAY.muster.x;
+      p.y = BAY.muster.y;
+    }
     this.dirty = true;
     this.exDirty = true;
   }
@@ -3882,7 +3900,7 @@ export class KingdomRoom {
     const slot = this.slotOf(uid);
     const p = this.players[slot];
     if (!p || !p.online || p.deadUntil > 0 || p.flyUntil > 0 || typeof op !== 'string') return 'bad';
-    if (this.ship.launch !== 2 || this.ex.finaleOn()) return 'locked';
+    if (!this.shipUsable() || this.ex.finaleOn()) return 'locked';
     const pos = this.deckPos(p);
     const D = SHIP.nav;
     const nearHelm = !!pos && Math.hypot(pos[0] - D.helm.v, pos[1] - D.helm.u) <= D.helmReach;
@@ -6361,13 +6379,13 @@ export class KingdomRoom {
       case 'L':
         return def.type === 'house' ? this.healResident(siteId, a, b) : 'bad';
       case 'Kg':
-        return def.type === 'shipyard' ? this.makeGear(p, 'suit') : 'bad';
+        return def.type !== 'shipyard' ? 'bad' : this.ship.wrecked ? 'locked' : this.makeGear(p, 'suit');
       case 'Kh':
-        return def.type === 'shipyard' ? this.makeGear(p, 'spears') : 'bad';
+        return def.type !== 'shipyard' ? 'bad' : this.ship.wrecked ? 'locked' : this.makeGear(p, 'spears');
       case 'Kf':
-        return def.type === 'shipyard' ? this.makeFlames(p) : 'bad';
+        return def.type !== 'shipyard' ? 'bad' : this.ship.wrecked ? 'locked' : this.makeFlames(p);
       case 'Sl':
-        return def.type === 'shipyard' ? this.shipCode(this.ship.launchNow()) : 'bad';
+        return def.type !== 'shipyard' ? 'bad' : this.ship.wrecked ? 'locked' : this.shipCode(this.ship.launchNow());
       case 'Yo':
         return def.type === 'shipyard' ? this.yardCode(this.yard.order(a, b)) : 'bad';
       case 'Yt':
@@ -8789,6 +8807,9 @@ export class KingdomRoom {
     if (op === 'exit') {
       if (p.cart || p.boat) return 'locked';
       if (storyOfZone(zone) && this.chapter >= storyOfZone(zone)!.from && this.chapter <= storyOfZone(zone)!.to) return 'locked';
+      // домой с острова не уходят: дальше только на кроличьем корабле
+      const next = this.storyTarget();
+      if (next && this.byFerry(zone, next)) return 'locked';
       const X = def.exit;
       if (Math.hypot(p.x - X.x, p.y - X.y) > X.r + def.reach) return 'far';
       p.x = def.entrance.out.x + (this.slotIndex(p) === 0 ? -22 : 22);
@@ -8984,27 +9005,72 @@ export class KingdomRoom {
     return rule;
   }
 
+  private byFerry(from: number, target: StoryZone): boolean {
+    return from === ISLE.zone && target.zone === RABBIT_SHIP.to;
+  }
+
+  private enterStoryZone(p: Player, target: StoryZone) {
+    const def = INTERIORS[target.zone];
+    this.standUp(p);
+    this.cancelFish(p, 0);
+    p.boat = 0;
+    p.deck = false;
+    p.guard = false;
+    p.pw = 0;
+    p.x = def.spawn.x + (this.slotIndex(p) === 0 ? -16 : 16);
+    p.y = def.spawn.y;
+    this.dirty = true;
+    this.posDirty = true;
+    this.emit('Zi', this.slotIndex(p), target.zone, 1);
+    const talk = STORY_TALK[target.zone]?.[-1];
+    if (talk !== undefined) this.fireStory(talk);
+  }
+
+  /**
+   * Переход с острова на кроличьем корабле: дошёл до плота - на борту; все, кто в игре и ещё на острове, на борту - отплытие,
+   * через `RABBIT_SHIP.ms` приход в Варрен. Ничего не хранится: после перезапуска или переподключения надо просто снова встать у плота.
+   */
+  readonly rabbit = { aboard: new Set<number>(), until: 0 };
+
+  private stepFerry(target: StoryZone | undefined, T: number) {
+    const F = this.rabbit;
+    const here = target && target.zone === RABBIT_SHIP.to ? this.players.filter((p) => p.online && interiorAt(p.x, p.y) === ISLE.zone) : [];
+    const slots = here.map((p) => this.slotIndex(p));
+    let changed = false;
+    for (const slot of [...F.aboard]) if (!slots.includes(slot)) changed = F.aboard.delete(slot);
+    const def = INTERIORS[ISLE.zone];
+    for (const p of here) {
+      const slot = this.slotIndex(p);
+      if (F.aboard.has(slot) || p.deadUntil > 0 || Math.hypot(p.x - def.exit.x, p.y - def.exit.y) > def.exit.r + def.reach) continue;
+      this.standUp(p);
+      p.pw = 0;
+      F.aboard.add(slot);
+      changed = true;
+    }
+    const mask = [...F.aboard].reduce((m, slot) => m | (1 << slot), 0);
+    if (changed) this.emit('ma', mask);
+    if (!here.length || F.aboard.size < here.length) {
+      F.until = 0;
+    } else if (!F.until) {
+      F.until = T + RABBIT_SHIP.ms;
+      this.emit('mv', RABBIT_SHIP.ms);
+    } else if (T >= F.until) {
+      F.until = 0;
+      F.aboard.clear();
+      for (const p of here) this.enterStoryZone(p, target!);
+    }
+  }
+
   /** Сюжетные зоны: перенос по главам (шторм, спасение), выход после последней главы, волны и противники. */
   private stepZoneStory(dt: number, T: number) {
     const target = this.storyTarget();
+    this.stepFerry(target, T);
     for (const p of this.players) {
       if (!p.online || p.deadUntil > 0) continue;
       const z = interiorAt(p.x, p.y);
+      // с острова потерпевших в Варрен только на кроличьем корабле (stepFerry)
       if (target && z !== target.zone) {
-        const def = INTERIORS[target.zone];
-        this.standUp(p);
-        this.cancelFish(p, 0);
-        p.boat = 0;
-        p.deck = false;
-        p.guard = false;
-        p.pw = 0;
-        p.x = def.spawn.x + (this.slotIndex(p) === 0 ? -16 : 16);
-        p.y = def.spawn.y;
-        this.dirty = true;
-        this.posDirty = true;
-        this.emit('Zi', this.slotIndex(p), target.zone, 1);
-        const talk = STORY_TALK[target.zone]?.[-1];
-        if (talk !== undefined) this.fireStory(talk);
+        if (!this.byFerry(z, target)) this.enterStoryZone(p, target);
       } else if (!target && z >= 4 && storyOfZone(z) && storyOfZone(z)!.to < this.chapter) {
         const def = INTERIORS[z];
         p.x = def.entrance.out.x + (this.slotIndex(p) === 0 ? -22 : 22);
@@ -12011,6 +12077,8 @@ export class KingdomRoom {
     const { boss: _boss, ...zero } = ZERO_STATS;
     this.stats = { ...this.stats, ...zero, ...(usable ? c.st : {}) };
     this.ex.ms = c.ms;
+    // перезапуск вернул главы до крушения: корабль снова цел
+    if (!this.ex.has(ISLE.storm)) this.ship.wrecked = false;
     this.ex.mentions = c.m;
     this.ex.trial = c.t;
     this.ex.fin = -1;
