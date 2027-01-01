@@ -385,6 +385,11 @@ export class KingdomClient {
     if (this.socket.connected && this.joined) this.socket.emit("zn", ["warren", op]);
   }
 
+  /** Кафе в Варрене: дверь, кухня, зал и отплытие домой. */
+  cafe(op: string) {
+    if (this.socket.connected && this.joined) this.socket.emit("zn", ["cafe", op]);
+  }
+
   zoneInspect(point: number) {
     if (this.socket.connected && this.joined) this.socket.emit("zn", ["inspect", point]);
   }

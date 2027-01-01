@@ -2,15 +2,23 @@
 
 import { useEffect, useRef } from "react";
 import type { DiveAction } from "./kingdomDive";
+import type { CafeAction } from "./kingdomCafeOps";
+import { DISHES } from "./kingdomCafeArt";
 import type { CampAction } from "./kingdomIsland";
 import type { WarrenAction } from "./kingdomMaze";
 import type { TrialAction } from "./kingdomTrials";
 import type { PirateAction, TrophyAction } from "./kingdomRaiders";
 import styles from "./KingdomGame.module.scss";
 
-export type SeaAction = DiveAction | PirateAction | "plunge" | "winch" | `t-${TrophyAction}` | `p-${CampAction}` | `w-${WarrenAction | TrialAction}`;
+export type SeaAction = DiveAction | PirateAction | "plunge" | "winch" | `t-${TrophyAction}` | `p-${CampAction}` | `w-${WarrenAction | TrialAction}` | `c-${CafeAction}`;
 
-const ICON: Record<string, string> = { dive: "🤿", grab: "🤝", tie: "🪢", climb: "🪜", shoot: "🔱", struggle: "💪", surface: "⬆️", hook: "🪝", plunge: "🤿", winch: "⚙️", patch: "🔨", flame: "🔥", raid: "🏴‍☠️", retreat: "↩️", strike: "⚔️", "t-man": "🏴", "t-leave": "↩️", "t-helm": "☸️", "t-unhelm": "✋", "t-sail": "⛵", "t-anchor": "⚓", "t-tow": "🪢", "t-untow": "✂️", "p-key": "🗝️", "p-free": "🔓", "p-gear": "🎒", "p-rope0": "🔪", "p-rope1": "🔪", "p-winch": "⚓", "p-lever": "🕹️", "p-wedge": "🪵", "p-pebble": "🪨", "p-sail": "⛵", "w-gear": "⚙️", "w-drop": "✋", "w-wedge": "🪵", "w-lever": "🕹️", "w-install": "🔧", "w-crank": "🎡", "w-enter": "🕳️", "w-leave": "↩️", "w-rot": "📦", "w-compost": "🍂", "w-valve": "🔧", "w-fan": "🌀", "w-race": "🏁", "w-moon": "🌙", "w-mirror": "🪞", "w-torch": "🔥", "w-mount": "🕯️", "w-suspect": "🐰", "w-evidence": "🔍" };
+const ICON: Record<string, string> = { dive: "🤿", grab: "🤝", tie: "🪢", climb: "🪜", shoot: "🔱", struggle: "💪", surface: "⬆️", hook: "🪝", plunge: "🤿", winch: "⚙️", patch: "🔨", flame: "🔥", raid: "🏴‍☠️", retreat: "↩️", strike: "⚔️", "t-man": "🏴", "t-leave": "↩️", "t-helm": "☸️", "t-unhelm": "✋", "t-sail": "⛵", "t-anchor": "⚓", "t-tow": "🪢", "t-untow": "✂️", "p-key": "🗝️", "p-free": "🔓", "p-gear": "🎒", "p-rope0": "🔪", "p-rope1": "🔪", "p-winch": "⚓", "p-lever": "🕹️", "p-wedge": "🪵", "p-pebble": "🪨", "p-sail": "⛵", "w-gear": "⚙️", "w-drop": "✋", "w-wedge": "🪵", "w-lever": "🕹️", "w-install": "🔧", "w-crank": "🎡", "w-enter": "🕳️", "w-leave": "↩️", "w-rot": "📦", "w-compost": "🍂", "w-valve": "🔧", "w-fan": "🌀", "w-race": "🏁", "w-moon": "🌙", "w-mirror": "🪞", "w-torch": "🔥", "w-mount": "🕯️", "w-suspect": "🐰", "w-evidence": "🔍", "c-enter": "🥕", "c-leave": "↩️", "c-gather": "🧺", "c-store": "📥", "c-drop": "✋", "c-build": "🔨", "c-buy": "⛵", "c-cook": "🍳", "c-put": "➡️", "c-collect": "🍽️", "c-tray": "🛎️", "c-serve": "🤲", "c-clean": "🧽", "c-sail": "⛵" };
+
+/** Подпись кнопки кафе: у готовки и раздачи - название блюда. */
+function cafeLabel(a: string, t: (key: string) => string): string {
+  const [name, arg] = a.slice(2).split(":");
+  return arg === undefined ? t(`cafe.op.${name}`) : `${t(`cafe.op.${name}`)}: ${t(`cafe.dish.${DISHES[Number(arg)]}`)}`;
+}
 
 /** Подпись кнопки норы: номер колена/зеркала дописывается, подозреваемый и улика берутся из своих групп. */
 function warrenLabel(a: string, t: (key: string) => string): string {
@@ -49,7 +57,7 @@ export default function KingdomDiveBar({ actions, winch, spears, flames, t, onAc
           onPointerCancel={release}
         >
           <span aria-hidden>{ICON[a.split(":")[0]]}</span>
-          <span>{a.startsWith("w-") ? warrenLabel(a, t) : t(`ship.${a.replace("t-", "trophy.").replace("p-", "prison.").replace(/rope[01]/, "rope")}`)}{a === "winch" && winch > 0 ? ` ${winch}%` : a === "shoot" ? ` ${spears}` : a === "flame" ? ` ${flames}` : ""}</span>
+          <span>{a.startsWith("c-") ? cafeLabel(a, t) : a.startsWith("w-") ? warrenLabel(a, t) : t(`ship.${a.replace("t-", "trophy.").replace("p-", "prison.").replace(/rope[01]/, "rope")}`)}{a === "winch" && winch > 0 ? ` ${winch}%` : a === "shoot" ? ` ${spears}` : a === "flame" ? ` ${flames}` : ""}</span>
         </button>
       ))}
     </div>
