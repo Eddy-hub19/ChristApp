@@ -29,6 +29,8 @@ export interface KingdomClientOpts {
   onCampaign?: (raw: unknown) => void;
   /** Состояние экспедиции (глава 10) изменилось. */
   onExpedition?: (m: { ms: number; m: number }) => void;
+  /** Кафе в Варрене: приходит целиком при изменении. */
+  onCafe?: (m: unknown) => void;
   onError: (code: KingdomErrorCode) => void;
   /** Отказ действия со зданием: poor/cap/far/cooldown/locked/none/bad. */
   onUseError?: (code: string, scope?: "bench") => void;
@@ -99,6 +101,7 @@ export class KingdomClient {
     s.on("cmp", (m: unknown) => o.onCampaign?.(m));
     s.on("ex", (m: { ms: number; m: number }) => o.onExpedition?.(m));
     // глава начата заново: переподключаемся тем же путём, что и после обрыва, и получаем свежее состояние мира
+    s.on("cf", (m: unknown) => o.onCafe?.(m));
     s.on("rs", () => {
       // сервер шлёт `rs` раньше ответа на команду, а переподключение этот ответ теряет
       this.testPending.forEach((done) => done());

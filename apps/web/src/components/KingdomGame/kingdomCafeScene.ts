@@ -4,7 +4,7 @@
  */
 import { drawSheep } from "./tutorial/intro/cinematic/crew";
 import { TAU } from "./tutorial/intro/cinematic/iso";
-import { DISHES, drawCafeTable, drawOrderBubble, drawStation, type DishId, type StationKind } from "./kingdomCafeArt";
+import { DISHES, drawCafeTable, drawDish, drawOrderBubble, drawStation, type DishId, type StationKind } from "./kingdomCafeArt";
 import { drawRabbit, FUR } from "./kingdomRabbitArt";
 import type { MazePlayer } from "./kingdomMaze";
 
@@ -26,40 +26,44 @@ export interface CafeGuest {
   dish: DishId;
   /** 0 идёт, 1 ждёт, 2 ест, 3 грязный стол. */
   st: number;
-  /** Серверное время, когда кончится терпение. */
-  until: number;
+  /** Сколько мс оставалось до смены состояния в момент отправки. */
+  left: number;
 }
 
 export interface CafeState {
   st: number;
   inv: Record<string, number>;
+  /** Готовые блюда на раздаче: количество по номерам блюд. */
+  ready: number[];
   g: CafeGuest[];
   coins: number;
   served: number;
   price: number;
+  bought: boolean;
+  /** Когда состояние получено (часы клиента). */
+  at: number;
 }
 
-export function parseCafe(v: unknown): CafeState | null {
+/** Стоимость этапов стройки (зеркало `CAFE.stages` сервера) и сроки гостя. */
+const STAGES = [{ wood: 20, stone: 20 }, { wood: 20, stone: 10 }, { wood: 20, stone: 10 }] as const;
+const WALK_MS = 4000;
+const PATIENCE_MS = { solo: 90_000, coop: 60_000 } as const;
+
+export function parseCafe(v: unknown, at: number): CafeState | null {
   if (!v || typeof v !== "object") return null;
   const m = v as Partial<Record<keyof CafeState, unknown>>;
   const num = (n: unknown) => (typeof n === "number" && Number.isFinite(n) ? n : 0);
   const guests = (Array.isArray(m.g) ? m.g : []).map((raw) => {
     const q = raw as Record<string, unknown>;
-    const dish = typeof q.dish === "number" ? DISHES[q.dish] : (q.dish as DishId);
-    return { id: num(q.id), table: num(q.table), dish: DISHES.includes(dish) ? dish : DISHES[0], st: num(q.st), until: num(q.until) };
+    return { id: num(q.id), table: num(q.table), dish: DISHES[num(q.dish)] ?? DISHES[0], st: num(q.st), left: num(q.left) };
   });
-  return { st: num(m.st), inv: (m.inv as Record<string, number>) ?? {}, g: guests.filter((q) => CAFE_LAYOUT.tables[q.table]), coins: num(m.coins), served: num(m.served), price: num(m.price) };
+  return { st: num(m.st), inv: (m.inv as Record<string, number>) ?? {}, ready: Array.isArray(m.ready) ? m.ready.map(num) : [], g: guests.filter((q) => CAFE_LAYOUT.tables[q.table]), coins: num(m.coins), served: num(m.served), price: num(m.price), bought: !!m.bought, at };
 }
 
-/** Когда гость впервые увиден в этом состоянии: от этого момента считается кольцо терпения. */
-const since = new Map<string, number>();
+/** Остаток времени гостя сейчас. */
+const leftNow = (s: CafeState, g: CafeGuest, now: number) => Math.max(0, g.left - (now - s.at));
 
-export function patienceOf(g: CafeGuest, serverNow: number): number {
-  const key = `${g.id}:${g.st}:${g.until}`;
-  let from = since.get(key);
-  if (from === undefined) since.set(key, (from = serverNow));
-  return g.until > from ? Math.max(0, Math.min(1, (g.until - serverNow) / (g.until - from))) : 0;
-}
+export const patienceOf = (s: CafeState, g: CafeGuest, now: number, solo: boolean) => Math.min(1, leftNow(s, g, now) / (solo ? PATIENCE_MS.solo : PATIENCE_MS.coop));
 
 type Ctx = CanvasRenderingContext2D;
 
@@ -106,7 +110,7 @@ export interface CafeDraw {
   players: readonly MazePlayer[];
   you: number;
   inside: number;
-  serverNow: number;
+  solo: boolean;
   now: number;
   /** Занятые станции (идёт готовка). */
   busy?: ReadonlySet<StationKind>;
@@ -169,7 +173,7 @@ export function drawCafe(c: Ctx, W: number, H: number, d: CafeDraw, dpr: number)
         c.fillStyle = "#6b4526";
         c.fillRect(px - 34 * z, py - 58 * z, 68 * z, 60 * z);
         // на полках видно, чего сколько есть
-        Object.entries(state?.inv ?? {}).slice(0, 8).forEach(([food, n], i) => {
+        Object.entries(state?.inv ?? {}).filter(([food]) => food !== "wood" && food !== "stone").slice(0, 8).forEach(([food, n], i) => {
           for (let k = 0; k < Math.min(3, n); k++) oval(c, px + (-24 + (i % 4) * 16 + k * 3) * z, py + (-40 + Math.floor(i / 4) * 24 - k * 3) * z, 5 * z, 5 * z, FOOD[food] ?? "#ddd");
         });
       } else drawStation(c, px, py, z, key as StationKind, !!d.busy?.has(key as StationKind), now);
@@ -186,16 +190,13 @@ export function drawCafe(c: Ctx, W: number, H: number, d: CafeDraw, dpr: number)
           const seated = g && (g.st === 1 || g.st === 2);
           if (seated) drawRabbit(c, px - 46 * z, py - 4 * z, 24 * z, { fur: FUR[g.id % FUR.length], time: now / 1000, seed: g.id * 0.7, joy: g.st === 2 });
           drawCafeTable(c, px, py, z, { dish: g?.st === 2 ? g.dish : undefined, dirty: g?.st === 3 });
-          if (g?.st === 1) drawOrderBubble(c, px - 46 * z, py - 82 * z, z, g.dish, patienceOf(g, d.serverNow), now);
+          if (g?.st === 1) drawOrderBubble(c, px - 46 * z, py - 82 * z, z, g.dish, patienceOf(state!, g, now, d.solo), now);
           if (g?.st === 2) oval(c, px - 34 * z, py - (58 + Math.abs(Math.sin(now / 240)) * 8) * z, 4 * z, 4 * z, "#e5604d");
         },
       });
       if (g?.st === 0) {
         // гость идёт от двери к своему столу
-        const key = `walk:${g.id}`;
-        let from = since.get(key);
-        if (from === undefined) since.set(key, (from = now));
-        const k = Math.min(1, (now - from) / 2500);
+        const k = 1 - Math.min(1, leftNow(state!, g, now) / WALK_MS);
         const gx = L.inside[0] + (p[0] - 46 - L.inside[0]) * k;
         const gy = L.inside[1] + (p[1] - L.inside[1]) * k;
         items.push({
@@ -214,8 +215,30 @@ export function drawCafe(c: Ctx, W: number, H: number, d: CafeDraw, dpr: number)
     items.push({ y, draw: () => drawSheep(c, p.skin, ...at(x, y), 26 * z, p.ang, { time: now / 1000 + p.slot, dpr, index: p.slot }) });
   }
   for (const it of items.sort((a, b) => a.y - b.y)) it.draw();
+  // готовые блюда ждут на раздаче
+  let slot = 0;
+  state?.ready.forEach((n, i) => {
+    if (n <= 0 || !DISHES[i] || slot >= 10) return;
+    const [px, py] = at(L.tray[0] - 260 + slot++ * 58, L.counter.y0 + 4);
+    drawDish(c, DISHES[i], px, py - 8 * z, 16 * z);
+    if (n > 1) {
+      c.fillStyle = "#fdf6e6";
+      c.font = `700 ${Math.round(13 * z)}px system-ui, sans-serif`;
+      c.textAlign = "center";
+      c.fillText(`×${n}`, px + 18 * z, py + 6 * z);
+    }
+  });
+  // стройка: сколько материалов собрано на следующий этап
+  const cost = STAGES[st];
+  if (state && cost) {
+    const [px, py] = at(455, L.h / 2);
+    c.fillStyle = "#fdf6e6";
+    c.font = `700 ${Math.round(22 * z)}px system-ui, sans-serif`;
+    c.textAlign = "center";
+    c.fillText(`🪵 ${state.inv.wood ?? 0}/${cost.wood}   🪨 ${state.inv.stone ?? 0}/${cost.stone}`, px, py);
+  }
   // копилка на новый корабль: сколько заработано и сколько нужно
-  if (state && state.price > 0) {
+  if (state && state.price > 0 && !state.bought) {
     const w = Math.min(260, W * 0.6);
     const x = (W - w) / 2;
     c.fillStyle = "rgba(20,12,6,0.75)";
