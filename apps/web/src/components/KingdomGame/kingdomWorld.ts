@@ -2851,6 +2851,11 @@ export class KingdomWorld {
   buoyDone(i: number): boolean {
     return ((this.ex.t ?? 0) >> i & 1) === 1;
   }
+  /** Шаг маршрута «затонувший корабль» (`ex.sq`); -1 - состояние сервера ещё не получено. */
+  get seaStep(): number {
+    return this.off === null ? -1 : (this.ex.sq ?? 0);
+  }
+
   applyEx(m: Partial<ExState> | null | undefined, now = 0) {
     this.ex = {
       ms: m?.ms ?? 0,

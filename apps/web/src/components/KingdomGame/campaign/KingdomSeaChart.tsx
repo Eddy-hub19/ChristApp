@@ -69,6 +69,53 @@ function shore(c: CanvasRenderingContext2D, i: number, x: number, y: number, ope
   }
 }
 
+/** Что ждёт у берега (подэтап 5.3): мачта затонувшего корабля и щупальце, флаг енотов, острые скалы в пене. */
+function emblem(c: CanvasRenderingContext2D, i: number, x: number, y: number) {
+  c.save();
+  c.translate(x, y);
+  c.lineCap = "round";
+  const line = (pts: readonly number[], color: string, width: number) => {
+    c.strokeStyle = color;
+    c.lineWidth = width;
+    c.beginPath();
+    c.moveTo(pts[0], pts[1]);
+    for (let k = 2; k < pts.length; k += 2) c.lineTo(pts[k], pts[k + 1]);
+    c.stroke();
+  };
+  const fill = (pts: readonly number[], color: string) => {
+    c.fillStyle = color;
+    c.beginPath();
+    c.moveTo(pts[0], pts[1]);
+    for (let k = 2; k < pts.length; k += 2) c.lineTo(pts[k], pts[k + 1]);
+    c.fill();
+  };
+  if (i === 0) {
+    line([-4, 6, 3, -20], "#4a3424", 3);
+    line([-8, -10, 9, -14], "#4a3424", 2);
+    c.strokeStyle = "#d9607a";
+    c.lineWidth = 4;
+    c.beginPath();
+    c.moveTo(16, 8);
+    c.bezierCurveTo(24, -8, 8, -12, 14, -20);
+    c.stroke();
+    line([-16, 7, 22, 9], "rgba(240,252,255,0.9)", 2);
+  } else if (i === 1) {
+    fill([-18, 2, 18, 2, 12, 10, -12, 10], "#5a3b28");
+    line([0, 2, 0, -22], "#33241a", 2);
+    fill([0, -22, 18, -18, 0, -10], "#22262b");
+    // мордочка енота на флаге
+    fill([4, -18, 12, -17, 8, -13], "#d8dde0");
+    fill([5, -17.5, 7.5, -17, 6, -15.5], "#22262b");
+    fill([9, -17, 11.5, -16.6, 10, -15], "#22262b");
+  } else {
+    fill([-20, 9, -11, -14, -3, 9], "#4d585c");
+    fill([-6, 9, 4, -22, 13, 9], "#3f4a4e");
+    fill([9, 9, 16, -9, 23, 9], "#68777b");
+    line([-24, 10, -14, 7, -4, 11, 8, 7, 18, 11, 26, 8], "rgba(240,252,255,0.95)", 2.4);
+  }
+  c.restore();
+}
+
 function caption(c: CanvasRenderingContext2D, text: string, x: number, y: number) {
   c.font = "700 9px system-ui, sans-serif";
   c.textAlign = "center";
@@ -82,7 +129,9 @@ function caption(c: CanvasRenderingContext2D, text: string, x: number, y: number
 export default function KingdomSeaChart({ world, known, target, route, nameOf, wreckName, label }: Props) {
   const ref = useRef<HTMLCanvasElement | null>(null);
   const names = SHORES.map((_, i) => nameOf(i));
-  const key = JSON.stringify([known, target, route, wreckName, names, world.seed]);
+  // маршруты выбирают с подглавы 39; у комнат, прошедших её раньше, их нет
+  const routes = world.chapter === 39 || world.ex.rt !== undefined;
+  const key = JSON.stringify([known, target, route, routes, wreckName, names, world.seed]);
   useEffect(() => {
     const cv = ref.current;
     const c = cv?.getContext("2d");
@@ -145,6 +194,7 @@ export default function KingdomSeaChart({ world, known, target, route, nameOf, w
           c.stroke();
           c.setLineDash([]);
         }
+        if (routes && known[i]) emblem(c, i, x - 30, y + 16);
         caption(c, known[i] ? names[i] : "?", x, y + 34);
       });
     }
