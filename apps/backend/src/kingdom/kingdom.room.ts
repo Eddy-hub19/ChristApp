@@ -10,11 +10,12 @@ import { birdAt, BIRDS, EAGLE, EAGLE_CARRY, EAGLE_DIVE, EAGLE_DOWN, EAGLE_IN, EA
 import { planSpend, storeLinked, type CostList } from './kingdom.funds';
 import { TRADE_CURRENCY, TRADE_GOODS, TRADE_MAX_QTY, TRADE_N, TRADE_SELLABLE, tradeInStock, tradePeriodOf } from './kingdom.trade';
 import { shipLand, FOREST_TRAIL } from './kingdom.map';
-import { Expedition, type ExHost, type PersistedEx } from './kingdom.expedition';
+import { Expedition, type ExHost, type PersistedEx, ROUTE, SQ } from './kingdom.expedition';
+import { Rescue, screenDir } from './kingdom.rescue';
 import { ShipBuild, type PersistedShip, type ShipHost, type ShipResult } from './kingdom.ship';
 import { ShipNav, BERTH_H, BERTH_X, BERTH_Y, angDiff, type NavHost, type NavResult } from './kingdom.sail';
 import { Shipyard, type PersistedYard, type YardHost, type YardResult } from './kingdom.yard';
-import { DINGHY, SHIP, SHIP_CODES, SHIPWRIGHT_JOB } from './kingdom.block2';
+import { DINGHY, ROUTE_ZONES, SHIP, SHIP_CODES, SHIPWRIGHT_JOB } from './kingdom.block2';
 import { Passage, Storm, STORM } from './kingdom.storm';
 import { PRODUCTION_CAMPAIGN, availableEnd, bigRangeOf, blockOf, campaignView, chapterDefOf, endForSaved, publishedEnd, reachedUnpublished, noBackpayOf, REWARD_REVISION, type CampaignRegistry, type CampaignView } from './kingdom.campaign';
 import { BAY, BEAR, BEAR_CUBS, FOE_SHOT_RADIUS, FOREST, FORT, FORT_BIT, FOX_FORT, KING } from './kingdom.config';
@@ -2608,6 +2609,7 @@ export class KingdomRoom {
         this.emit('Ep', this.slotIndex(p), 0, 0);
       }
       this.ex.onOffline(p.uid);
+      this.rescueOffline(this.slotIndex(p));
       if (this.nav.helm === this.slotIndex(p)) this.releaseHelm();
       p.guard = false;
       if (p.sit < 0) this.standUp(p);
@@ -2922,7 +2924,8 @@ export class KingdomRoom {
       return;
     }
     if (p.deck) {
-      this.stepDeck(p, dt, T);
+      // под водой (тонет или спасает) по палубе не ходят: пловца ведёт `stepRescue`
+      if (!this.inWaterScene(this.slotIndex(p))) this.stepDeck(p, dt, T);
       return;
     }
     const stunned = T < p.stunUntil;
@@ -3040,9 +3043,128 @@ export class KingdomRoom {
     }
     this.navLive = active || wasActive;
     if (this.chapter >= 38) this.ex.onShip(this.nav.x, this.nav.y, this.nav.moored, this.nav.docking);
-    this.stepStorm(dt);
+    this.stepRoute(dt, T);
+    // пока идёт спасение, шторм главы не начинается
+    if (!this.rescueOn()) this.stepStorm(dt);
   }
   private navLive = false;
+
+  /** Спасение под водой: есть от столкновения до того, как тонущий поднят на борт. Положения не сохраняются - повторяются с якоря. */
+  rescue: Rescue | null = null;
+  private rescueAt = 0;
+
+  private rescueOn(): boolean {
+    const q = this.ex.sq();
+    return q === SQ.collision || q === SQ.anchored;
+  }
+
+  private inWaterScene(slot: number): boolean {
+    return !!this.rescue && this.rescueOn() && (this.rescue.victim === slot || this.rescue.divers.has(slot));
+  }
+
+  /** Кто падает за борт: в паре - не рулевой; одна овечка - юнга (-1). */
+  private pickVictim(): number {
+    const here = this.players.map((p, i) => ({ p, i })).filter(({ p }) => p.online && p.deadUntil <= 0 && this.aboard(p));
+    if (here.length < 2) return -1;
+    return (here.find(({ i }) => i !== this.nav.helm) ?? here[0]).i;
+  }
+
+  private overboard(victim: number) {
+    this.rescue = new Rescue(victim);
+    const p = victim >= 0 ? this.players[victim] : undefined;
+    if (p) {
+      if (this.nav.helm === victim) this.releaseHelm();
+      p.pw = 0;
+    }
+    this.emit('Rf', victim);
+  }
+
+  private rescueOffline(slot: number) {
+    const r = this.rescue;
+    if (!r || !this.rescueOn()) return;
+    r.drop(slot);
+    // тонула отключившаяся овечка - вместо неё юнга; остался только тонущий - он становится спасателем, тонет юнга
+    const others = this.players.some((p, i) => i !== slot && i !== r.victim && p.online);
+    if (r.victim >= 0 && (r.victim === slot || !others)) {
+      r.victim = -1;
+      this.exDirty = true;
+      this.emit('Rf', -1);
+    }
+  }
+
+  private stepRoute(dt: number, T: number) {
+    const route = this.ex.route();
+    if (route !== ROUTE.wreck) return;
+    const q = this.ex.sq();
+    if (q === 0) {
+      const Z = ROUTE_ZONES.wreck;
+      if (this.chapter >= ROUTE_ZONES.chapter && !this.nav.moored && !this.nav.docking && !this.ex.finaleOn() && Math.hypot(this.nav.x - Z.x, this.nav.y - Z.y) <= Z.r && this.ex.advanceSq(SQ.collision)) {
+        // удар о подводную скалу: ход гаснет, корабль остаётся здесь же
+        this.nav.setSail(false);
+        this.nav.setThrust(0);
+        this.nav.v = 0;
+        this.overboard(this.pickVictim());
+        this.emit('Rk', Math.round(this.nav.x), Math.round(this.nav.y));
+        this.exDirty = true;
+        this.dirty = true;
+      }
+      return;
+    }
+    if (q === SQ.rescued) {
+      // домой - своим ходом: этап засчитывает швартовка у родного причала
+      if (this.nav.atBerth()) this.ex.advanceSq(SQ.home);
+      return;
+    }
+    if (q !== SQ.collision && q !== SQ.anchored) return;
+    // после перезапуска сервера: тонущий снова в воде
+    if (!this.rescue) this.overboard(this.pickVictim());
+    const r = this.rescue!;
+    if (q === SQ.collision && this.nav.anchorK >= 0.98) this.ex.advanceSq(SQ.anchored);
+    const failed = r.step(dt, T, (slot) => {
+      const p = this.players[slot];
+      if (!p || p.pw <= 0) return { ax: 0, ad: 0 };
+      const [sx, sy] = screenDir(p.ang);
+      return { ax: sx * p.pw, ad: sy * p.pw };
+    });
+    for (const slot of failed) this.emit('Rw', slot);
+    this.rescueAt += dt;
+    if (this.rescueAt >= 100 || failed.length) {
+      this.rescueAt = 0;
+      this.emit('Rq', ...r.row());
+    }
+  }
+
+  /** `dive` нырнуть с палубы, `grab` подхватить, `tie` привязать у цепи, `climb` подняться на борт. */
+  private rescueCmd(p: Player, slot: number, what: unknown): UseResult {
+    const r = this.rescue;
+    if (!r || this.ex.sq() !== SQ.anchored) return this.ex.sq() === SQ.collision ? 'anchor' : 'bad';
+    const code = (res: 'ok' | 'bad' | 'far' | 'busy'): UseResult => res;
+    if (what === 'dive') {
+      if (!p.deck) return 'far';
+      if (this.nav.helm === slot) this.releaseHelm();
+      return code(r.dive(slot));
+    }
+    if (what === 'grab') return code(r.grab(slot));
+    if (what === 'tie') return code(r.tie(slot, this.time));
+    if (what !== 'climb') return 'bad';
+    const out = r.climb(slot);
+    if (out.saved && this.ex.advanceSq(SQ.rescued)) {
+      const v = r.victim;
+      const saved = v >= 0 ? this.players[v] : undefined;
+      if (saved) {
+        // приходит в себя на палубе, управление возвращается
+        saved.lv = p.lv;
+        saved.lu = Math.min(p.lu + 20, SHIP.len - 60);
+        saved.stunUntil = this.time + 2500;
+        [saved.x, saved.y] = deckToWorld(this.nav.x, this.nav.y, this.nav.h, saved.lv, saved.lu);
+      }
+      this.rescue = null;
+      this.emit('Rs', v);
+      this.exDirty = true;
+    }
+    this.posDirty = true;
+    return code(out.res);
+  }
 
   /** Шторм главы 11: идёт, пока корабль в море; вернулись к причалу - начнётся заново в следующий выход. */
   private storm: Storm | null = null;
@@ -3135,6 +3257,10 @@ export class KingdomRoom {
       if (Math.hypot(pos[0] - v, pos[1] - u) > STORM.reach) return 'far';
       return this.storm.take(slot, task.id) ? 'ok' : 'bad';
     }
+    if (op === 'dive' || op === 'grab' || op === 'tie' || op === 'climb') return this.rescueCmd(p, slot, op);
+    if (this.inWaterScene(slot)) return 'busy';
+    // во время спасения корабль стоит: якорь можно только отдать, паруса и ход не поднять
+    if (this.rescueOn() && (op === 'sail' || op === 'dock' || op === 'cast' || op === 'thr' || (op === 'anchor' && (arg === false || (arg === undefined && this.nav.anchorWant))))) return 'busy';
     if (op === 'dinghy') return this.dinghyCmd(p, arg);
     // пока шлюпка на воде, корабль стоит: иначе она останется брошенной в море
     if (this.dinghyBoat() && (op === 'anchor' || op === 'sail' || op === 'dock' || op === 'cast' || op === 'thr')) return 'busy';

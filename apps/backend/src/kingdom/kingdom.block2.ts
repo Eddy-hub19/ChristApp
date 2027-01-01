@@ -89,6 +89,15 @@ export const DINGHY = {
   stillV: 1.5,
 } as const;
 
+/** Зоны событий маршрутов в открытом море (маршрут 0 - `wreck`, 1 - `pirates`, 2 - `rocks`). Черновые. */
+export const ROUTE_ZONES = {
+  wreck: { x: -1900, y: 4200, r: 260 },
+  pirates: { x: -300, y: 5200, r: 260 },
+  rocks: { x: -2500, y: 2600, r: 260 },
+  /** С какой главы вход корабля в зону запускает событие. */
+  chapter: 40,
+} as const;
+
 export const SHIP = {
   /** Длина и ширина корпуса, ед. мира (ось корпуса - вдоль y, нос к морю). */
   len: 460,
