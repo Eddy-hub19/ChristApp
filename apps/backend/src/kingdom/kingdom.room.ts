@@ -1712,7 +1712,7 @@ export class KingdomRoom {
     const v: { y?: number[]; sh?: number[]; sd?: number[]; dg?: number[]; gr?: number[]; pf?: number[]; tr?: number[]; sw?: 1; sg?: 1; wp?: number[]; wq?: number[]; cr?: number[]; cs?: number[] } & ReturnType<Expedition['view']> = this.ex.view();
     if (this.chapter >= 33 || this.yard.touched()) v.y = this.yard.row();
     if (this.ship.wrecked) v.sw = 1;
-    if (this.chapter > WARREN_LAST && this.southPending()) v.sg = 1;
+    if (this.chapter > WARREN_LAST && chapterDefOf(this.campaignReg, this.chapter) && this.southPending()) v.sg = 1;
     if (storyOfChapter(this.chapter)?.zone === WARREN_ZONE) {
       v.wp = this.warren.row();
       v.wq = this.warren.trials.row(this.time);
@@ -1745,7 +1745,7 @@ export class KingdomRoom {
 
   /** Новый корабль побывал в родной гавани и вышел из неё с ключом - путь на юг открыт. */
   private stepSouth() {
-    if (!this.cafe.bought || this.south === 2 || this.chapter <= WARREN_LAST || !this.players.some((p) => p.online)) return;
+    if (!this.cafe.bought || this.south === 2 || this.chapter <= WARREN_LAST || !chapterDefOf(this.campaignReg, this.chapter) || !this.players.some((p) => p.online)) return;
     if (this.nav.moored && !this.nav.docking) {
       if (!this.south) {
         this.south = 1;
@@ -9014,7 +9014,8 @@ export class KingdomRoom {
    * Пока идут главы самой норы, отплыть нельзя.
    */
   private sailHome(p: Player): UseResult {
-    if (!this.cafe.bought || !this.shipUsable()) return 'locked';
+    // годится и новый корабль из кафе, и прежний целый (сохранения, прошедшие остров до крушения)
+    if (!this.shipUsable()) return 'locked';
     if (this.storyTarget()?.zone === WARREN_ZONE) return 'locked';
     const ashore = (q: Player) => this.kitchen.inside.has(this.slotIndex(q)) || interiorAt(q.x, q.y) === WARREN_ZONE;
     if (!ashore(p)) return 'far';
@@ -9296,7 +9297,8 @@ export class KingdomRoom {
   /** Куда сюжет переносит игрока сейчас (-1 - никуда). */
   private storyTarget(): StoryZone | undefined {
     const rule = storyOfChapter(this.chapter);
-    if (!rule) return undefined;
+    // подглава ещё не открыта (нет в реестре): на её территорию никого не переносим
+    if (!rule || !chapterDefOf(this.campaignReg, this.chapter)) return undefined;
     if (rule.gate !== undefined && !this.ex.has(rule.gate)) return undefined;
     if (this.chapter > WARREN_LAST && this.southPending()) return undefined;
     return rule;

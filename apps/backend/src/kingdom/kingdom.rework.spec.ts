@@ -1,3 +1,4 @@
+import { campaignBlocksFor, createCampaign } from './kingdom.campaign';
 import { LATE_REWARDS, PRODUCTION_CAMPAIGN, bigRangeOf, noBackpayOf } from './kingdom.campaign';
 import { CHAPTER_REWARDS } from './economy/economy.defaults';
 import { MS } from './kingdom.block2';
@@ -177,5 +178,22 @@ describe('путь на юг после Варрена', () => {
     inner.stepSouth();
     expect([room.south, room.southPending()]).toEqual([2, false]);
     expect(inner.storyTarget()).toBeDefined();
+  });
+});
+
+describe('релиз 1-13: подглавы 61+ закрыты', () => {
+  const limited = createCampaign(campaignBlocksFor({ NODE_ENV: 'production' }));
+
+  it('после 60 никого не переносит в закрытую территорию и не ждёт плавания на юг', () => {
+    const room = new KingdomRoom(1, Math.random, 'coop', { registry: limited });
+    room.chapter = 61;
+    room.cafe.bought = true;
+    room.addPlayer('a', 'A', 0);
+    room.setOnline('a', true);
+    const inner = room as unknown as { storyTarget(): unknown; stepSouth(): void };
+    expect(inner.storyTarget()).toBeUndefined();
+    inner.stepSouth();
+    expect(room.south).toBe(0);
+    expect(room.exView()?.sg).toBeUndefined();
   });
 });

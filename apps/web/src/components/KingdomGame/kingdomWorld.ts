@@ -3000,7 +3000,8 @@ export class KingdomWorld {
     const k = this.kitchen;
     if (!k || !me || me.hp <= 0) return [];
     // пока идут главы самой норы, домой не отплыть
-    const canSail = this.chapter > 60;
+    // разбитый «Горизонт» не в счёт; прежний целый корабль старых сохранений годится
+    const canSail = this.chapter > 60 && this.ex.sw !== 1;
     if (this.cafeMask() & (1 << this.you)) return cafeActions(k, this.cafe, this.you, me.x - CAFE_LAYOUT.origin.x, me.y - CAFE_LAYOUT.origin.y, canSail);
     if (interiorAt(me.x, me.y) !== WARREN_ZONE) return [];
     const out: CafeAction[] = [];
