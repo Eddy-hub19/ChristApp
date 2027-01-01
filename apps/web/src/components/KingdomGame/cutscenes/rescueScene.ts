@@ -8,16 +8,14 @@ import { drawSheep } from "../tutorial/intro/cinematic/crew";
 import { clamp01, glow, mix, smooth, TAU } from "../tutorial/intro/cinematic/iso";
 import { fade, waves } from "./seaScenes";
 
-export const RESCUE_S = 25;
-/** Смены планов: берег (флаг, приглашение, посадка) → палуба → прибытие. */
-const DECK = 13;
-const ARRIVE = 17.5;
-/** Шлюпка: идёт к берегу, ждёт овечек, увозит их на судно. */
+/** Две части: сигнал и приглашение (перед посадкой на острове) и путь с прибытием (после отплытия). Сама посадка - в игре. */
+export type RescuePart = "signal" | "arrival";
+export const RESCUE_S: Record<RescuePart, number> = { signal: 11, arrival: 12 };
+/** Внутри второй части: палуба → прибытие. */
+const ARRIVE = 4.5;
+/** Шлюпка идёт к берегу. */
 const ROW = 6.6;
 const LAND = 8.6;
-const BOARD = 9.4;
-const LEAVE = 11;
-
 const hash = (i: number) => {
   const v = Math.sin(i * 73.1 + 9.2) * 43758.5453;
   return v - Math.floor(v);
@@ -65,7 +63,7 @@ function carrotFlag(c: CanvasRenderingContext2D, x: number, y: number, u: number
 }
 
 /** Кроличье судно: круглый деревянный корпус, мачта и огромный лист лопуха вместо паруса. (x, y) - ватерлиния. */
-function rabbitShip(c: CanvasRenderingContext2D, x: number, y: number, u: number, time: number, crew = true) {
+export function rabbitShip(c: CanvasRenderingContext2D, x: number, y: number, u: number, time: number, crew = true) {
   const P = (px: number, py: number): [number, number] => [x + px * u, y + py * u];
   c.strokeStyle = "#6e4c2c";
   c.lineWidth = 9 * u;
@@ -125,7 +123,7 @@ function rabbitShip(c: CanvasRenderingContext2D, x: number, y: number, u: number
 /** Берег на рассвете: костёр, дым сигнала, овечки машут; судно замечает и подходит. */
 function beach(c: CanvasRenderingContext2D, w: number, h: number, u: number, t: number, calm: number, skins: readonly number[], dpr: number) {
   const horizon = h * 0.44;
-  const day = smooth(0, DECK, t);
+  const day = smooth(0, RESCUE_S.signal, t);
   gradient(c, w, 0, horizon, day > 0.5 ? "#5d7fb0" : "#243a63", day > 0.5 ? "#f3c49a" : "#c98a7a");
   glow(c, w * 0.72, horizon, 220 * u, "255,200,120", 0.3 + 0.35 * day);
   waves(c, w, horizon, h, 4 * u, t * 0.6, "#2f6d8c");
@@ -166,27 +164,18 @@ function beach(c: CanvasRenderingContext2D, w: number, h: number, u: number, t: 
     c.fill();
   }
   const spotted = t > 5;
-  // шлюпка: от судна к берегу, приглашение, посадка и обратно
-  const come = smooth(ROW, LAND, t);
-  const back = smooth(LEAVE, DECK, t);
-  const bx = mix(mix(sx, w * 0.6, come), sx, back);
-  const by = mix(mix(sy, h * 0.8, come), sy, back) + Math.sin(t * 3) * 3 * u * calm;
-  const bs = mix(mix(size * 1.3, u, come), size * 1.3, back);
-  const aboard: (() => void)[] = [];
   skins.slice(0, 3).forEach((skin, i) => {
-    const step = smooth(BOARD + i * 0.35, BOARD + i * 0.35 + 0.8, t);
-    const from = w * (0.22 + i * 0.12);
-    const x = mix(from, bx + (i - 1) * 38 * bs, step);
-    const y = mix(h * (0.83 + i * 0.03), by - 6 * bs, step);
-    const hop = step > 0 && step < 1 ? Math.sin(step * Math.PI) * 44 * u : spotted && step === 0 ? Math.abs(Math.sin(t * 6 + i)) * 16 * u * calm : 0;
-    const draw = () => drawSheep(c, skin, x, y, mix(28 * u, 20 * bs, step), Math.PI / 2, { time: t + i, hop, wow: spotted && t < 7 ? 1 : 0, dpr, index: i });
-    if (step < 1) draw();
-    else aboard.push(draw);
+    const hop = spotted ? Math.abs(Math.sin(t * 6 + i)) * 16 * u * calm : 0;
+    drawSheep(c, skin, w * (0.22 + i * 0.12), h * (0.83 + i * 0.03), 28 * u, Math.PI / 2, { time: t + i, hop, wow: spotted && t < 7 ? 1 : 0, dpr, index: i });
   });
+  // шлюпка идёт к берегу: капитан машет и зовёт на борт
   if (t > ROW) {
-    for (const draw of aboard) draw();
-    drawRabbit(c, bx + 66 * bs, by - 6 * bs, 22 * bs, { role: "captain", fur: FUR[1], face: -1, time: t, wave: t > LAND && t < LEAVE ? 1 : 0, joy: t > LAND && t < BOARD });
-    drawRabbit(c, bx - 66 * bs, by - 6 * bs, 20 * bs, { role: "sailor", fur: FUR[2], time: t + 1 });
+    const come = smooth(ROW, LAND, t);
+    const bx = mix(sx, w * 0.62, come);
+    const by = mix(sy, h * 0.8, come) + Math.sin(t * 3) * 3 * u * calm;
+    const bs = mix(size * 1.3, u, come);
+    drawRabbit(c, bx + 40 * bs, by - 6 * bs, 26 * bs, { role: "captain", fur: FUR[1], face: -1, time: t, wave: t > LAND ? 1 : 0, joy: t > LAND });
+    drawRabbit(c, bx - 56 * bs, by - 6 * bs, 20 * bs, { role: "sailor", fur: FUR[2], time: t + 1 });
     c.fillStyle = "#9a6a3c";
     c.beginPath();
     c.moveTo(bx - 96 * bs, by - 14 * bs);
@@ -254,7 +243,7 @@ function deck(c: CanvasRenderingContext2D, w: number, h: number, u: number, t: n
 
 /** Прибытие: судно подходит к зелёному острову с норами, грядками, фонарями и встречающими. */
 function arrival(c: CanvasRenderingContext2D, w: number, h: number, u: number, t: number, calm: number, skins: readonly number[], dpr: number) {
-  const zoom = 1 + 0.14 * smooth(0, RESCUE_S - ARRIVE, t);
+  const zoom = 1 + 0.14 * smooth(0, RESCUE_S.arrival - ARRIVE, t);
   c.save();
   c.translate(w / 2, h * 0.6);
   c.scale(zoom, zoom);
@@ -364,11 +353,11 @@ function arrival(c: CanvasRenderingContext2D, w: number, h: number, u: number, t
   c.restore();
 }
 
-export function drawRescueScene(c: CanvasRenderingContext2D, w: number, h: number, t: number, calm: number, skins: readonly number[], dpr: number) {
+export function drawRescueScene(c: CanvasRenderingContext2D, w: number, h: number, t: number, calm: number, skins: readonly number[], dpr: number, part: RescuePart) {
   const u = Math.min(w / 720, h / 560);
-  if (t < DECK) beach(c, w, h, u, t, calm, skins, dpr);
-  else if (t < ARRIVE) deck(c, w, h, u, t - DECK, calm, skins, dpr);
+  if (part === "signal") beach(c, w, h, u, t, calm, skins, dpr);
+  else if (t < ARRIVE) deck(c, w, h, u, t, calm, skins, dpr);
   else arrival(c, w, h, u, t - ARRIVE, calm, skins, dpr);
-  const cut = (at: number) => 1 - clamp01(Math.abs(t - at) / 0.7);
-  fade(c, w, h, Math.max(1 - smooth(0, 0.6, t), cut(DECK), cut(ARRIVE)));
+  const cut = part === "arrival" ? 1 - clamp01(Math.abs(t - ARRIVE) / 0.7) : 0;
+  fade(c, w, h, Math.max(1 - smooth(0, 0.6, t), cut));
 }

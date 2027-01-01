@@ -310,6 +310,8 @@ export interface ExState {
   pq?: number;
   po?: number;
   cp?: number;
+  /** «Горизонт» разбит: до покупки нового корабля. */
+  sw?: number;
 }
 
 /** Разобранное состояние корабля на стапеле. `at` - локальное время получения. */
@@ -2951,7 +2953,15 @@ export class KingdomWorld {
 
   /** «Горизонт» разбит: ни у причала, ни в море его больше нет (новый корабль зарабатывают в кафе). Трофея это не касается. */
   get shipLost(): boolean {
-    return this.chapter >= ISLE.first && this.hasMs(ISLE.storm);
+    return this.ex.sw === 1;
+  }
+
+  /** Кроличий корабль после главы 12: кто на борту, когда и на сколько отплыл, сколько раз мы приплыли на глазах. */
+  rabbit = { mask: 0, from: 0, ms: 0 };
+  ferried = 0;
+
+  rabbitAboard(slot: number): boolean {
+    return this.myZone === ISLE.zone && ((this.rabbit.mask >> slot) & 1) === 1;
   }
 
   get captive(): number {
@@ -2980,6 +2990,7 @@ export class KingdomWorld {
       pq: typeof m?.pq === "number" && m.pq > 0 ? m.pq : undefined,
       po: typeof m?.po === "number" && m.po > 0 ? m.po : undefined,
       cp: m?.cp === 1 ? 1 : undefined,
+      sw: m?.sw === 1 ? 1 : undefined,
     };
     this.finaleAt = this.ex.fn === undefined ? null : now - this.ex.fn;
     this.yard = parseYard(this.ex.y, now);
@@ -4343,6 +4354,13 @@ export class KingdomWorld {
         this.pushFx({ kind: "ring", x: e[3] as number, y: e[4] as number, vx: 0, vy: 0, born: now, life: 700 });
         break;
       }
+      case "ma":
+        this.rabbit = { mask: e[1] as number, from: 0, ms: 0 };
+        break;
+      case "mv":
+        this.rabbit.from = now;
+        this.rabbit.ms = e[1] as number;
+        break;
       case "Zi": {
         // игрок вошёл в зону/вышел из неё (перенос): затемнение экрана; свою позицию задаёт ближайший снимок
         const slot = e[1] as number;
@@ -4359,6 +4377,8 @@ export class KingdomWorld {
           pv.track.push(-1e12, to.x, to.y, false);
         }
         if (slot === this.you) {
+          if (this.rabbit.ms && zone !== ISLE.zone && dir === 1) this.ferried++;
+          this.rabbit = { mask: 0, from: 0, ms: 0 };
           this.zoneFadeAt = now;
           if (dir === 2) {
             this.onBeastSfx?.("rockfall", Number(e[4]), Number(e[5]));
