@@ -166,6 +166,7 @@ import { SHIP_CODES,
   type ResCode,
   deckToWorld,
   worldToDeck,
+  DINGHY,
   shipDeckRects,
   storeLinkedAt,
   PLAYER_BORDER,
@@ -282,6 +283,8 @@ export interface ExState {
   h?: number[];
   /** Сдано материалов в текущую часть стройки [P,F,R,S]; нет, когда корабль достроен. */
   sd?: number[];
+  /** Шлюпка [частей, спущена, P, F, R, S сдано]; нет - сюжет ещё не открыл. */
+  dg?: number[];
   /** Пройденные буи (маска). */
   t?: number;
   /** Вечер прощания: слоты готовых игроков и число игроков в игре. */
@@ -312,6 +315,17 @@ export interface ShipView {
   /** Строка хода из `ex` (10 чисел) или null. */
   navRow: number[] | null;
 }
+/** Что можно сделать со шлюпкой с того места, где стоит игрок. */
+export type DinghyAction = "lower" | "board" | "ladder" | "hoist";
+
+/** Шлюпка: открыта сюжетом, построенные части, спущена ли, сданное в часть. */
+export interface DinghyView {
+  open: boolean;
+  stage: number;
+  out: boolean;
+  sd: number[];
+}
+
 /** Стройка идёт (зеркало сервера): что-то уже сдано, а корабль не достроен. Тогда корабелы работают у стапеля. */
 export function shipUnderway(sh: ShipView): boolean {
   return sh.stage < SHIP_STAGES.length && (sh.stage > 0 || sh.sd.some((n) => n > 0));
@@ -2687,6 +2701,35 @@ export class KingdomWorld {
   ex: ExState = { ms: 0, m: 0 };
   /** Корабль на стапеле (разобранная строка `ex.sh`): этап, прогресс, спуск. */
   ship: ShipView = parseShip(undefined, 0);
+  dinghy: DinghyView = { open: false, stage: 0, out: false, sd: [0, 0, 0, 0] };
+  /** Когда шлюпку начали спускать (локально) и шлюпка, которую сейчас поднимают на борт. */
+  dinghyDownAt = -1e9;
+  dinghyUp: { boat: BoatView; at: number } | null = null;
+
+  /** Лодка-призрак в точке: для шлюпки на балках у борта. */
+  ghostBoat(x: number, y: number, ang: number): BoatView {
+    return this.makeBoat(DINGHY.id, x, y, (ang * 180) / Math.PI);
+  }
+
+  /** Действия со шлюпкой, доступные своему игроку (те же условия, что у сервера). */
+  dinghyActions(): DinghyAction[] {
+    const me = this.me;
+    const d = this.dinghy;
+    if (!me?.online || me.hp <= 0 || !d.open || d.stage < DINGHY.stages.length || this.ship.launch !== 2) return [];
+    const L = DINGHY.ladder;
+    const nv = this.navNow;
+    const atLadder = (side: number) => !!me.deck && Math.hypot(me.lv - L.v * side, me.lu - L.u) <= L.reach;
+    const boat = this.boatById(DINGHY.id);
+    if (!boat) return !this.ship.nav.moored && this.ship.nav.anchorWant && nv.aK >= 0.98 && Math.abs(nv.v) <= DINGHY.stillV && (atLadder(1) || atLadder(-1)) ? ["lower"] : [];
+    if (performance.now() - this.dinghyDownAt < DINGHY.lowerMs) return [];
+    const side = worldToDeck(nv.x, nv.y, nv.h, boat.x, boat.y)[0] < 0 ? -1 : 1;
+    const [lx, ly] = deckToWorld(nv.x, nv.y, nv.h, (SHIP.beam / 2 + L.off) * side, L.u);
+    if (Math.hypot(boat.x - lx, boat.y - ly) > L.reach) return [];
+    if (me.boat) return me.boatId === DINGHY.id ? ["ladder"] : [];
+    if (!atLadder(side)) return [];
+    const crew = this.players.filter((p) => p?.online && p.boat && p.boatId === DINGHY.id).length;
+    return crew === 0 ? ["board", "hoist"] : crew < 2 ? ["board"] : [];
+  }
   /** Верфь бухты (разобранная строка `ex.y`): прогресс текущей партии, готово у верфи, склад верфи, очередь. */
   yard: YardView = { p: 0, ready: [0, 0, 0, 0], depot: [0, 0, 0, 0], queue: [], at: 0 };
   private hedged: { from: Rect[]; to: Rect[] } | null = null;
@@ -2812,6 +2855,7 @@ export class KingdomWorld {
       y: Array.isArray(m?.y) ? m!.y : undefined,
       sh: Array.isArray(m?.sh) ? m!.sh : undefined,
       sd: Array.isArray(m?.sd) ? m!.sd : undefined,
+      dg: Array.isArray(m?.dg) ? m!.dg : undefined,
       h: Array.isArray(m?.h) ? m!.h : undefined,
       t: typeof m?.t === "number" ? m.t : undefined,
       r: Array.isArray(m?.r) ? m!.r : undefined,
@@ -2825,6 +2869,8 @@ export class KingdomWorld {
     const keyWas = walkKey(this.ship);
     this.ship = parseShip(this.ex.sh, now);
     this.ship.sd = SHIP_CODES.map((_, i) => Number(this.ex.sd?.[i]) || 0);
+    const g = this.ex.dg;
+    this.dinghy = { open: !!g, stage: Number(g?.[0]) || 0, out: g?.[1] === 1, sd: SHIP_CODES.map((_, i) => Number(g?.[i + 2]) || 0) };
     const row = this.ship.navRow;
     if (row) {
       // ход: у причала или стоит - точка из строки; на ходу позу ведут отсчёты `sn`
@@ -3558,6 +3604,31 @@ export class KingdomWorld {
         a.endKind = e[4] as number;
         if (a.endKind === 1) this.onSfx?.("arrowHit");
         else if (a.endKind === 2) this.onSfx?.("arrowStick");
+        break;
+      }
+      case "Bg": {
+        // материал на шлюпку: летит к козлам на стапеле
+        const [, slot, code, part, count] = e as [string, number, ShipCode, number, number];
+        const idx = SHIP_CODES.indexOf(code);
+        const p = this.players[slot];
+        if (idx < 0) break;
+        if (part === this.dinghy.stage) this.dinghy.sd = this.dinghy.sd.map((v, i) => (i === idx ? count : v));
+        if (p) this.pushFx({ kind: "haul", x: p.x, y: p.y, vx: part, vy: 1, born: now, life: 700, code, n: count });
+        this.onSfx?.("drop");
+        break;
+      }
+      case "Dg": {
+        const [, down, x, y, deg] = e as [string, number, number, number, number];
+        this.boats = this.boats.filter((b) => b.id !== DINGHY.id);
+        if (down) {
+          this.boats.push(this.makeBoat(DINGHY.id, x, y, deg));
+          this.dinghyDownAt = performance.now();
+        } else {
+          this.dinghyUp = { boat: this.makeBoat(DINGHY.id, x, y, deg), at: performance.now() };
+          this.pickBoat();
+        }
+        this.dinghy.out = !!down;
+        this.onSfx?.("drop");
         break;
       }
       case "Bs": {
@@ -4800,7 +4871,14 @@ export class KingdomWorld {
           const align = Math.max(0.25, Math.cos(Math.min(Math.abs(da), Math.PI / 2)));
           const sp = BOAT.speed * BOAT.levels[this.boatLvl - 1].speedMul * this.inputPw * align * dt;
           const obstacles = boatObstacles(this.chapter, !!this.sites[DOCK_SITE]?.built);
-          [p.x, p.y] = moveBoat(obstacles, p.x, p.y, p.x + Math.cos(this.boatAng) * sp, p.y + Math.sin(this.boatAng) * sp, this.chapter);
+          const tx = p.x + Math.cos(this.boatAng) * sp;
+          const ty = p.y + Math.sin(this.boatAng) * sp;
+          // шлюпка ходит в открытом море и не заходит в корпус корабля; точные берега проверит сервер
+          if (p.boatId === DINGHY.id) {
+            const nv = this.navNow;
+            const [v, u] = worldToDeck(nv.x, nv.y, nv.h, tx, ty);
+            if (Math.abs(v) >= SHIP.beam / 2 + 8 || u <= -8 || u >= SHIP.len + 8) [p.x, p.y] = [tx, ty];
+          } else [p.x, p.y] = moveBoat(obstacles, p.x, p.y, tx, ty, this.chapter);
           p.ang = this.boatAng;
           p.moving = true;
           const ex = p.tx - p.x;

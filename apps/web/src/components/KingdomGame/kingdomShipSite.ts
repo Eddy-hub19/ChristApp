@@ -3,6 +3,7 @@
  * и перелёт сданных материалов из овечки на корпус. Только рисунок.
  */
 import { SHIP, SHIP_STAGES, SHIP_CODES, type ShipCode } from "./kingdomMap";
+import { DINGHY_BUILD } from "./kingdomDinghy";
 import { deckU, deckHalf, shipScreenOffset, MAST_TOP, sheer } from "./kingdomShip";
 
 type Scr = (x: number, y: number) => { X: number; Y: number };
@@ -77,12 +78,12 @@ export function drawShipBlueprint(c: CanvasRenderingContext2D, scr: Scr, z: numb
 }
 
 /** Один сданный предмет летит дугой от овечки к своей части корабля. `k` - 0..1. */
-export function drawShipHaul(c: CanvasRenderingContext2D, scr: Scr, z: number, x: number, y: number, stage: number, code: ShipCode, n: number, k: number) {
+export function drawShipHaul(c: CanvasRenderingContext2D, scr: Scr, z: number, x: number, y: number, stage: number, code: ShipCode, n: number, k: number, dinghy = false) {
   const from = scr(x, y);
-  const o = scr(SHIP.slip.cx, SHIP.slip.y0);
+  const o = dinghy ? scr(DINGHY_BUILD.x, DINGHY_BUILD.y + DINGHY_BUILD.len / 2) : scr(SHIP.slip.cx, SHIP.slip.y0);
   const [v, u, h] = TARGETS[Math.max(0, Math.min(TARGETS.length - 1, stage))];
   // соседние предметы ложатся рядом, а не в одну точку
-  const [tx, ty] = shipScreenOffset(v, u * SHIP.len + ((n % 7) - 3) * 16, h, false);
+  const [tx, ty] = dinghy ? [((n % 5) - 2) * 9, -18] : shipScreenOffset(v, u * SHIP.len + ((n % 7) - 3) * 16, h, false);
   const e = k * k * (3 - 2 * k);
   const X = from.X + (o.X + tx * z - from.X) * e;
   const Y = from.Y - 22 * z + (o.Y + ty * z - from.Y + 22 * z) * e - Math.sin(Math.PI * k) * 70 * z;

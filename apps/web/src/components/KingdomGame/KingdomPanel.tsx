@@ -55,6 +55,7 @@ import {
   SHIP_CODES,
   SHIP_NEEDS,
   SHIP_STAGES,
+  DINGHY,
   GOLD,
   HERB,
   MEDICINES,
@@ -1067,6 +1068,25 @@ export default function KingdomPanel({ world, site, onUse, stash, onTrade, onClo
               {SHIP_CODES.map((c, i) => {
                 const k = next.need[c] ?? 0;
                 const got = sh.sd[i] ?? 0;
+                return k > 0 ? (
+                  <span key={c} className={`${styles.cost} ${got >= k ? styles.costOk : styles.costLack}`}>
+                    {RES_EMOJI[c]} {t(`res.${c}`)} {got}/{k}
+                  </span>
+                ) : null;
+              })}
+            </span>
+            <small className={styles.dim}>{t("bay.ship.bring")}</small>
+          </>
+        ) : null}
+        {world.dinghy.open && world.dinghy.stage < DINGHY.stages.length ? (
+          <>
+            <p className={styles.line}>
+              <b>{t("bay.dinghy.title")}</b>: {world.dinghy.stage}/{DINGHY.stages.length}
+            </p>
+            <span className={styles.costs}>
+              {SHIP_CODES.map((c, i) => {
+                const k = DINGHY.stages[world.dinghy.stage][c] ?? 0;
+                const got = world.dinghy.sd[i] ?? 0;
                 return k > 0 ? (
                   <span key={c} className={`${styles.cost} ${got >= k ? styles.costOk : styles.costLack}`}>
                     {RES_EMOJI[c]} {t(`res.${c}`)} {got}/{k}
