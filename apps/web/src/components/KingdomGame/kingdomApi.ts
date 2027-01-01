@@ -136,3 +136,11 @@ export const buyKingdomWings = (price: number) => send<{ emeralds: number; wings
 export const buyKingdomBody = (body: number, select = false, price?: number) => send<{ rubies?: number; body: number; bodies?: number[] }>("POST", "/shop/body", { body, select, price });
 export const buyKingdomSkin = (skin: number, price: number) => send<{ rubies: number; skinId: number }>("POST", "/shop/skin", { skin, price });
 export const fetchKingdomRewards = () => call<{ rewards: Record<number, number>; secret: number; total: number }>("/rewards");
+
+export interface KingdomAchievement {
+  id: string;
+  rubies: number;
+  unlocked: boolean;
+}
+
+export const fetchKingdomAchievements = () => call<{ achievements: KingdomAchievement[] }>("/achievements").then((r) => r.achievements);

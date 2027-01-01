@@ -21,6 +21,7 @@ import { useRefreshWallet } from "@/hooks/useWallet";
 import RubyIcon from "@/components/RubyIcon/RubyIcon";
 import SkinPreview, { isVipSkin } from "./kingdomSkins";
 import KingdomShop from "./KingdomShop";
+import KingdomAchievements, { KingdomAchievementCard } from "./KingdomAchievements";
 import KingdomConceptLobby from "./KingdomConceptLobby";
 import KingdomShareDialog from "./KingdomShareDialog";
 import KingdomBossBar from "./KingdomBossBar";
@@ -675,6 +676,8 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
   const [bagOpen, setBagOpen] = useState(false);
   const [helperOpen, setHelperOpen] = useState(false);
   const [shopOpen, setShopOpen] = useState(false);
+  const [achOpen, setAchOpen] = useState(false);
+  const [achNew, setAchNew] = useState<{ id: string; rubies: number }[]>([]);
   const [chatOpen, setChatOpen] = useState(false);
   // открытый чат сам показывает сообщения: всплывшие не должны вернуться после закрытия
   useEffect(() => { if (chatOpen) setChatNotes([]); }, [chatOpen]);
@@ -1165,6 +1168,10 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
         },
         onCampaign: applyCampaign,
         onExpedition: (m) => worldRef.current?.applyEx(m, performance.now()),
+        onAchievement: (a) => {
+          setAchNew((q) => [...q, a]);
+          refreshWallet();
+        },
         onReward: (r) => {
           if (r.secret) {
             say(t("secret.lootRubies", { n: r.rubies }));
@@ -1817,6 +1824,7 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
     chat: [chatOpen, () => setChatOpen(false)],
     expedition: [exOpen, closeExp],
     shop: [shopOpen, () => setShopOpen(false)],
+    achievements: [achOpen, () => setAchOpen(false)],
     bag: [bagOpen, () => setBagOpen(false)],
     camp: [campOpen, () => setCampOpen(false)],
     hen: [henOpen, () => setHenOpen(false)],
@@ -3102,6 +3110,11 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
               <span aria-hidden>🛍️</span>
             </button>
           )}
+          {testMode || training ? null : (
+            <button type="button" className={styles.hudBtn} title={t("ach.title")} data-label={t("ach.title")} aria-label={t("ach.title")} aria-expanded={achOpen} onClick={() => { playSfx("tap"); setAchOpen((v) => !v); setBagOpen(false); setChatOpen(false); }}>
+              <span aria-hidden>🏆</span>
+            </button>
+          )}
           <button type="button" data-tut="chat" className={`${styles.hudBtn} ${styles.chatToggle}`} title={t("chat.open")} data-label={t("hud.short.chat")} aria-label={t("chat.open")} aria-expanded={chatOpen} onClick={() => { playSfx("tap"); setChatOpen((v) => !v); setBagOpen(false); }}>
             <span aria-hidden>💬</span>
             {!chatOpen && hud.chatOther > chatSeen ? <i className={styles.chatDot} aria-label={t("chat.unread", { n: hud.chatOther - chatSeen })}>{Math.min(9, hud.chatOther - chatSeen)}</i> : null}
@@ -3565,6 +3578,8 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
         </div>
       ) : null}
 
+      {achOpen ? <KingdomAchievements onClose={() => setAchOpen(false)} /> : null}
+      {achNew.length > 0 && seaScenes.length === 0 ? <KingdomAchievementCard key={achNew[0].id} id={achNew[0].id} rubies={achNew[0].rubies} onDone={() => setAchNew((q) => q.slice(1))} /> : null}
       {shopOpen && !testMode ? (
         <KingdomShop
           skin={skin}
