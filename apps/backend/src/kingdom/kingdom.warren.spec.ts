@@ -2,6 +2,7 @@ import { INTERIORS } from './kingdom.config';
 import { interiorAt } from './kingdom.interior';
 import { PRODUCTION_CAMPAIGN } from './kingdom.campaign';
 import { KingdomRoom } from './kingdom.room';
+import { RACE } from './kingdom.warren.trials';
 import { GATE, MAZE, mazeCell, Warren, WARREN_ZONE, type WarrenOp } from './kingdom.warren';
 
 const DT = 50;
@@ -112,6 +113,23 @@ describe('Варрен в комнате', () => {
     r.zones[WARREN_ZONE] = [3, 7];
     return r;
   };
+
+  it('на трассе клиенту уходит каждая смена плотов, даже если игрок стоит', () => {
+    const r = start();
+    r.zones[WARREN_ZONE][0] = 31;
+    Object.assign(r.players[0], { x: RACE.enter[0], y: RACE.enter[1] });
+    expect(r.zoneAct('a', 'warren', 'race')).toBe('ok');
+    const seen: number[] = [];
+    const h = r as unknown as { exDirty: boolean };
+    for (let i = 0; i < (RACE.platformMs * 4) / DT; i++) {
+      h.exDirty = false;
+      r.step(DT);
+      const up = r.exView()!.wq![9];
+      if (h.exDirty) seen.push(up);
+    }
+    expect(seen.length).toBeGreaterThanOrEqual(3);
+    for (let i = 1; i < seen.length; i++) expect(seen[i]).not.toBe(seen[i - 1]);
+  });
 
   it('осмотром не пройти; в лабиринте игрока не выбрасывает в нору; выход отмечает точки и открывает дверь', () => {
     const r = start();

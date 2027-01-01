@@ -3088,13 +3088,6 @@ export class KingdomRoom {
     this.stepRoute(dt, T);
     this.stepTrophy(dt, T);
     this.stepPrison(dt, T);
-    for (const p of this.players) if (this.warren.walk(this.slotIndex(p), p.x, p.y)) this.exDirty = true;
-    // мостик и плоты трассы меняются сами: клиенту, пока кто-то бежит
-    if (this.warren.trials.race.size) {
-      const key = (this.warren.trials.bridgeDown(T) ? 2 : 0) + (this.warren.trials.platformUp(T) ? 1 : 0);
-      if (key !== this.raceKey) this.exDirty = true;
-      this.raceKey = key;
-    }
     // пока идёт маршрут с затонувшим кораблём, шторм главы не начинается
     const q = this.ex.sq();
     if ((q < SQ.collision || q >= SQ.treasure) && !(this.ex.route() === ROUTE.pirates && !this.ex.po())) this.stepStorm(dt);
@@ -8886,6 +8879,15 @@ export class KingdomRoom {
     return 'bad';
   }
 
+  private stepWarren(T: number) {
+    for (const p of this.players) if (this.warren.walk(this.slotIndex(p), p.x, p.y)) this.exDirty = true;
+    // мостик и плоты трассы меняются сами: клиенту, пока кто-то бежит
+    if (!this.warren.trials.race.size) return;
+    const key = (this.warren.trials.bridgeDown(T) ? 2 : 0) + (this.warren.trials.platformUp(T) ? 1 : 0);
+    if (key !== this.raceKey) this.exDirty = true;
+    this.raceKey = key;
+  }
+
   private raceKey = 0;
   /** Головоломки Варрена (kingdom.warren.ts). */
   warren = new Warren();
@@ -9255,6 +9257,7 @@ export class KingdomRoom {
   private stepInterior(dt: number, T: number) {
     this.stepZoneStory(dt, T);
     this.stepWork(dt);
+    this.stepWarren(T);
     const inside = this.players.filter((p) => p.online && interiorAt(p.x, p.y) >= 0);
     this.stepTemple(dt, T, inside.filter((p) => interiorAt(p.x, p.y) === TEMPLE_ZONE));
     if (inside.length === 0) {
