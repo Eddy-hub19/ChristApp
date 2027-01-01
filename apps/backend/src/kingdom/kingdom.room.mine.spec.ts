@@ -658,16 +658,16 @@ describe('Шахта: добыча золота и глава 27', () => {
     expect(P(r, 'a').carry.filter((c) => c === GOLD.code).length).toBeGreaterThan(0);
   });
 
-  it('глава 27: цели - улика, исследование, медведь, плавильня, руда и слитки', () => {
+  it('глава 27: цели - исследование, медведь, плавильня, руда и слитки', () => {
     const c = CHAPTERS[26];
     expect(c.id).toBe(27);
-    expect(c.goals.map((g) => g.kind)).toEqual(['clue', 'explore', 'beast', 'build', 'stat', 'stat']);
+    expect(c.goals.map((g) => g.kind)).toEqual(['explore', 'beast', 'build', 'stat', 'stat']);
     expect(c.goals.find((g) => g.kind === 'beast')).toMatchObject({ id: 2 });
     expect(c.goals.find((g) => g.kind === 'build')).toMatchObject({ site: SMELTER_SITE });
     expect(CLUES[20]).toBeDefined();
   });
 
-  it('прохождение главы 27 целиком: улика, исследование, медведь, плавильня, 150 руды и 50 слитков, награда один раз', () => {
+  it('прохождение главы 27 целиком: исследование, медведь, плавильня, 150 руды и 50 слитков, награда один раз', () => {
     const r = setup();
     // улика у входа
     put(r, 'a', CLUES[20].x, CLUES[20].y);

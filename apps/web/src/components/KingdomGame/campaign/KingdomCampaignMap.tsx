@@ -23,6 +23,7 @@ import { useCampaignCamera } from "./useCampaignCamera";
 import KingdomChapterTime, { useDuration } from "./KingdomChapterTime";
 import { arcRun, type ChapterTimes } from "./campaignTimes";
 import styles from "./KingdomCampaignMap.module.scss";
+import { winterBit } from "../winter/config";
 
 export interface CampaignRoom {
   code: string;
@@ -187,7 +188,9 @@ export default function KingdomCampaignMap(props: CampaignMapProps) {
     reducedRef.current = reduced;
   }, [reduced]);
 
-  const world = useMemo(() => worldBounds(end), [end]);
+  const valleyBits = winterBit("look") | winterBit("valley");
+  const valley = ((winter ?? 0) & valleyBits) === valleyBits;
+  const world = useMemo(() => worldBounds(end, valley), [end, valley]);
   const bounds = useMemo(() => (scene ? sceneBounds(scene) : world), [scene, world]);
   /** Где на карте идёт глава: остров-зона известен сразу, остальное - из мест глав (блок мог ещё не загрузиться). */
   const focusAt = useCallback(
@@ -261,9 +264,10 @@ export default function KingdomCampaignMap(props: CampaignMapProps) {
     resize();
     let raf = 0;
     let last = 0;
-    // в покое декор (вода, облака) идёт реже: 30 к/с, на экономном режиме 15; движение камеры — до q.fps (60 на высоком)
+    // в покое декор (вода, облака) идёт реже: 30 к/с, на экономном режиме 15. Пока камера движется, canvas рисуется
+    // каждый кадр: метки (DOM) двигаются сразу, и отстающий мир выглядел бы рывками
     const idleMs = 1000 / (q === QUALITY.saver ? 15 : 30) - 5; // допуск на шаг rAF (16.7 мс)
-    const moveMs = 1000 / q.fps - 1;
+    const moveMs = q === QUALITY.saver ? 1000 / q.fps - 1 : 0;
     const loop = (now: number) => {
       raf = requestAnimationFrame(loop);
       const since = now - last;

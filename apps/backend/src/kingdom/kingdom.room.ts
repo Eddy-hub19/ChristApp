@@ -2809,6 +2809,10 @@ export class KingdomRoom {
         } else this.pullIn(p);
       }
     }
+    if (this.winter.on('valley') && inValley(p.x, p.y)) {
+      const [nx, ny] = this.winter.firPush(p.x, p.y);
+      if ((nx !== p.x || ny !== p.y) && insideRects(nx, ny, this.walk)) [p.x, p.y] = [nx, ny];
+    }
     if (stunned) return;
     this.autoGather(p, T);
     this.autoDeliver(p, T);
@@ -3067,6 +3071,19 @@ export class KingdomRoom {
     if (T < p.gatherAt) return 'cooldown';
     if (this.hitSecretObject(p, T)) return 'ok';
     if (p.carry.length >= this.capacity()) return 'cap';
+    // ели Снежной долины: тот же топор, тот же темп и то же дерево в рюкзак
+    if (this.winter.on('valley') && inValley(p.x, p.y)) {
+      const fir = this.winter.firNear(p.x, p.y, C.gatherRange);
+      if (fir >= 0) {
+        p.gatherAt = T + this.gatherMs('tree');
+        p.carry.push('w');
+        this.bump('w');
+        this.dirty = true;
+        this.posDirty = true;
+        this.winter.chop(this.slotIndex(p), fir, nodeMax('tree'), regenOf('tree'));
+        return 'ok';
+      }
+    }
     let best = -1;
     let bestD: number = C.gatherRange;
     const nodes = this.map.nodes;

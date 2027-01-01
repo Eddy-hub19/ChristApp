@@ -11,6 +11,8 @@ export interface TreeState {
 
 interface View {
   f: number;
+  /** Тронутые ели: [номер, осталось ударов]. */
+  x?: number[][];
   t: TreeState;
   d: number[][];
   m: number[][];
@@ -89,6 +91,19 @@ export class WinterClient {
   /** Куда ведёт стрелка «Показать на карте»; гаснет на месте или по времени. */
   nav: { x: number; y: number; born: number } | null = null;
 
+  /** Тронутые топором ели: номер -> сколько ударов осталось (0 - пень). */
+  firs = new Map<number, number>();
+  /** Когда по ели ударили и когда она начала падать: для анимации. */
+  firHit = new Map<number, number>();
+  firFell = new Map<number, number>();
+
+  /** Удар по ели от сервера; `left` 0 - срублена. */
+  fir(i: number, left: number, now: number) {
+    this.firs.set(i, left);
+    this.firHit.set(i, now);
+    if (left === 0) this.firFell.set(i, now);
+  }
+
   on(f: WinterFeature): boolean {
     return (this.flags & winterBit(f)) !== 0;
   }
@@ -98,6 +113,7 @@ export class WinterClient {
     const before = this.players;
     this.festive.apply(v as FestiveView, now);
     this.flags = v.f;
+    this.firs = new Map((v.x ?? []).map(([i, left]) => [i, left]));
     this.tree = v.t;
     this.decor = v.d;
     for (const m of v.m) if (m[3] > (this.men.find((q) => q[0] === m[0])?.[3] ?? m[3])) this.grownAt.set(m[0], now);

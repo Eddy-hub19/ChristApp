@@ -1,3 +1,4 @@
+import { FIRS } from './kingdom.firs';
 /**
  * Зимний сезон в комнате королевства: большая ёлка, лестница, Снежная долина, сани, лыжи, снеговики, снежки и украшения.
  * Координаты и размеры повторяет клиент (winter/config.ts). Прогресс (`PersistedWinter`) переживает выключение сезона.
@@ -77,6 +78,8 @@ export interface Tree {
 export interface PersistedWinter extends FestiveSaved {
   tree?: Omit<Tree, 'v'> & { v?: number };
   decor?: number[][];
+  /** Тронутые ели: [номер, осталось ударов, мс до отрастания]. */
+  firs?: number[][];
   men?: number[][];
   rec?: Record<string, number>;
   /** Рекорды лыжных трасс: `трасса:uid` -> мс. */
@@ -233,6 +236,8 @@ function migrateTree(t: NonNullable<PersistedWinter['tree']>): Tree {
   } else if (old >= 4) out.have = {};
   return out;
 }
+/** Радиус ствола ели на единицу размера: сквозь стоящую ель не пройти. */
+export const FIR_TRUNK = 13;
 
 export class Winter {
   flags = 0;
@@ -240,6 +245,8 @@ export class Winter {
   decor: number[][] = [];
   men: number[][] = [];
   records: Record<string, number> = {};
+  /** Тронутые топором ели: сколько ударов осталось и когда отрастёт. Целых в списке нет. */
+  private firs = new Map<number, { left: number; at: number }>();
   skiRecords: Record<string, number> = {};
   private next = 1;
   /** Когда слот сдаст следующую порцию и когда стройка примет новые ресурсы. */
@@ -287,6 +294,7 @@ export class Winter {
     this.men = (saved.men ?? []).map((d) => [...d]).filter((m) => m[3] > 0);
     this.records = { ...saved.rec };
     this.skiRecords = { ...saved.ski };
+    for (const [i, left, ms] of saved.firs ?? []) if (FIRS[i]) this.firs.set(i, { left: Math.max(0, left | 0), at: this.host.time() + Math.max(1, ms) });
     this.festive.load(saved);
     // то, что стояло там, где теперь ярмарка, отодвигаем от прилавков
     for (const [list, i] of [[this.decor, 2], [this.men, 1]] as const)
@@ -306,13 +314,14 @@ export class Winter {
     const t = this.tree;
     const used = t.stage > 0 || Object.keys(t.have).length > 0;
     const festive = this.festive.serialize();
-    if (!used && !this.decor.length && !this.men.length && !Object.keys(this.records).length && !Object.keys(this.skiRecords).length && !Object.keys(festive).length) return undefined;
+    if (!used && !this.firs.size && !this.decor.length && !this.men.length && !Object.keys(this.records).length && !Object.keys(this.skiRecords).length && !Object.keys(festive).length) return undefined;
     return {
       tree: used ? { v: t.v, stage: t.stage, have: { ...t.have }, orn: t.orn.map((o) => [...o]), litAt: t.litAt } : undefined,
       decor: this.decor.length ? this.decor.map((d) => [...d]) : undefined,
       men: this.men.length ? this.men.map((d) => [...d]) : undefined,
       rec: Object.keys(this.records).length ? { ...this.records } : undefined,
       ski: Object.keys(this.skiRecords).length ? { ...this.skiRecords } : undefined,
+      firs: this.firs.size ? [...this.firs].map(([i, q]) => [i, q.left, Math.max(1, Math.round(q.at - this.host.time()))]) : undefined,
       next: this.next,
       ...festive,
     };
@@ -339,7 +348,7 @@ export class Winter {
         ...SKI_ROUTES.map((_, r) => this.skiRecords[`${r}:${p.uid}`] ?? 0),
       ];
     });
-    return { f: this.flags, t: this.tree, d: this.decor, m: this.men, s: this.sleds.map((q) => [q.rider, q.phase, q.phase === 3 ? Math.round(this.host.time() - q.at) : 0]), p: players, ...this.festive.view() };
+    return { f: this.flags, x: [...this.firs].map(([i, q]) => [i, q.left]), t: this.tree, d: this.decor, m: this.men, s: this.sleds.map((q) => [q.rider, q.phase, q.phase === 3 ? Math.round(this.host.time() - q.at) : 0]), p: players, ...this.festive.view() };
   }
 
   private changed(save = true) {
@@ -576,7 +585,53 @@ export class Winter {
     }
   }
 
+  /** Ближайшая стоящая ель в пределах удара топором; -1 - рядом нет. */
+  firNear(x: number, y: number, range: number): number {
+    let best = -1;
+    let bestD = range;
+    for (let i = 0; i < FIRS.length; i++) {
+      const [fx, fy, size] = FIRS[i];
+      if (Math.abs(fx - x) > range + 40 || Math.abs(fy - y) > range + 40 || this.firs.get(i)?.left === 0) continue;
+      const d = Math.hypot(fx - x, fy - y) - (FIR_TRUNK * size) / 100;
+      if (d < bestD) [bestD, best] = [d, i];
+    }
+    return best;
+  }
+
+  /** Удар по ели: запас и срок отрастания те же, что у деревьев королевства. */
+  chop(slot: number, i: number, hits: number, regrowMs: number) {
+    const q = this.firs.get(i) ?? { left: hits, at: 0 };
+    q.left = Math.max(0, q.left - 1);
+    q.at = this.host.time() + regrowMs;
+    this.firs.set(i, q);
+    this.host.emit('Xh', slot, i, q.left);
+    this.changed();
+  }
+
+  /** Вытолкнуть точку из стволов стоящих елей. */
+  firPush(x: number, y: number): [number, number] {
+    for (let i = 0; i < FIRS.length; i++) {
+      const [fx, fy, size] = FIRS[i];
+      const r = (FIR_TRUNK * size) / 100;
+      if (Math.abs(fx - x) >= r || Math.abs(fy - y) >= r || this.firs.get(i)?.left === 0) continue;
+      const d = Math.hypot(x - fx, y - fy) || 1;
+      if (d < r) [x, y] = [fx + ((x - fx) / d) * r, fy + ((y - fy) / d) * r];
+    }
+    return [x, y];
+  }
+
+  private regrow() {
+    let grown = false;
+    for (const [i, q] of this.firs) {
+      if (this.host.time() < q.at) continue;
+      this.firs.delete(i);
+      grown = true;
+    }
+    if (grown) this.changed();
+  }
+
   step(dt: number) {
+    this.regrow();
     this.feed();
     this.build(dt);
     this.runs();

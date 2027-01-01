@@ -192,49 +192,92 @@ export const EXTRAS: readonly Extra[] = (() => {
   return out;
 })();
 
+/** Костры долины: для отсветов на овечках и звука горящих дров. */
+export const FIRES = EXTRAS.filter((e) => e.kind === "fire");
+
 /* ---------- Ели ---------- */
 
 const FIR = { w: 150, h: 240, ox: 75, oy: 220 };
 const firs: HTMLCanvasElement[] = [];
-const GREENS = [["#1d5138", "#2a7049"], ["#17463c", "#23614f"], ["#26553a", "#357a4c"]];
+let stumpCv: HTMLCanvasElement | null = null;
+/** Тень, свет, блик хвои: три вида. */
+const GREENS = [["#143a2a", "#22603f", "#3a8555"], ["#11372f", "#1b584a", "#2f7d68"], ["#1a3f28", "#2c6a3c", "#478f4e"]];
 
-/** Высокая заснеженная ель: три вида, каждый рисуется один раз. */
-function firCanvas(v: number) {
-  if (firs[v]) return firs[v];
+function sheet() {
   const cv = document.createElement("canvas");
   cv.width = FIR.w * 2;
   cv.height = FIR.h * 2;
   const g = cv.getContext("2d")!;
   g.setTransform(2, 0, 0, 2, FIR.ox * 2, FIR.oy * 2);
-  ell(g, 6, 2, 56, 20, "rgba(40,70,110,0.22)");
-  poly(g, [-9, 4, 9, 4, 6, -28, -6, -28], "#6b4a2f");
-  const tiers = 4 + (v % 2);
-  const top = [196, 208, 180][v];
-  const [dark, light] = GREENS[v];
+  return [cv, g] as const;
+}
+
+/** Еловая лапа: изогнутая к низу ветвь с зубчатой хвоей и снегом по хребту. `side` -1 влево, 1 вправо. */
+function bough(g: C, y: number, side: number, len: number, droop: number, color: string, seed: number, snow: boolean) {
+  const tipX = side * len;
+  const tipY = y + droop;
+  const n = Math.max(3, Math.round(len / 8));
+  g.fillStyle = color;
+  g.beginPath();
+  g.moveTo(0, y - 12);
+  g.quadraticCurveTo(tipX * 0.55, y - 6, tipX, tipY);
+  // нижний край: острые пучки хвои от кончика к стволу
+  for (let i = 1; i <= n; i++) {
+    const t = 1 - i / n;
+    const x = tipX * t;
+    const base = y + droop * t * t + 3;
+    g.lineTo(x + side * (len / n) * 0.7, base + 6 + noise(seed + i) * 5);
+    g.lineTo(x, base);
+  }
+  g.closePath();
+  g.fill();
+  if (!snow) return;
+  const ridge = (t: number): [number, number] => [tipX * t, (1 - t) * (1 - t) * (y - 12) + 2 * (1 - t) * t * (y - 6) + t * t * tipY];
+  const from = 0.25 + noise(seed + 31) * 0.2;
+  for (const [fill, dy] of [["#a9c9e6", 2.2], ["#f7fbff", 0]] as const) {
+    g.fillStyle = fill;
+    g.beginPath();
+    for (let i = 0; i <= 6; i++) {
+      const [x, yy] = ridge(from + (i / 6) * (1 - from));
+      g.lineTo(x, yy + dy);
+    }
+    for (let i = 6; i >= 0; i--) {
+      const [x, yy] = ridge(from + (i / 6) * (1 - from));
+      g.lineTo(x, yy + dy + 2.4 + Math.sin((i / 6) * Math.PI) * 4 + noise(seed + i * 3) * 2.6);
+    }
+    g.fill();
+  }
+}
+
+/** Высокая заснеженная ель: ствол с корой и ярусы отдельных лап, каждая со своим снегом. */
+function firCanvas(v: number) {
+  if (firs[v]) return firs[v];
+  const [cv, g] = sheet();
+  ell(g, 10, 3, 54, 19, "rgba(40,70,110,0.2)");
+  ell(g, 4, 2, 32, 12, "rgba(30,56,96,0.24)");
+  poly(g, [-10, 5, 10, 5, 5, -44, -5, -44], "#6d4a2e");
+  poly(g, [1, 5, 10, 5, 5, -44, 0, -44], "#4f341f");
+  for (let i = 0; i < 6; i++) line(g, [-7 + i * 2.6, 2 - (i % 3) * 5, -6 + i * 2.4, -16 - (i % 2) * 8], "rgba(40,24,12,0.55)", 0.9);
+  ell(g, 0, 5, 17, 5, "#eef6ff");
+  const [dark, mid, light] = GREENS[v];
+  const top = [196, 210, 182][v];
+  const tiers = 7 + (v === 1 ? 1 : 0);
   for (let i = 0; i < tiers; i++) {
     const k = i / tiers;
-    const base = 18 + (top - 50) * k;
-    const half = (v === 1 ? 50 : 62) * (1 - k * 0.66);
-    const tall = (top - base) / (i === tiers - 1 ? 1 : 2.1);
-    const tier = (dy: number, color: string, s: number) => {
-      g.fillStyle = color;
-      g.beginPath();
-      g.moveTo(0, -base - tall);
-      g.quadraticCurveTo(half * 0.3 * s, -base - tall * 0.4, half * s, -base + dy);
-      for (let n = 5; n > 0; n--) {
-        const x = -half * s + (2 * half * s * (n - 0.5)) / 6;
-        g.quadraticCurveTo(x + half * s * 0.1, -base + dy - 4, x, -base + dy + 7);
-      }
-      g.lineTo(-half * s, -base + dy);
-      g.quadraticCurveTo(-half * 0.3 * s, -base - tall * 0.4, 0, -base - tall);
-      g.fill();
-    };
-    tier(2, dark, 1);
-    tier(-3, light, 0.9);
-    // снег лежит на лапах и макушке яруса
-    for (let n = 0; n < 5; n++) ell(g, -half * 0.8 + n * half * 0.4, -base - 2 + (n % 2) * 3, half * 0.19, 4.2, "#eef7ff");
-    poly(g, [0, -base - tall, half * 0.3, -base - tall * 0.56, half * 0.08, -base - tall * 0.62, -half * 0.12, -base - tall * 0.5, -half * 0.3, -base - tall * 0.56], "#f7fbff");
+    const y = -(30 + (top - 44) * k);
+    const len = (v === 1 ? 52 : 64) * (1 - k * 0.8);
+    // задние лапы темнее и выше, боковые и передние - светлее
+    bough(g, y - 9, -1, len * 0.72, 7, dark, v * 97 + i * 11, false);
+    bough(g, y - 9, 1, len * 0.72, 7, dark, v * 53 + i * 13, false);
+    bough(g, y, -1, len, 15 - k * 6, light, v * 31 + i * 17, true);
+    bough(g, y, 1, len, 15 - k * 6, dark, v * 71 + i * 19, true);
+    bough(g, y + 5, i % 2 ? 1 : -1, len * 0.45, 13 - k * 5, mid, v * 41 + i * 23, i % 3 !== 0);
   }
+  // макушка начинается внутри верхнего яруса, иначе между ними видна щель
+  const crown = -(30 + (top - 44) * ((tiers - 1) / tiers)) - 6;
+  const tip = crown - 30;
+  poly(g, [0, tip, 11, crown + 6, -11, crown + 6], mid);
+  poly(g, [0, tip - 1, 6, tip + 14, 1, tip + 11, -5, tip + 15], "#f7fbff");
   return (firs[v] = cv);
 }
 
@@ -243,38 +286,50 @@ export function fir(c: C, X: number, Y: number, z: number, f: Fir) {
   c.drawImage(firCanvas(f.v), X - FIR.ox * s, Y - FIR.oy * s, FIR.w * s, FIR.h * s);
 }
 
+/** Пень срубленной ели со снегом и ростком: отрастёт по той же ресурсной механике. */
+export function firStump(c: C, X: number, Y: number, z: number, size: number) {
+  if (!stumpCv) {
+    const [cv, g] = sheet();
+    ell(g, 4, 3, 24, 9, "rgba(40,70,110,0.22)");
+    poly(g, [-13, 3, -10, -15, 10, -15, 13, 3], "#6d4a2e");
+    poly(g, [2, 4, 13, 3, 10, -15, 2, -15], "#4f341f");
+    ell(g, 0, -15, 10, 4.6, "#d9ad72");
+    g.strokeStyle = "#a9794a";
+    g.lineWidth = 0.9;
+    for (const r of [7, 4]) {
+      g.beginPath();
+      g.ellipse(0, -15, r, r * 0.46, 0, 0, TAU);
+      g.stroke();
+    }
+    ell(g, -5, -17, 6, 2.6, "#f7fbff");
+    ell(g, -10, 4, 11, 4, "#eef6ff");
+    ell(g, 11, 5, 9, 3.4, "#eef6ff");
+    line(g, [15, 0, 17, -11], "#4d8a4a", 1.6);
+    poly(g, [17, -15, 22, -7, 17, -9, 12, -7], "#357a4c");
+    stumpCv = cv;
+  }
+  const s = z * size;
+  c.drawImage(stumpCv, X - FIR.ox * s, Y - FIR.oy * s, FIR.w * s, FIR.h * s);
+}
+
 /* ---------- Предметы ---------- */
 
 export function bench(c: C, X: number, Y: number, z: number, turned: number) {
   const s = turned ? -1 : 1;
   const P = (x: number, y: number) => [X + x * s * z, Y + y * z];
-  ell(c, X, Y + 3 * z, 34 * z, 11 * z, "rgba(40,70,110,0.2)");
-  for (const x of [-24, 24]) line(c, [...P(x, 2 + x * 0.3), ...P(x, -14 + x * 0.3)], "#5a3d26", 5 * z);
-  line(c, [...P(-30, -21), ...P(30, -3)], "#a9764a", 9 * z);
-  line(c, [...P(-30, -37), ...P(30, -19)], "#8a5f3b", 7 * z);
-  line(c, [...P(-30, -26), ...P(30, -8)], "#f2f8ff", 2.5 * z);
-}
-
-/** Костёр; `size` 1 - походный, 2 - большой. */
-export function bonfire(c: C, X: number, Y: number, z: number, size: number, now: number, seed: number) {
-  const k = z * (size === 2 ? 1.8 : 1);
-  ell(c, X, Y, 30 * k, 13 * k, "#cfd9e6");
-  for (let i = 0; i < 9; i++) ell(c, X + Math.cos((i / 9) * TAU) * 24 * k, Y + Math.sin((i / 9) * TAU) * 10 * k, 6 * k, 4.4 * k, i % 2 ? "#8c95a1" : "#a2abb6");
-  line(c, [X - 18 * k, Y + 4 * k, X + 14 * k, Y - 8 * k], "#6b4326", 7 * k);
-  line(c, [X + 18 * k, Y + 4 * k, X - 14 * k, Y - 8 * k], "#7d5130", 7 * k);
-  for (const [dx, h, w, color] of [[0, 46, 15, "#ff7a2a"], [-6, 30, 9, "#ffa53a"], [5, 34, 8, "#ffb340"], [0, 22, 7, "#ffe68a"]] as const) {
-    const flick = 1 + 0.18 * Math.sin(now / 90 + dx + seed) + 0.1 * Math.sin(now / 53 + h);
-    c.fillStyle = color;
-    c.beginPath();
-    c.moveTo(X + (dx - w) * k, Y - 3 * k);
-    c.quadraticCurveTo(X + (dx - w * 0.8) * k, Y - h * 0.5 * k, X + (dx + Math.sin(now / 140 + h) * 3) * k, Y - h * flick * k);
-    c.quadraticCurveTo(X + (dx + w * 0.8) * k, Y - h * 0.5 * k, X + (dx + w) * k, Y - 3 * k);
-    c.fill();
+  const board = (y: number, thick: number) => {
+    poly(c, [...P(-32, y - 18), ...P(32, y + 14), ...P(32, y + 14 + thick), ...P(-32, y - 18 + thick)], "#8a5a34");
+    poly(c, [...P(-28, y - 20), ...P(36, y + 12), ...P(32, y + 14), ...P(-32, y - 18)], "#d2a06a");
+  };
+  ell(c, X, Y + 4 * z, 36 * z, 12 * z, "rgba(40,70,110,0.2)");
+  for (const x of [-26, 26]) {
+    line(c, [...P(x, x * 0.5 - 40), ...P(x, x * 0.5 + 2)], "#5a3d26", 4.6 * z);
+    line(c, [...P(x + 7, x * 0.5 - 10), ...P(x + 7, x * 0.5 + 5)], "#4a3020", 4.6 * z);
   }
-  for (let i = 0; i < 5; i++) {
-    const age = (now / 1500 + i / 5 + noise(seed + i)) % 1;
-    ell(c, X + Math.sin(age * 7 + i) * 9 * k, Y - (30 + age * 60) * k, 1.6 * k * (1 - age), 1.6 * k * (1 - age), "#ffd27a");
-  }
+  board(-34, 6);
+  board(-23, 6);
+  board(-9, 7);
+  line(c, [...P(-29, -54), ...P(34, -22)], "#f7fbff", 3.4 * z);
 }
 
 /** Стойка с лыжами и палками. */

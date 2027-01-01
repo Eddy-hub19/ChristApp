@@ -173,7 +173,7 @@ function drawStatic(c: CanvasRenderingContext2D, w: KingdomWorld): { at: At; u: 
   if (valley) {
     scene.PROPS.forEach((p, i) => {
       // из большого леса на карте каждое пятое дерево
-      if ((p.kind === "tree" && p.v !== 1) || (p.kind === "fir" && i % 5 === 0)) add(p.x, p.y, (X, Y) => {
+      if (p.kind === "fir" && i % 5 === 0) add(p.x, p.y, (X, Y) => {
         circle(X, Y - 2 * u, 2.4 * u, "#2f6450");
         circle(X, Y - 3.4 * u, 1.3 * u, "#ffffff");
       });

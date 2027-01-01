@@ -129,3 +129,6 @@ export function heightAt(x: number, y: number): number {
   }
   return h;
 }
+
+/** Радиус ствола ели на единицу размера (совпадает с сервером). */
+export const FIR_TRUNK = 13;

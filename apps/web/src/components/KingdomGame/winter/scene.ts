@@ -1,6 +1,6 @@
 /** Зимние предметы мира: ель, лестница, украшения, снеговики, сани, долина. Всё рисуется кодом в стиле игры. */
 import { ISO_X, ISO_Y } from "../kingdomMap";
-import type { Layer } from "../kingdomSprites";
+import { CABIN_CHIMNEY, CABIN_WINDOWS, cabinSprite, type Layer, type Sprite } from "../kingdomSprites";
 import { BRANCH_SLOTS, GARLANDS, GIFTS, ORNAMENTS, ROUTE_COLORS, SKI_LINES, TRACK_LENGTH, TREE_DONE, TREE_LADDER, VALLEY, heightAt, trackAt } from "./config";
 import { BRIDGES, DRIFTS, EXTRAS, FOREST, PATHS, ROCKS, streamX, type ExtraKind } from "./resort";
 import { noise } from "./snow";
@@ -418,11 +418,22 @@ export function ladder(c: C, X: number, Y: number, z: number, k = 1) {
 
 export function lantern(e: Env, X: number, Y: number, seed: number) {
   const { c, z, now } = e;
-  line(c, [X, Y, X, Y - 40 * z], "#5a4632", 4 * z);
-  poly(c, [X - 8 * z, Y - 40 * z, X + 8 * z, Y - 40 * z, X + 6 * z, Y - 56 * z, X - 6 * z, Y - 56 * z], "#ffd27a");
-  poly(c, [X - 9 * z, Y - 56 * z, X + 9 * z, Y - 56 * z, X, Y - 65 * z], "#4a3a2a");
-  ell(c, X, Y - 64 * z, 5 * z, 2.4 * z, "#fff");
-  if (e.night > 0.1) e.glow(X, Y - 48 * z, (38 + 3 * Math.sin(now / 400 + seed)) * z, "255,196,110", 0.5 * e.night);
+  ell(c, X, Y + 2 * z, 14 * z, 5.5 * z, "rgba(40,70,110,0.22)");
+  ell(c, X, Y, 8 * z, 3.6 * z, "#eef6ff");
+  // кованый столб: светлая и тёмная грани
+  line(c, [X, Y, X, Y - 40 * z], "#3d2f22", 5 * z);
+  line(c, [X - 1.4 * z, Y - 2 * z, X - 1.4 * z, Y - 38 * z], "#7a6248", 1.6 * z);
+  poly(c, [X - 10 * z, Y - 39 * z, X + 10 * z, Y - 39 * z, X + 7 * z, Y - 43 * z, X - 7 * z, Y - 43 * z], "#3d2f22");
+  // фонарь из двух стеклянных граней в раме
+  poly(c, [X - 8 * z, Y - 43 * z, X, Y - 41 * z, X, Y - 57 * z, X - 7 * z, Y - 58 * z], "#ffe2a0");
+  poly(c, [X, Y - 41 * z, X + 8 * z, Y - 43 * z, X + 7 * z, Y - 58 * z, X, Y - 57 * z], "#f0b254");
+  ell(c, X, Y - 49 * z, 3 * z, 4.6 * z, "#fff8dc");
+  for (const [dx, top] of [[-7.6, -58], [0, -57], [7.6, -58]]) line(c, [X + dx * z, Y - 42 * z, X + dx * 0.92 * z, Y + top * z], "#3d2f22", 1.5 * z);
+  poly(c, [X - 11 * z, Y - 57 * z, X, Y - 54 * z, X + 11 * z, Y - 57 * z, X, Y - 69 * z], "#4a3a2a");
+  // снежная шапка
+  poly(c, [X - 9 * z, Y - 59 * z, X - 3 * z, Y - 57 * z, X + 3 * z, Y - 58.5 * z, X + 9 * z, Y - 59 * z, X, Y - 69.5 * z], "#f7fbff");
+  ell(c, X, Y - 70 * z, 2 * z, 2 * z, "#3d2f22");
+  if (e.night > 0.1) e.glow(X, Y - 50 * z, (42 + 3 * Math.sin(now / 400 + seed)) * z, "255,196,110", 0.55 * e.night);
 }
 
 /** 0 - стойка с гирляндой, 1 - венок, 2 - ёлочка, 3 - подарки, 4 - фонарь. */
@@ -602,12 +613,14 @@ export const MEADOW = { x: -360, y: 1020 };
 const STAIRS: [number, number][] = [[-720, 250], [-930, 190], [-1130, 215], [-1330, 260]];
 
 export interface Prop {
-  kind: "tree" | "cabin" | "man" | "rail" | "fir" | ExtraKind;
+  kind: "cabin" | "man" | "rail" | "fir" | ExtraKind;
   x: number;
   y: number;
   v: number;
-  /** Размер ели из западного леса. */
+  /** Размер ели. */
   size?: number;
+  /** Номер ели в общем с сервером списке (`FIR_TREES`). */
+  fir?: number;
 }
 /** Восточная, старая часть долины: её деревья и блёстки не переезжают при расширении. */
 const OLD = { x0: -1560, y0: 100, x1: -200, y1: 1460 };
@@ -623,7 +636,7 @@ export const PROPS: Prop[] = (() => {
     const y = OLD.y0 + 40 + noise(i + 500) * (OLD.y1 - OLD.y0 - 80);
     const edge = x < -1330 || y < 210 || y > 1320 || (x < -1150 && y > 850);
     if (!edge || !clear(x, y, 150) || Math.hypot(x - CABIN.x, y - CABIN.y) < 170 || Math.hypot(x - LAKE.x, y - LAKE.y) < LAKE.r + 40) continue;
-    out.push({ kind: "tree", x, y, v: i % 3 });
+    out.push({ kind: "fir", x, y, v: i % 3, size: 0.75 + noise(i + 77) * 0.4 });
   }
   out.push({ kind: "cabin", x: CABIN.x, y: CABIN.y, v: 0 });
   for (const [i, [x, y]] of ([[-300, 750], [-520, 830], [-760, 960], [-1000, 1080], [-1200, 1180], [-440, 1290], [-690, 320]] as const).entries())
@@ -632,8 +645,11 @@ export const PROPS: Prop[] = (() => {
   for (const x of [-190, -90, 10]) out.push({ kind: "rail", x, y: VALLEY.bridge.y0 - 4, v: 0 }, { kind: "rail", x, y: VALLEY.bridge.y1 + 4, v: 0 });
   for (const f of FOREST) out.push({ kind: "fir", x: f.x, y: f.y, v: f.v, size: f.size });
   out.push(...EXTRAS);
-  return out;
+  let firs = 0;
+  return out.map((p) => (p.kind === "fir" ? { ...p, fir: firs++ } : p));
 })();
+/** Все ели долины по порядку: тот же список (`kingdom.firs.ts`) сервер использует для рубки и столкновений. */
+export const FIR_TREES = PROPS.filter((p) => p.kind === "fir").map((p) => [Math.round(p.x), Math.round(p.y), Math.round((p.size ?? 1) * 100)] as const);
 
 type Pt = [number, number];
 /** Окно в экранных (изометрических) единицах. */
@@ -883,43 +899,25 @@ export class ValleyTiles {
   }
 }
 
-/** Домик с открытой верандой и камином. */
+let cabinArt: Sprite | null = null;
+
+/** Бревенчатый домик: спрайт печётся один раз, в кадре - тёплые окна ночью и дым из трубы. */
 export function cabin(e: Env, X: number, Y: number) {
   const { c, z, now } = e;
-  const P = (dx: number, dy: number): [number, number] => [X + dx * z, Y + dy * z];
-  const q = (fill: string, ...pts: [number, number][]) => poly(c, pts.flatMap(([x, y]) => P(x, y)), fill);
-  ell(c, X, Y + 6 * z, 110 * z, 44 * z, "rgba(40,70,110,0.2)");
-  q("#a8744a", [-84, -12], [0, 30], [0, -40], [-84, -82]);
-  q("#8a5f3b", [0, 30], [84, -12], [84, -82], [0, -40]);
-  for (let i = 1; i < 5; i++) {
-    line(c, [...P(-84, -12 - i * 14), ...P(0, 30 - i * 14), ...P(84, -12 - i * 14)], "rgba(60,35,15,0.35)", 2 * z);
+  const art = (cabinArt ??= cabinSprite());
+  c.drawImage(art.cv, X - art.ax * z, Y - art.ay * z, art.cv.width * art.k * z, art.cv.height * art.k * z);
+  if (e.night > 0.1) {
+    const flicker = 0.94 + 0.06 * Math.sin(now / 310 + X * 0.01);
+    for (const win of CABIN_WINDOWS) {
+      c.globalAlpha = Math.min(1, e.night * 1.6) * flicker;
+      poly(c, win.flatMap(([x, y]) => [X + x * z, Y + y * z]), "#ffd57e");
+      c.globalAlpha = 1;
+      e.glow(X + ((win[0][0] + win[2][0]) / 2) * z, Y + ((win[0][1] + win[2][1]) / 2) * z, 42 * z, "255,196,110", 0.5 * e.night * flicker);
+    }
   }
-  // камин в открытой стене
-  q("#3a2a22", [20, 20], [66, -3], [66, -48], [20, -25]);
-  q("#9a938a", [26, 17], [60, 0], [60, -30], [26, -13]);
-  q("#1c1310", [32, 12], [54, 1], [54, -18], [32, -7]);
-  const f = 1 + 0.14 * Math.sin(now / 110) + 0.1 * Math.sin(now / 67);
-  poly(c, [...P(36, 9), ...P(43, -12 * f), ...P(50, 2)], "#ff8a2a");
-  poly(c, [...P(40, 7), ...P(44, -4 * f), ...P(47, 4)], "#ffe28a");
-  e.glow(X + 43 * z, Y - 2 * z, 52 * z * f, "255,150,60", 0.3 + 0.4 * e.night);
-  // окно с тёплым светом
-  q(e.night > 0.1 ? "#ffd57e" : "#bfe0f5", [-58, -34], [-30, -20], [-30, -50], [-58, -64]);
-  line(c, [...P(-44, -27), ...P(-44, -57)], "#6b4326", 2.5 * z);
-  if (e.night > 0.1) e.glow(X - 44 * z, Y - 42 * z, 40 * z, "255,205,120", 0.45 * e.night);
-  // крыша в снегу
-  q("#dbeafa", [-98, -78], [-8, -33], [-52, -116], [-60, -130]);
-  q("#ffffff", [-98, -78], [-52, -122], [34, -80], [-8, -33]);
-  q("#c5dbf2", [98, -78], [-8, -33], [34, -80], [42, -122]);
-  q("#eef7ff", [34, -80], [-52, -122], [-40, -130], [44, -88]);
-  q("#8d8a86", [44, -92], [58, -85], [58, -124], [44, -131]);
-  ell(c, ...P(51, -130), 9 * z, 4 * z, "#fff");
-  for (let i = 0; i < 4; i++) {
-    const age = (now / 2600 + i / 4) % 1;
-    ell(c, X + (51 + Math.sin(age * 5 + i) * 7) * z, Y - (136 + age * 70) * z, (5 + age * 9) * z, (5 + age * 9) * z, `rgba(230,236,242,${(0.5 * (1 - age)).toFixed(2)})`);
-  }
-  for (let i = 0; i < 9; i++) {
-    const [x, y] = P(-96 + i * 10.6, -76 + i * 5.3);
-    poly(c, [x - 2.4 * z, y, x + 2.4 * z, y, x, y + (9 + noise(i) * 10) * z], "rgba(214,240,255,0.95)");
+  for (let i = 0; i < 5; i++) {
+    const age = (now / 3200 + i / 5) % 1;
+    ell(c, X + (CABIN_CHIMNEY[0] + Math.sin(age * 5 + i) * 6 + age * 16) * z, Y + (CABIN_CHIMNEY[1] - 6 - age * 74) * z, (5 + age * 10) * z, (4.4 + age * 9) * z, `rgba(206,214,226,${(0.5 * (1 - age)).toFixed(2)})`);
   }
 }
 

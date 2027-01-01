@@ -246,6 +246,7 @@ export class KingdomRenderer {
     if (this.assets) for (const layer of this.assets.islands) if (layer) layer.cv.width = layer.cv.height = 0;
     this.assets = null;
     this.mineDark.dispose();
+    this.winter.dispose();
     this.pool.length = 0;
     this.overlays.length = this.lights.length = 0;
     this.pieceEnvObj = null;
@@ -344,7 +345,7 @@ export class KingdomRenderer {
     const { X, Y } = this.scr(x, y);
     if (X < -160 || Y < -200 || X > this.W + 160 || Y > this.H + 160) return;
     // снег только под открытым небом
-    if (this.snowOn && (this.cw?.myZone ?? -1) < 0) s = this.winter.snowy(s);
+    if (this.snowOn && this.outdoors) s = this.winter.snowy(s);
     const k = s.k * this.zoom * scale;
     if (alpha < 1) c.globalAlpha = alpha;
     // ax/ay - в экранных единицах спрайта, а k переводит пиксели канвы (SS раз больше): якорь = ax * zoom * scale
@@ -354,6 +355,9 @@ export class KingdomRenderer {
 
   private relief = false;
   private snowOn = false;
+  private festiveOn = false;
+  /** Кадр под открытым небом: вычисляется один раз, а не для каждого спрайта. */
+  private outdoors = true;
   private showWas = false;
   /** Зимний слой сезона (см. winter/view.ts). */
   private readonly winter = new WinterView(this.winterHost());
@@ -563,10 +567,13 @@ export class KingdomRenderer {
     this.lastDraw = now;
     // камера: плавно за своєю овечкою
     const me = world.me;
-    this.relief = world.myZone < 0 && world.winter.on("valley");
+    this.outdoors = world.myZone < 0;
+    this.relief = this.outdoors && world.winter.on("valley");
     const snowOn = world.winter.on("look");
-    if (snowOn !== this.snowOn) {
+    const festive = snowOn && world.winter.on("festive");
+    if (snowOn !== this.snowOn || festive !== this.festiveOn) {
       this.snowOn = snowOn;
+      this.festiveOn = festive;
       // слои земли и мостов перерисовываются: снег кладётся прямо на них
       A.islands.forEach((L, i) => {
         if (L) L.cv.width = L.cv.height = 0;
@@ -677,7 +684,7 @@ export class KingdomRenderer {
           A.islands[t] = null;
         }
         if (!A.islands[t]) {
-          A.islands[t] = islandSprite(t, A.seed, homePier, river, true, snowOn ? this.winter.island(t) : undefined);
+          A.islands[t] = islandSprite(t, A.seed, homePier, river, true, snowOn ? this.winter.island(t, festive) : undefined);
           A.islandRiver[t] = river;
         }
         this.layer(A.islands[t]!, alpha);
@@ -3850,11 +3857,10 @@ export class KingdomRenderer {
     c.fill();
   }
 
-  /** Глава 27: улика у входа, затем по шахте к следующей непосмотренной точке или условию участка, к медведю; цели с золотом и плавильней - обычные. */
+  /** Глава 27: стрелка ко входу в шахту, затем по шахте к следующей непосмотренной точке или условию участка, к медведю; цели с золотом и плавильней - обычные. */
   private mineObjective(world: KingdomWorld): { x: number; y: number } | null {
     const def = INTERIORS[0];
     const inside = world.myZone === 0;
-    if (!((world.clues >> 20) & 1)) return { x: MINE_ENTRANCE.x, y: MINE_ENTRANCE.y };
     if (!(world.beasts & 4)) {
       if (!inside) return { x: MINE_ENTRANCE.x, y: MINE_ENTRANCE.y };
       if (!world.zoneOpen(0, 3) || !world.beast) {
