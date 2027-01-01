@@ -19,6 +19,7 @@ import { WinterClient } from "./winter/state";
 import { FIR_TREES } from "./winter/scene";
 import { FIR_TRUNK, inValley } from "./winter/config";
 import { swingLift, type ToolKind, type WorkPose } from "./kingdomTools";
+import { parsePirates, pirateActions, PirateScene, type PirateAction } from "./kingdomRaiders";
 import { DiveScene, parseRescue, parseSquid, WRECK_ZONE } from "./kingdomDive";
 import type { SeaAction } from "./KingdomDiveBar";
 import { FARM_MS, FARM_PENDING_MS, nearOpenBed, pickBed, type FarmTool } from "./kingdomFarm";
@@ -285,6 +286,9 @@ export interface ExState {
   h?: number[];
   /** Сдано материалов в текущую часть стройки [P,F,R,S]; нет, когда корабль достроен. */
   sd?: number[];
+  /** [огненных стрел] на маршруте пиратов; [x, y, курс*1000] - трофейный корабль. */
+  pf?: number[];
+  tr?: number[];
   /** Снаряжение [костюм, гарпунов, клад на крюке] - после возвращения в бухту. */
   gr?: number[];
   /** Шлюпка [частей, спущена, P, F, R, S сдано]; нет - сюжет ещё не открыл. */
@@ -2723,6 +2727,18 @@ export class KingdomWorld {
   }
 
   gear = { suit: false, spears: 0, hooked: false };
+  /** Огненные стрелы против пиратов и трофейный корабль. */
+  flames = 0;
+  trophy: { x: number; y: number; h: number } | null = null;
+  readonly pirates = new PirateScene();
+
+  /** Кнопки пиратского боя. */
+  pirateButtons(): PirateAction[] {
+    const me = this.me;
+    if (!me?.online || me.hp <= 0 || this.ex.cp) return [];
+    return pirateActions(this.pirates, performance.now(), me, this.navNow, this.flames, DINGHY.id);
+  }
+
   /** Подводная сцена (спасение и кальмар). */
   readonly sea = new DiveScene();
 
@@ -2743,6 +2759,7 @@ export class KingdomWorld {
 
   /** Действия со шлюпкой, доступные своему игроку (те же условия, что у сервера). */
   dinghyActions(): DinghyAction[] {
+    if (this.pirates.boarder(this.you, performance.now())) return [];
     if (this.sea.inWater(this.you, performance.now())) return [];
     const me = this.me;
     const d = this.dinghy;
@@ -2886,6 +2903,15 @@ export class KingdomWorld {
     return this.off === null ? -1 : (this.ex.sq ?? 0);
   }
 
+  /** Маршрут пиратов (`ex.pq`) и плен (`ex.cp`); -1 - состояние сервера ещё не получено. */
+  get pirateStep(): number {
+    return this.off === null ? -1 : (this.ex.pq ?? 0);
+  }
+
+  get captive(): number {
+    return this.off === null ? -1 : (this.ex.cp ?? 0);
+  }
+
   applyEx(m: Partial<ExState> | null | undefined, now = 0) {
     this.ex = {
       ms: m?.ms ?? 0,
@@ -2895,6 +2921,8 @@ export class KingdomWorld {
       sd: Array.isArray(m?.sd) ? m!.sd : undefined,
       dg: Array.isArray(m?.dg) ? m!.dg : undefined,
       gr: Array.isArray(m?.gr) ? m!.gr : undefined,
+      pf: Array.isArray(m?.pf) ? m!.pf : undefined,
+      tr: Array.isArray(m?.tr) ? m!.tr : undefined,
       h: Array.isArray(m?.h) ? m!.h : undefined,
       t: typeof m?.t === "number" ? m.t : undefined,
       r: Array.isArray(m?.r) ? m!.r : undefined,
@@ -2913,6 +2941,9 @@ export class KingdomWorld {
     const keyWas = walkKey(this.ship);
     this.ship = parseShip(this.ex.sh, now);
     this.ship.sd = SHIP_CODES.map((_, i) => Number(this.ex.sd?.[i]) || 0);
+    this.flames = Number(this.ex.pf?.[0]) || 0;
+    const tr = this.ex.tr;
+    this.trophy = tr ? { x: tr[0], y: tr[1], h: tr[2] / 1000 } : null;
     const gr = this.ex.gr;
     this.gear = { suit: gr?.[0] === 1, spears: Number(gr?.[1]) || 0, hooked: gr?.[2] === 1 };
     this.sea.hooked = this.gear.hooked;
@@ -3697,6 +3728,46 @@ export class KingdomWorld {
         break;
       case "Ov":
         this.sea.winch = Number(e[1]) || 0;
+        break;
+      // пираты-еноты (J*)
+      case "Ji":
+        this.pirates.introAt = performance.now();
+        this.onSfx?.("eagle");
+        break;
+      case "Jq":
+        this.pirates.set(parsePirates(e, performance.now()));
+        break;
+      case "Jp":
+        this.onSfx?.("build");
+        break;
+      case "Ja":
+        break;
+      case "Jk":
+        this.pirates.hit(e[1] as number, performance.now());
+        this.onSfx?.("chop");
+        break;
+      case "Jd":
+        this.pirates.gone(e[1] as number, performance.now(), this.navNow);
+        this.onSfx?.("drop");
+        break;
+      case "Jt":
+        if (e[1] === this.you) this.onSfx?.("hurt");
+        break;
+      case "Jf":
+        this.onSfx?.("rescue");
+        break;
+      case "Je": {
+        const p = this.players[e[1] as number];
+        if (p) this.pirates.arrow(p.x, p.y, performance.now());
+        this.onSfx?.("sword");
+        break;
+      }
+      case "Jc":
+        this.pirates.clear();
+        break;
+      case "Jw":
+        this.pirates.clear();
+        this.onSfx?.(e[1] === 2 || e[1] === 3 ? "chapter" : "rescue");
         break;
       case "Bg": {
         // материал на шлюпку: летит к козлам на стапеле
@@ -4954,6 +5025,14 @@ export class KingdomWorld {
         p.moving = p.cart === 1 && cart.moving;
       } else if (this.sea.inWater(p.slot, performance.now())) {
         p.moving = false;
+      } else if (this.pirates.boarder(p.slot, performance.now())) {
+        // на палубе пиратов: положение в координатах их корабля
+        const b = this.pirates.boarder(p.slot, performance.now())!;
+        const at = this.pirates.pos;
+        const [x, y] = deckToWorld(at.x, at.y, at.h, b.v, b.u);
+        p.moving = Math.hypot(x - p.x, y - p.y) > 0.6;
+        if (p.slot === this.you && this.inputPw > 0) p.ang = this.inputAng;
+        [p.x, p.y] = [x, y];
       } else if (p.deck && this.ship.launch === 2) {
         this.stepDeckPlayer(p, dt, rt, now);
       } else if (p.slot === this.you && p.boat > 0) {

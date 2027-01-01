@@ -29,8 +29,9 @@ import { cageFront, type Piece, cageOccupied as cageOccupiedAny, pieceActive, st
 import { drawFox, drawGarden, drawHerbs, drawIsle, drawMush } from "./kingdomIsle";
 import { WOOL_SKINS, residentColor } from "./kingdomPeople";
 import { bayPierDecor, shipGhostLayer, BAY_PIER_LAMPS } from "./kingdomBay";
-import { anchorStep, beginShipBuild, buildShipSprites, drawMoorLines, drawRipple, drawSailBundles, drawSailsLive, drawShipAnchor, drawShipFlag, drawShipGangway, drawShipIdleWater, drawShipWake, freeShipSprites, headPos, HEADINGS, shipDeckLift, RAIL_SLICES, railSlice, shipPlace, shipScreenOffset, deckU, DECK_SPOTS, LANTERNS, MAST_TOP, WL, WAKE_LIFE, WAKE_STEP, type ShipPlace, type ShipSprites, type WakePt } from "./kingdomShip";
+import { anchorStep, beginShipBuild, buildShipSprites, drawMoorLines, drawRipple, drawSailBundles, drawSailsLive, drawShipAnchor, drawShipFlag, drawShipGangway, drawShipIdleWater, drawShipWake, freeShipSprites, headIndex, headPos, HEADINGS, shipDeckLift, RAIL_SLICES, railSlice, shipPlace, shipScreenOffset, deckU, DECK_SPOTS, LANTERNS, MAST_TOP, WL, WAKE_LIFE, WAKE_STEP, type ShipPlace, type ShipSprites, type WakePt } from "./kingdomShip";
 import { drawShipBlueprint, drawShipHaul, drawShipSite } from "./kingdomShipSite";
+import { drawTied, PirateScene } from "./kingdomRaiders";
 import { DINGHY_BUILD, dinghyPart, drawDavits, drawDinghyBuild, drawRopeLadder } from "./kingdomDinghy";
 import { shipyardSprite, shipstoreSprite, bigpierSprite, bayLights, drawBayLive, drawShipwrightProp } from "./kingdomBayBuildings";
 import { drawSmelterLive, smelterLights, smelterSprite } from "./kingdomSmelter";
@@ -766,7 +767,7 @@ export class KingdomRenderer {
       this.add(def.x + def.y + 1, 1, id, null);
     }
     for (const p of world.players) {
-      if (!p || !p.online || (p.cart && world.cart) || (p.boat && world.boatById(p.boatId)) || world.riding(p.slot)) continue;
+      if (!p || !p.online || (p.cart && world.cart) || (p.boat && world.boatById(p.boatId) && !world.pirates.boarder(p.slot, performance.now())) || world.riding(p.slot)) continue;
       this.add(p.x + p.y + 2, 2, p.slot, p);
     }
     for (let i = 0; i < world.boats.length; i++) {
@@ -774,6 +775,7 @@ export class KingdomRenderer {
       this.add(b.x + b.y + 1.5, 9, i, null);
     }
     this.prepShip(world, now);
+    this.addRaiders(world);
     const building = world.chapter >= SHIP_SITE_CHAPTER && world.ship.launch === 0 && world.ship.stage < SHIP_STAGES.length;
     const dinghyBuilding = world.ship.launch === 2 && world.dinghy.open && world.dinghy.stage < DINGHY.stages.length;
     if (building || dinghyBuilding) drawShipSite(c, this.pointer, this.zoom, now);
@@ -952,6 +954,7 @@ export class KingdomRenderer {
     for (let i = 0; i < this.cn; i++) this.drawItem(pool[i]);
     for (const o of this.overlays) o();
     if (world.storm) drawStormMarks(this.ctx, (x, y) => this.scr(x, y), this.zoom, world.storm, world.navNow, now);
+    this.piratePass(world);
     this.arrowsPass(world, now);
     this.birdsPass(world, now);
     if (this.plate) this.drawPlate(world, A, now, this.plate);
@@ -1291,13 +1294,31 @@ export class KingdomRenderer {
       case 2: {
         const p = it.o as PlayerView;
         if (world.sea.inWater(p.slot, performance.now())) break;
-        const deckL = this.shipP?.afloat && world.ship.launch === 2 ? (p.deck ? Math.max(0, deckU(p.lu) - WL) : shipDeckLift(p.x, p.y)) : 0;
+        const raid = world.pirates.boarder(p.slot, performance.now());
+        const deckL = raid ? Math.max(0, deckU(raid.u) - WL) : this.shipP?.afloat && world.ship.launch === 2 ? (p.deck ? Math.max(0, deckU(p.lu) - WL) : shipDeckLift(p.x, p.y)) : 0;
         if (p.air) {
           // в когтях - прямо под орлом (тем же расчётом позиции), в падении - там, где отпустил
           const at = !p.air.fall && world.eagle ? eaglePos(world.eagle, now) : p;
           this.sheep(A, p, p.slot === world.you, now, world, airLift(p, now), at.x, at.y);
         } else if (deckL > 0) this.sheep(A, p, p.slot === world.you, now, world, deckL + this.shipBob(now) * Math.min(1, deckL / 30), p.x, p.y, p.ang, true);
         else this.sheep(A, p, p.slot === world.you, now, world);
+        if (world.pirates.isTied(p.slot, performance.now())) {
+          const q = this.scr(p.x, p.y);
+          drawTied(this.ctx, q.X, q.Y - deckL * this.zoom, this.zoom);
+        }
+        break;
+      }
+      case 53:
+        this.raider(world, now, it.i, false);
+        break;
+      case 54:
+        this.raider(world, now, it.i, true);
+        break;
+      case 55: {
+        const r = world.pirates.live(performance.now());
+        const deck = r?.mode === 1 ? world.pirates.pos : world.navNow;
+        const f = r?.foes.find((q) => q.id === it.i);
+        if (f) world.pirates.drawFoe(this.ctx, (x, y) => this.scr(x, y), this.zoom, performance.now(), it.i, deck, Math.max(0, deckU(f.u) - WL));
         break;
       }
       case 3:
@@ -1330,7 +1351,7 @@ export class KingdomRenderer {
           seat++;
         }
         for (const p of world.players) {
-          if (!p?.online || !p.boat || p.boatId !== b.id) continue;
+          if (!p?.online || !p.boat || p.boatId !== b.id || world.pirates.boarder(p.slot, performance.now())) continue;
           const u = p.boat === 2 ? -27 : 0;
           this.sheep(A, p, p.slot === world.you, now, world, lift, b.x + ca * u, b.y + sa * u, b.sang);
         }
@@ -3161,6 +3182,87 @@ export class KingdomRenderer {
   }
 
   /** Корабль: `rig` - мачты, паруса, такелаж и ближний борт (над персонажами палубы), иначе корпус, палуба и каюта (под ними). Качка - смещение и крен целого спрайта. */
+  /** Пиратский (и трофейный) корабли и еноты на палубах - в общем списке по глубине. */
+  private addRaiders(world: KingdomWorld) {
+    const clock = performance.now();
+    world.pirates.step(clock);
+    const r = world.pirates.live(clock);
+    const ships = [r ? world.pirates.pos : null, world.trophy];
+    ships.forEach((s, i) => {
+      if (!s) return;
+      const o = this.scr(s.x, s.y);
+      if (o.X < -620 * this.zoom || o.X > this.W + 620 * this.zoom || o.Y < -240 * this.zoom || o.Y > this.H + 520 * this.zoom) return;
+      this.add(s.x + s.y - 250, 53, i, null);
+      this.add(s.x + s.y + 330, 54, i, null);
+    });
+    if (!r) return;
+    const deck = r.mode === 1 ? world.pirates.pos : world.navNow;
+    for (const f of r.foes) {
+      const [x, y] = deckToWorld(deck.x, deck.y, deck.h, f.v, f.u);
+      this.add(x + y + 2, 55, f.id, null);
+    }
+  }
+
+  /** Тёмные копии спрайтов корабля по курсу: строятся один раз на курс. */
+  private raiderArt = new Map<number, { base: Sprite; rig: Sprite; cab?: Sprite }>();
+
+  private raiderSprites(idx: number) {
+    let e = this.raiderArt.get(idx);
+    if (e) return e;
+    const s = buildShipSprites(SHIP_STAGES.length, true, idx, false);
+    const dark = (sp: Sprite): Sprite => {
+      const cv = document.createElement("canvas");
+      cv.width = sp.cv.width;
+      cv.height = sp.cv.height;
+      const g = cv.getContext("2d")!;
+      g.drawImage(sp.cv, 0, 0);
+      g.globalCompositeOperation = "source-atop";
+      g.fillStyle = "rgba(34,12,20,0.62)";
+      g.fillRect(0, 0, cv.width, cv.height);
+      return { ...sp, cv };
+    };
+    e = { base: dark(s.base), rig: dark(s.rig), cab: s.cab && dark(s.cab) };
+    freeShipSprites(s);
+    this.raiderArt.set(idx, e);
+    // курсы соседние: держим только несколько последних
+    if (this.raiderArt.size > 6) {
+      const [old, spr] = this.raiderArt.entries().next().value!;
+      for (const sp of [spr.base, spr.rig, spr.cab]) if (sp) sp.cv.width = sp.cv.height = 0;
+      this.raiderArt.delete(old);
+    }
+    return e;
+  }
+
+  private raider(world: KingdomWorld, now: number, which: number, rig: boolean) {
+    const s = which === 0 ? world.pirates.pos : world.trophy;
+    if (!s) return;
+    const c = this.ctx;
+    const z = this.zoom;
+    const art = this.raiderSprites(headIndex(s.h));
+    const o = this.scr(s.x, s.y - SHIP.len / 2);
+    const lift = Math.sin(now / 700 + which * 2) * 2.5 * z;
+    for (const sp of rig ? [art.rig] : [art.base, art.cab]) {
+      if (sp) c.drawImage(sp.cv, o.X - sp.ax * sp.k * z, o.Y + lift - sp.ay * sp.k * z, sp.cv.width * sp.k * z, sp.cv.height * sp.k * z);
+    }
+    if (rig) {
+      const [fx, fy] = shipScreenOffset(MAST_TOP.v, MAST_TOP.u, MAST_TOP.z, true, s.h - Math.PI / 2);
+      PirateScene.flag(c, o.X + fx * z, o.Y + lift + fy * z, z, now);
+    }
+  }
+
+  /** Пробоины на нашей палубе, огонь и стрелы у пиратов, шкала боя. */
+  private piratePass(world: KingdomWorld) {
+    const clock = performance.now();
+    const r = world.pirates.live(clock);
+    if (!r) return;
+    const z = this.zoom;
+    const scr = (x: number, y: number) => this.scr(x, y);
+    const leaks = { tasks: r.leaks.map((l) => ({ id: l.spot, spot: l.spot, kind: 0, pct: l.pct })) };
+    drawStormMarks(this.ctx, scr, z, leaks as unknown as NonNullable<KingdomWorld["storm"]>, world.navNow, clock);
+    world.pirates.drawOver(this.ctx, scr, z, clock, world.pirates.pos, r.fire, DINGHY_HIGH);
+    PirateScene.status(this.ctx, this.W, r.fire, r.leaks.length);
+  }
+
   /** Борт (+1/-1), обращённый к зрителю: шлюпка на балках и спуск хорошо видны. */
   private nearSide(world: KingdomWorld): number {
     const a = this.dinghySpot(world, 1);

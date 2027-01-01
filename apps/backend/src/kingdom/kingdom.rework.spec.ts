@@ -101,3 +101,46 @@ describe('глава 11: маршрут и ход спасения', () => {
     expect(KingdomRoom.restore({ ...saved, ex: { ...saved.ex, rt: undefined } }).ex.route()).toBe(-1);
   });
 });
+
+describe('достижения пиратов', () => {
+  const end = (room: KingdomRoom, outcome: number, mode: 0 | 1 | 2) => {
+    const r = room as unknown as { pirates: unknown; endPirates(o: number): void };
+    r.pirates = { x: 0, y: 0, h: 0, mode, tied: new Set<number>(), boarders: new Map() };
+    r.endPirates(outcome);
+  };
+  const base = () => {
+    const room = new KingdomRoom(1);
+    room.chapter = 39;
+    room.ex.set(MS.mentions);
+    return room;
+  };
+  const act = (room: KingdomRoom, op: string, n?: number) => room.ex.act('a', op, n);
+  const ready = () => {
+    const room = base();
+    act(room, 'site', 1);
+    act(room, 'plan');
+    room.ex.advancePq(PQ.spotted);
+    room.ex.advancePq(PQ.chase);
+    room.addPlayer('a', 'A', 0);
+    room.setOnline('a', true);
+    return room;
+  };
+
+  it('захват после абордажа со шлюпки даёт два достижения, один раз, и переживает сохранение', () => {
+    const room = ready();
+    end(room, PO.captured, 1);
+    expect(Object.keys(room.achieved).sort()).toEqual(['boardingFirst', 'newCaptain']);
+    end(room, PO.captured, 1);
+    expect(room.achieved.newCaptain).toEqual(['a']);
+    expect(KingdomRoom.restore(room.serialize()).achieved).toEqual(room.achieved);
+  });
+
+  it('побег - только «хитрее енотов»; их абордаж «первыми» не считается', () => {
+    const fled = ready();
+    end(fled, PO.fled, 0);
+    expect(Object.keys(fled.achieved)).toEqual(['outfoxed']);
+    const defended = ready();
+    end(defended, PO.captured, 2);
+    expect(Object.keys(defended.achieved)).toEqual(['newCaptain']);
+  });
+});

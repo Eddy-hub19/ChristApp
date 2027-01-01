@@ -19,6 +19,7 @@ import { ShipNav, BERTH_H, BERTH_X, BERTH_Y, angDiff, type NavHost, type NavResu
 import { Shipyard, type PersistedYard, type YardHost, type YardResult } from './kingdom.yard';
 import { DINGHY, DIVE_GEAR, ROUTE_ZONES, SHIP, TROPHY, SHIP_CODES, SHIPWRIGHT_JOB } from './kingdom.block2';
 import { Passage, Storm, STORM } from './kingdom.storm';
+import { isAchievement, type AchievementId } from './kingdom.achievements';
 import { PRODUCTION_CAMPAIGN, availableEnd, bigRangeOf, blockOf, campaignView, chapterDefOf, endForSaved, publishedEnd, reachedUnpublished, noBackpayOf, REWARD_REVISION, type CampaignRegistry, type CampaignView } from './kingdom.campaign';
 import { BAY, BEAR, BEAR_CUBS, FOE_SHOT_RADIUS, FOREST, FORT, FORT_BIT, FOX_FORT, KING } from './kingdom.config';
 import {
@@ -718,6 +719,8 @@ export interface PersistedRoom {
   /** Ревизия наград и пройденные подглавы без доплаты (см. `LATE_REWARDS`). */
   rv?: number;
   nb?: number[];
+  /** Заслуженные достижения и кому (см. `kingdom.achievements`). */
+  ac?: Partial<Record<AchievementId, string[]>>;
   /** Вузли, що відрізняються від повних: [індекс, залишок, мс до відновлення]. */
   nodes: [number, number, number][];
   sites: { id: number; have: Partial<Record<ResType, number>>; built: boolean; level?: number; stock?: number }[];
@@ -828,7 +831,7 @@ export interface PersistedRoom {
 }
 
 /** Подія для менеджера (збереження, нагороди), не для клієнта. */
-export type RoomSignal = { kind: 'built'; siteId: number } | { kind: 'chapter'; chapter: number } | { kind: 'secret' } | { kind: 'restart' } | { kind: 'carpet'; uid: string; readyAt: number };
+export type RoomSignal = { kind: 'built'; siteId: number } | { kind: 'chapter'; chapter: number } | { kind: 'secret' } | { kind: 'restart' } | { kind: 'carpet'; uid: string; readyAt: number } | { kind: 'ach'; id: AchievementId };
 
 /** Секретная ветка «Алмазные врата»: k - найденные ключи (биты), i - вставленные в гнёзда, o - врата открыты, m - врата осмотрены, w - хранитель побеждён, c - сундук вскрыт, who - получатели рубинов, r - награда на склад, ждущая места. */
 export interface SecretState {
@@ -991,6 +994,8 @@ export class KingdomRoom {
   rewardees: Record<number, string[]> = {};
   /** Подглавы, пройденные до появления их награды: рубины за них не выдаются. */
   noBackpay = new Set<number>();
+  /** Достижения, заслуженные в этом королевстве, и их получатели. */
+  achieved: Partial<Record<AchievementId, string[]>> = {};
   stats: Stats = { w: 0, s: 0, f: 0, i: 0, kills: 0, boss: 0, a: 0, p: 0, b: 0, dep: 0, trade: 0, grown: 0, kk: 0, resc: 0, cfree: 0, wave: 0, alpha: 0, fish: 0, freed: 0, loaded: 0, homed: 0, arr: 0, plant: 0, watered: 0, harvest: 0, wool: 0, protected: 0, crops: 0, upg: 0, hv: 0, gold: 0, ingot: 0 };
   /** Итоги за всё время (не сбрасываются главами): для экрана победы. */
   life = { kills: 0, resc: 0, trades: 0, grown: 0, waves: 0 };
@@ -1852,6 +1857,7 @@ export class KingdomRoom {
       }
     }
     room.rewardees = { ...(p.rewardees ?? {}) };
+    room.achieved = Object.fromEntries(Object.entries(p.ac ?? {}).filter(([id, who]) => isAchievement(id) && Array.isArray(who)));
     room.noBackpay = new Set([...(p.nb ?? []), ...noBackpayOf(p.done ?? [], p.rv ?? 0)]);
     for (const [i, left, regenIn] of p.nodes ?? []) {
       if (i >= 0 && i < room.res.length) {
@@ -2133,6 +2139,7 @@ export class KingdomRoom {
       chapter: Math.max(this.chapter, this.held),
       done: [...this.done],
       rewardees: this.rewardees,
+      ac: Object.keys(this.achieved).length ? this.achieved : undefined,
       rv: REWARD_REVISION,
       nb: this.noBackpay.size ? [...this.noBackpay] : undefined,
       nodes,
@@ -3519,11 +3526,27 @@ export class KingdomRoom {
     }
   }
 
+  /** Достижение всем, кто сейчас в игре. Повторно тем же игрокам не объявляется. */
+  private achieve(id: AchievementId) {
+    const have = this.achieved[id] ?? [];
+    const fresh = this.players.filter((p) => p.online && !have.includes(p.uid)).map((p) => p.uid);
+    if (!fresh.length) return;
+    this.achieved[id] = [...have, ...fresh];
+    this.dirty = true;
+    this.signals.push({ kind: 'ach', id });
+  }
+
   private endPirates(outcome: number) {
     const f = this.pirates;
     if (!f) return;
     if ((outcome === PO.sunk || outcome === PO.captured) && this.ex.pq() < PQ.battle) this.ex.advancePq(PQ.battle);
     if (!this.ex.finishPirates(outcome)) return;
+    const won = outcome === PO.sunk || outcome === PO.captured;
+    // абордаж засчитывается только победой: сама команда «на борт» ничего не даёт
+    if (won && f.mode === 1) this.achieve('boardingFirst');
+    if (outcome === PO.sunk) this.achieve('fireSea');
+    if (outcome === PO.captured) this.achieve('newCaptain');
+    if (outcome === PO.fled) this.achieve('outfoxed');
     for (const slot of f.tied) {
       const p = this.players[slot];
       if (!p) continue;
