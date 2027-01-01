@@ -31,7 +31,7 @@ import { WOOL_SKINS, residentColor } from "./kingdomPeople";
 import { bayPierDecor, shipGhostLayer, BAY_PIER_LAMPS } from "./kingdomBay";
 import { anchorStep, beginShipBuild, buildShipSprites, drawMoorLines, drawRipple, drawSailBundles, drawSailsLive, drawShipAnchor, drawShipFlag, drawShipGangway, drawShipIdleWater, drawShipWake, freeShipSprites, headIndex, headPos, HEADINGS, shipDeckLift, RAIL_SLICES, railSlice, shipPlace, shipScreenOffset, deckU, DECK_SPOTS, LANTERNS, MAST_TOP, WL, WAKE_LIFE, WAKE_STEP, type ShipPlace, type ShipSprites, type WakePt } from "./kingdomShip";
 import { drawShipBlueprint, drawShipHaul, drawShipSite } from "./kingdomShipSite";
-import { drawTied, PirateScene } from "./kingdomRaiders";
+import { drawTied, drawTowRope, PirateScene } from "./kingdomRaiders";
 import { DINGHY_BUILD, dinghyPart, drawDavits, drawDinghyBuild, drawRopeLadder } from "./kingdomDinghy";
 import { shipyardSprite, shipstoreSprite, bigpierSprite, bayLights, drawBayLive, drawShipwrightProp } from "./kingdomBayBuildings";
 import { drawSmelterLive, smelterLights, smelterSprite } from "./kingdomSmelter";
@@ -1294,7 +1294,7 @@ export class KingdomRenderer {
       case 2: {
         const p = it.o as PlayerView;
         if (world.sea.inWater(p.slot, performance.now())) break;
-        const raid = world.pirates.boarder(p.slot, performance.now());
+        const raid = world.trophyHand(p.slot) ?? world.pirates.boarder(p.slot, performance.now());
         const deckL = raid ? Math.max(0, deckU(raid.u) - WL) : this.shipP?.afloat && world.ship.launch === 2 ? (p.deck ? Math.max(0, deckU(p.lu) - WL) : shipDeckLift(p.x, p.y)) : 0;
         if (p.air) {
           // в когтях - прямо под орлом (тем же расчётом позиции), в падении - там, где отпустил
@@ -3187,7 +3187,14 @@ export class KingdomRenderer {
     const clock = performance.now();
     world.pirates.step(clock);
     const r = world.pirates.live(clock);
-    const ships = [r ? world.pirates.pos : null, world.trophy];
+    const t = world.trophy;
+    if (t) {
+      const p = world.trophyPos;
+      p.x += (t.x - p.x) * 0.18;
+      p.y += (t.y - p.y) * 0.18;
+      p.h += Math.atan2(Math.sin(t.h - p.h), Math.cos(t.h - p.h)) * 0.18;
+    }
+    const ships = [r ? world.pirates.pos : null, t ? world.trophyPos : null];
     ships.forEach((s, i) => {
       if (!s) return;
       const o = this.scr(s.x, s.y);
@@ -3234,7 +3241,7 @@ export class KingdomRenderer {
   }
 
   private raider(world: KingdomWorld, now: number, which: number, rig: boolean) {
-    const s = which === 0 ? world.pirates.pos : world.trophy;
+    const s = which === 0 ? world.pirates.pos : world.trophy ? world.trophyPos : null;
     if (!s) return;
     const c = this.ctx;
     const z = this.zoom;
@@ -3246,13 +3253,30 @@ export class KingdomRenderer {
     }
     if (rig) {
       const [fx, fy] = shipScreenOffset(MAST_TOP.v, MAST_TOP.u, MAST_TOP.z, true, s.h - Math.PI / 2);
-      PirateScene.flag(c, o.X + fx * z, o.Y + lift + fy * z, z, now);
+      // захваченный корабль - уже наш: вместо морды енота белый вымпел
+      if (which === 0) PirateScene.flag(c, o.X + fx * z, o.Y + lift + fy * z, z, now);
+      else {
+        c.fillStyle = "#f4ead2";
+        c.beginPath();
+        c.moveTo(o.X + fx * z, o.Y + lift + fy * z);
+        c.lineTo(o.X + (fx + 40) * z, o.Y + lift + (fy + 8 + Math.sin(now / 180) * 3) * z);
+        c.lineTo(o.X + fx * z, o.Y + lift + (fy + 18) * z);
+        c.fill();
+      }
     }
   }
 
   /** Пробоины на нашей палубе, огонь и стрелы у пиратов, шкала боя. */
   private piratePass(world: KingdomWorld) {
     const clock = performance.now();
+    if (world.trophy?.towed) {
+      const nv = world.navNow;
+      const p = world.trophyPos;
+      const high = DINGHY_HIGH * this.zoom;
+      const a = this.scr(...deckToWorld(nv.x, nv.y, nv.h, 0, 10));
+      const b = this.scr(...deckToWorld(p.x, p.y, p.h, 0, SHIP.len - 10));
+      drawTowRope(this.ctx, { X: a.X, Y: a.Y - high }, { X: b.X, Y: b.Y - high }, this.zoom);
+    }
     const r = world.pirates.live(clock);
     if (!r) return;
     const z = this.zoom;

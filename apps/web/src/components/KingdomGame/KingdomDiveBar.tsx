@@ -2,12 +2,12 @@
 
 import { useEffect, useRef } from "react";
 import type { DiveAction } from "./kingdomDive";
-import type { PirateAction } from "./kingdomRaiders";
+import type { PirateAction, TrophyAction } from "./kingdomRaiders";
 import styles from "./KingdomGame.module.scss";
 
-export type SeaAction = DiveAction | PirateAction | "plunge" | "winch";
+export type SeaAction = DiveAction | PirateAction | "plunge" | "winch" | `t-${TrophyAction}`;
 
-const ICON: Record<SeaAction, string> = { dive: "🤿", grab: "🤝", tie: "🪢", climb: "🪜", shoot: "🔱", struggle: "💪", surface: "⬆️", hook: "🪝", plunge: "🤿", winch: "⚙️", patch: "🔨", flame: "🔥", raid: "🏴‍☠️", retreat: "↩️", strike: "⚔️" };
+const ICON: Record<SeaAction, string> = { dive: "🤿", grab: "🤝", tie: "🪢", climb: "🪜", shoot: "🔱", struggle: "💪", surface: "⬆️", hook: "🪝", plunge: "🤿", winch: "⚙️", patch: "🔨", flame: "🔥", raid: "🏴‍☠️", retreat: "↩️", strike: "⚔️", "t-man": "🏴", "t-leave": "↩️", "t-helm": "☸️", "t-unhelm": "✋", "t-sail": "⛵", "t-anchor": "⚓", "t-tow": "🪢", "t-untow": "✂️" };
 /** Лебёдку держат: команда повторяется, пока кнопка нажата, мс. */
 const HOLD_MS = 300;
 
@@ -39,7 +39,7 @@ export default function KingdomDiveBar({ actions, winch, spears, flames, t, onAc
           onPointerCancel={release}
         >
           <span aria-hidden>{ICON[a]}</span>
-          <span>{t(`ship.${a}`)}{a === "winch" && winch > 0 ? ` ${winch}%` : a === "shoot" ? ` ${spears}` : a === "flame" ? ` ${flames}` : ""}</span>
+          <span>{t(`ship.${a.replace("t-", "trophy.")}`)}{a === "winch" && winch > 0 ? ` ${winch}%` : a === "shoot" ? ` ${spears}` : a === "flame" ? ` ${flames}` : ""}</span>
         </button>
       ))}
     </div>
