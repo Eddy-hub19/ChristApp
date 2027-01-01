@@ -39,6 +39,8 @@ export interface ExHost {
   shipHome(): void;
   /** Остановить управление кораблём (начало сцены): штурвал свободен. */
   freezeShip(): void;
+  /** Открыть постройку шлюпки (после спасения). */
+  openDinghy(): void;
 }
 
 export interface PersistedEx {
@@ -54,6 +56,10 @@ export interface PersistedEx {
   f?: number;
   /** Выбранное направление экспедиции (0..2): куда проложен курс. */
   d?: number;
+  /** Маршрут, закреплённый утверждением курса (см. `ROUTE`). У старых сохранений его нет: их путь прежний. */
+  rt?: number;
+  /** Ход маршрута с затонувшим кораблём (см. `SQ`). */
+  sq?: number;
 }
 
 /** Что уходит клиенту (одинаково для обоих игроков). */
@@ -71,7 +77,15 @@ export interface ExView {
   fn?: number;
   /** Выбранное направление (0..2), если выбрано. */
   d?: number;
+  /** Закреплённый маршрут и ход маршрута 0. */
+  rt?: number;
+  sq?: number;
 }
+
+/** Маршруты трёх берегов морской карты. */
+export const ROUTE = { wreck: 0, pirates: 1, rocks: 2 } as const;
+/** Этапы маршрута с затонувшим кораблём, по порядку. */
+export const SQ = { collision: 1, anchored: 2, rescued: 3, home: 4, equipped: 5, squid: 6, treasure: 7 } as const;
 
 export class Expedition {
   ms = 0;
@@ -80,6 +94,9 @@ export class Expedition {
   trial = 0;
   /** Выбранное направление экспедиции (0..2) или -1. */
   dest = -1;
+  /** Закреплённый маршрут или -1. */
+  private rt = -1;
+  private seq = 0;
   /** Сцена отплытия: прошло мс или -1. */
   fin = -1;
   private ready = new Set<string>();
@@ -96,6 +113,8 @@ export class Expedition {
     e.dest = Number.isInteger(p.d) && p.d! >= 0 && p.d! < PORT_SITES ? p.d! : -1;
     // старые сохранения: место порта выбирали раньше, это была бухта
     if (e.dest < 0 && e.has(MS.site)) e.dest = BAY_SITE;
+    e.rt = Number.isInteger(p.rt) && p.rt! >= 0 && p.rt! < PORT_SITES ? p.rt! : -1;
+    e.seq = e.rt === ROUTE.wreck && Number.isInteger(p.sq) ? Math.max(0, Math.min(SQ.treasure, p.sq!)) : 0;
     // сцена, прерванная перезапуском, проигрывается заново, пока веха отплытия не поставлена
     e.fin = p.f !== undefined && !e.has(MS.voyage) && e.has(MS.gate) ? 0 : -1;
     return e;
@@ -107,7 +126,7 @@ export class Expedition {
 
   serialize(): PersistedEx | undefined {
     if (!this.touched()) return undefined;
-    return { ms: this.ms || undefined, m: this.mentions || undefined, h: this.hold.some((n) => n > 0) ? [...this.hold] : undefined, t: this.trial || undefined, f: this.fin >= 0 ? 1 : undefined, d: this.dest >= 0 ? this.dest : undefined };
+    return { ms: this.ms || undefined, m: this.mentions || undefined, h: this.hold.some((n) => n > 0) ? [...this.hold] : undefined, t: this.trial || undefined, f: this.fin >= 0 ? 1 : undefined, d: this.dest >= 0 ? this.dest : undefined, rt: this.route() >= 0 ? this.route() : undefined, sq: this.sq() || undefined };
   }
 
   view(): ExView {
@@ -120,7 +139,28 @@ export class Expedition {
     }
     if (this.fin >= 0) v.fn = Math.round(this.fin);
     if (this.dest >= 0) v.d = this.dest;
+    if (this.route() >= 0) v.rt = this.route();
+    if (this.sq()) v.sq = this.sq();
     return v;
+  }
+
+  /** Закреплённый маршрут (`ROUTE`) или -1. Перезапуск главы снимает веху курса, а с ней и маршрут. */
+  route(): number {
+    return this.has(MS.plan) ? this.rt : -1;
+  }
+
+  /** Пройденный этап маршрута 0 (`SQ`), 0 - ещё ничего. */
+  sq(): number {
+    return this.route() === ROUTE.wreck ? this.seq : 0;
+  }
+
+  /** Следующий этап маршрута 0: только по порядку и по одному, повторы ничего не делают. */
+  advanceSq(n: number): boolean {
+    if (this.route() !== ROUTE.wreck || n !== this.seq + 1 || n > SQ.treasure) return false;
+    this.seq = n;
+    if (n === SQ.home) this.host.openDinghy();
+    this.host.touch();
+    return true;
   }
 
   /** Нужное количество в трюме. */
@@ -251,6 +291,9 @@ export class Expedition {
         return 'ok';
       case 'plan':
         if (ch < 39 || !this.has(MS.site)) return 'locked';
+        if (this.has(MS.plan)) return 'ok';
+        this.rt = this.dest;
+        this.seq = 0;
         this.set(MS.plan);
         return 'ok';
       case 'load': {

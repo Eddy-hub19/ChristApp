@@ -294,6 +294,9 @@ export interface ExState {
   fn?: number;
   /** Выбранное направление экспедиции (0..2). */
   d?: number;
+  /** Закреплённый маршрут (0 кальмар, 1 пираты, 2 крушение) и этап маршрута 0 (1..7). */
+  rt?: number;
+  sq?: number;
 }
 
 /** Разобранное состояние корабля на стапеле. `at` - локальное время получения. */
@@ -2862,6 +2865,8 @@ export class KingdomWorld {
       rn: typeof m?.rn === "number" ? m.rn : undefined,
       fn: typeof m?.fn === "number" && m.fn >= 0 ? m.fn : undefined,
       d: typeof m?.d === "number" && m.d >= 0 ? m.d : undefined,
+      rt: typeof m?.rt === "number" && m.rt >= 0 ? m.rt : undefined,
+      sq: typeof m?.sq === "number" && m.sq > 0 ? m.sq : undefined,
     };
     this.finaleAt = this.ex.fn === undefined ? null : now - this.ex.fn;
     this.yard = parseYard(this.ex.y, now);

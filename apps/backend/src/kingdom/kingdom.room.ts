@@ -1347,6 +1347,7 @@ export class KingdomRoom {
     // eslint-disable-next-line @typescript-eslint/no-this-alias
     const room = this;
     return {
+      openDinghy: () => void room.openDinghy(),
       get chapter() {
         return room.chapter;
       },

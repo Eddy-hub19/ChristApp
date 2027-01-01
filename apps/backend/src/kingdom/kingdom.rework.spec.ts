@@ -1,5 +1,7 @@
 import { LATE_REWARDS, PRODUCTION_CAMPAIGN, bigRangeOf, noBackpayOf } from './kingdom.campaign';
 import { CHAPTER_REWARDS } from './economy/economy.defaults';
+import { MS } from './kingdom.block2';
+import { ROUTE, SQ } from './kingdom.expedition';
 import { KingdomRoom } from './kingdom.room';
 
 describe('переработка кампании: награды и большие главы', () => {
@@ -23,5 +25,47 @@ describe('переработка кампании: награды и больш�
     expect(bigRangeOf(PRODUCTION_CAMPAIGN, 28)).toEqual({ first: 28, last: 28 });
     expect(bigRangeOf(PRODUCTION_CAMPAIGN, 30)).toEqual({ first: 29, last: 30 });
     expect(bigRangeOf(PRODUCTION_CAMPAIGN, 35)).toEqual({ first: 31, last: 40 });
+  });
+});
+
+describe('глава 11: маршрут и ход спасения', () => {
+  const ready = () => {
+    const room = new KingdomRoom(1);
+    room.chapter = 39;
+    room.ex.set(MS.mentions);
+    return room;
+  };
+  const act = (room: KingdomRoom, op: string, n?: number) => room.ex.act('a', op, n);
+
+  it('курс закрепляет маршрут, и он переживает сохранение', () => {
+    const room = ready();
+    expect(act(room, 'site', 0)).toBe('ok');
+    expect(room.ex.route()).toBe(-1);
+    expect(act(room, 'plan')).toBe('ok');
+    act(room, 'site', 1);
+    expect(room.ex.route()).toBe(ROUTE.wreck);
+    expect(KingdomRoom.restore(room.serialize()).ex.route()).toBe(ROUTE.wreck);
+  });
+
+  it('этапы идут по одному и только на своём маршруте', () => {
+    const room = ready();
+    act(room, 'site', 0);
+    act(room, 'plan');
+    expect(room.ex.advanceSq(SQ.anchored)).toBe(false);
+    expect(room.ex.advanceSq(SQ.collision)).toBe(true);
+    expect(room.ex.advanceSq(SQ.collision)).toBe(false);
+    expect(KingdomRoom.restore(room.serialize()).ex.sq()).toBe(SQ.collision);
+    const other = ready();
+    act(other, 'site', 1);
+    act(other, 'plan');
+    expect(other.ex.advanceSq(SQ.collision)).toBe(false);
+  });
+
+  it('старое сохранение с выбранным берегом без закреплённого маршрута идёт прежним путём', () => {
+    const room = ready();
+    act(room, 'site', 0);
+    act(room, 'plan');
+    const saved = room.serialize();
+    expect(KingdomRoom.restore({ ...saved, ex: { ...saved.ex, rt: undefined } }).ex.route()).toBe(-1);
   });
 });
