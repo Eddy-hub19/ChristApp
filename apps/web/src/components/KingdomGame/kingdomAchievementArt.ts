@@ -2,7 +2,7 @@
 import { drawPirateShip } from "./kingdomPirateArt";
 import { glow, TAU } from "./tutorial/intro/cinematic/iso";
 
-const RIBBON: Record<string, string> = { boardingFirst: "#b52f3c", fireSea: "#e0701f", newCaptain: "#6b3fa0", fleet: "#2f7fa3", outfoxed: "#3f8f4f" };
+const RIBBON: Record<string, string> = { boardingFirst: "#b52f3c", fireSea: "#e0701f", newCaptain: "#6b3fa0", fleet: "#2f7fa3", outfoxed: "#3f8f4f", quietShadow: "#33406a" };
 
 function flame(c: CanvasRenderingContext2D, x: number, y: number, s: number) {
   for (const [k, color] of [[1, "#d8431f"], [0.68, "#ff9a2a"], [0.38, "#ffe27a"]] as const) {
@@ -73,6 +73,26 @@ const EMBLEMS: Record<string, (c: CanvasRenderingContext2D) => void> = {
   fleet: (c) => {
     boat(c, -9, 8, 12, "#f4ead2");
     boat(c, 11, 16, 10, "#3a3f48");
+  },
+  // овечка крадётся под луной: следы копыт и месяц
+  quietShadow: (c) => {
+    c.fillStyle = "#33406a";
+    c.fillRect(-25, -25, 50, 50);
+    c.fillStyle = "#ffe9a8";
+    c.beginPath();
+    c.arc(9, -10, 10, 0, TAU);
+    c.fill();
+    c.fillStyle = "#33406a";
+    c.beginPath();
+    c.arc(13, -13, 9, 0, TAU);
+    c.fill();
+    c.fillStyle = "#11162c";
+    for (const [x, y, r] of [[-6, 8, 9], [-13, 5, 6], [1, 5, 6], [4, 10, 5]]) {
+      c.beginPath();
+      c.arc(x, y, r, 0, TAU);
+      c.fill();
+    }
+    for (const [x, y] of [[-18, 18], [-9, 20], [0, 18]]) c.fillRect(x, y, 4, 3);
   },
   // хвост енота, мелькнувший позади уходящего кораблика
   outfoxed: (c) => {

@@ -5,7 +5,7 @@
  * спрайтами (islandSprite, landSprite), берега на выбор - из игровых деревьев и скал. Рисуется один раз на изменение состояния.
  */
 import { useEffect, useRef } from "react";
-import { ISLE, rng } from "../kingdomMap";
+import { rng } from "../kingdomMap";
 import { bushSprite, islandSprite, rockSprite, treeSprite, type Sprite } from "../kingdomSprites";
 import { buildShipSprites, freeShipSprites } from "../kingdomShip";
 import type { KingdomWorld } from "../kingdomWorld";
@@ -198,8 +198,8 @@ export default function KingdomSeaChart({ world, known, target, route, nameOf, w
         caption(c, known[i] ? names[i] : "?", x, y + 34);
       });
     }
-    // пока идут главы острова, корабль разбит и у дома его нет
-    if (!wreckName || world.chapter > ISLE.last) {
+    // после крушения корабль разбит и у дома его нет
+    if (!wreckName) {
       const ship = buildShipSprites(9, true, 2, false);
       put(c, ship.base, HOME[0] + 34, HOME[1] - 12, 0.13);
       put(c, ship.rig, HOME[0] + 34, HOME[1] - 12, 0.13);
