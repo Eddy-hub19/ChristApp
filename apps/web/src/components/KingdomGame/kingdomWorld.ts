@@ -176,6 +176,7 @@ import { SHIP_CODES,
   PLAYER_BORDER,
 } from "./kingdomMap";
 import { parseWarren, warrenActions, type WarrenAction, type WarrenRow } from "./kingdomMaze";
+import { CAFE_LAYOUT, parseCafe, type CafeState } from "./kingdomCafeScene";
 import { parseTrials, trialActions, type TrialAction, type TrialRow } from "./kingdomTrials";
 
 const WARREN_ZONE = 5;
@@ -2976,6 +2977,20 @@ export class KingdomWorld {
   }
 
   trials: TrialRow | null = null;
+  /** Кафе: целиком приходит событием `cf` при изменении. */
+  cafe: CafeState | null = null;
+
+  /** Кто сейчас в кафе (маска слотов): своя карта, узнаётся по координатам. */
+  cafeMask(): number {
+    const { origin, w, h } = CAFE_LAYOUT;
+    return this.players.reduce((m, p) => (p?.online && p.x >= origin.x && p.x <= origin.x + w && p.y >= origin.y && p.y <= origin.y + h ? m | (1 << p.slot) : m), 0);
+  }
+
+  /** Серверное время по часам комнаты. */
+  serverNow(now: number): number {
+    return this.off === null ? 0 : now - this.off;
+  }
+
   /** Выбранный подозреваемый: второй кнопкой называют улику. */
   accusePick = "";
 
@@ -4409,6 +4424,9 @@ export class KingdomWorld {
         this.pushFx({ kind: "ring", x: e[3] as number, y: e[4] as number, vx: 0, vy: 0, born: now, life: 700 });
         break;
       }
+      case "cf":
+        this.cafe = parseCafe(e[1]) ?? this.cafe;
+        break;
       case "ma":
         this.rabbit = { mask: e[1] as number, from: 0, ms: 0 };
         break;
