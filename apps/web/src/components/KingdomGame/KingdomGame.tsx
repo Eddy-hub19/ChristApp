@@ -50,6 +50,7 @@ import KingdomDinghyBar from "./KingdomDinghyBar";
 import KingdomDiveBar from "./KingdomDiveBar";
 import AncientMapCinematic from "./cutscenes/AncientMapCinematic";
 import SeaCinematic, { type SeaScene } from "./cutscenes/SeaCinematic";
+import RescueCinematic from "./cutscenes/RescueCinematic";
 import { KingdomRenderer } from "./kingdomRender";
 import KingdomBugReport from "./KingdomBugReport";
 import KingdomBugList from "./KingdomBugList";
@@ -595,6 +596,7 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
   const dialogDoneRef = useRef(new Set<number>());
   /** Катсцена обнаружения Древней карты уже показана в этой сессии: дальше идёт сам диалог. */
   const [mapSeen, setMapSeen] = useState(false);
+  const [rescueSeen, setRescueSeen] = useState(false);
   // катсцены моря: только по переходу шага на глазах игрока, после перезагрузки не повторяются
   const [seaScenes, setSeaScenes] = useState<SeaScene[]>([]);
   const [seenStep, setSeenStep] = useState(-1);
@@ -3670,6 +3672,8 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
       {!finale && !done && seaScenes.length === 0 && dialogQueue.length > 0 ? (
         !mapSeen && DIALOGS.find((d) => d.id === dialogQueue[0])?.key === "ancientFinale" ? (
           <AncientMapCinematic lang={lang} caption={t("done.artifacts")} next={t("storyDialog.next")} onDone={() => setMapSeen(true)} />
+        ) : !rescueSeen && DIALOGS.find((d) => d.id === dialogQueue[0])?.key === "isleRescue" ? (
+          <RescueCinematic skins={skins} lang={lang} caption={t("cine.rescue")} next={t("storyDialog.next")} onDone={() => setRescueSeen(true)} />
         ) : (
           renderStory(dialogQueue[0])
         )

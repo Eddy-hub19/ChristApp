@@ -2786,6 +2786,7 @@ export class KingdomWorld {
 
   /** Действия со шлюпкой, доступные своему игроку (те же условия, что у сервера). */
   dinghyActions(): DinghyAction[] {
+    if (this.shipLost) return [];
     if (this.ex.cp) return [];
     if (this.trophyHand(this.you)) return [];
     if (this.pirates.boarder(this.you, performance.now())) return [];
@@ -2843,6 +2844,7 @@ export class KingdomWorld {
    * трап - с палубы у штурвала или с причала у трапа), а отказ сервера всё равно приходит текстом.
    */
   shipControls(): ShipControls | null {
+    if (this.shipLost) return null;
     if (this.ex.cp) return null;
     if (this.trophyHand(this.you)) return null;
     if (this.sea.inWater(this.you, performance.now())) return null;
@@ -2881,6 +2883,7 @@ export class KingdomWorld {
 
   /** Кнопки трюма, ремонта и вечера прощания: считаем так же, как проверяет сервер (близость к кораблю/причалу), отказ всё равно придёт текстом. */
   voyageControls(): VoyageControls | null {
+    if (this.shipLost) return null;
     if (this.ex.cp) return null;
     if (this.trophyHand(this.you)) return null;
     if (this.sea.inWater(this.you, performance.now())) return null;
@@ -2946,9 +2949,9 @@ export class KingdomWorld {
     return this.off === null ? -1 : this.hasMs(ISLE.storm) ? 1 : 0;
   }
 
-  /** «Горизонт» разбит и королевство ещё на острове: у причала и в море его показывать нельзя. */
+  /** «Горизонт» разбит: ни у причала, ни в море его больше нет (новый корабль зарабатывают в кафе). Трофея это не касается. */
   get shipLost(): boolean {
-    return this.chapter >= ISLE.first && this.chapter <= ISLE.last && this.hasMs(ISLE.storm);
+    return this.chapter >= ISLE.first && this.hasMs(ISLE.storm);
   }
 
   get captive(): number {
