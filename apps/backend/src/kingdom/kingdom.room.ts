@@ -3076,7 +3076,7 @@ export class KingdomRoom {
       if (this.nav.helm === victim) this.releaseHelm();
       p.pw = 0;
     }
-    this.emit('Rf', victim);
+    this.emit('If', victim);
   }
 
   private rescueOffline(slot: number) {
@@ -3088,7 +3088,7 @@ export class KingdomRoom {
     if (r.victim >= 0 && (r.victim === slot || !others)) {
       r.victim = -1;
       this.exDirty = true;
-      this.emit('Rf', -1);
+      this.emit('If', -1);
     }
   }
 
@@ -3104,7 +3104,7 @@ export class KingdomRoom {
         this.nav.setThrust(0);
         this.nav.v = 0;
         this.overboard(this.pickVictim());
-        this.emit('Rk', Math.round(this.nav.x), Math.round(this.nav.y));
+        this.emit('Ik', Math.round(this.nav.x), Math.round(this.nav.y));
         this.exDirty = true;
         this.dirty = true;
       }
@@ -3126,11 +3126,11 @@ export class KingdomRoom {
       const [sx, sy] = screenDir(p.ang);
       return { ax: sx * p.pw, ad: sy * p.pw };
     });
-    for (const slot of failed) this.emit('Rw', slot);
+    for (const slot of failed) this.emit('Iw', slot);
     this.rescueAt += dt;
     if (this.rescueAt >= 100 || failed.length) {
       this.rescueAt = 0;
-      this.emit('Rq', ...r.row());
+      this.emit('Iq', ...r.row());
     }
   }
 
@@ -3159,7 +3159,7 @@ export class KingdomRoom {
         [saved.x, saved.y] = deckToWorld(this.nav.x, this.nav.y, this.nav.h, saved.lv, saved.lu);
       }
       this.rescue = null;
-      this.emit('Rs', v);
+      this.emit('Is', v);
       this.exDirty = true;
     }
     this.posDirty = true;
