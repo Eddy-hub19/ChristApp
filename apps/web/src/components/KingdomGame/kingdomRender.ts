@@ -543,7 +543,7 @@ export class KingdomRenderer {
     }
     if (world.inRace && world.trials) {
       this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
-      drawRace(this.ctx, this.W, this.H, world.trials, world.players.filter(Boolean), world.you, clock, this.dpr);
+      drawRace(this.ctx, this.W, this.H, world.trials, world.players.filter(Boolean), world.you, clock, this.dpr, world.rabbitRace);
       return;
     }
     const cafeMask = world.cafeMask();

@@ -1015,6 +1015,7 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
         const k = `interior.${INTERIORS[n.zone].key}.wave${n.round}`;
         if (t.has(k)) say(t(k));
       } else if (n.kind === "sectionOpen") say(t("toast.sectionOpen"));
+      else if (n.kind === "raceEnd") say(t(n.first ? "toast.raceWon" : "toast.raceLost"));
       // остров главы 11: найденное рассказывается крупной подписью, а не коротким всплывающим сообщением
       else if (n.kind === "pointSeen" && n.zone === ISLE.zone) {
         setIsleStory(n.point);

@@ -1035,6 +1035,7 @@ export type Note = { kind: "bell"; name: string } | { kind: "died"; slot: number
   | { kind: "sectionOpen"; zone: number; section: number }
   | { kind: "pointSeen"; zone: number; point: number }
   | { kind: "mineOpened" }
+  | { kind: "raceEnd"; first: boolean }
   | { kind: "storyWave"; zone: number; round: number }
   | { kind: "keyFound"; bit: number; mine: boolean }
   | { kind: "gateLook" }
@@ -2976,6 +2977,8 @@ export class KingdomWorld {
 
   /** Кроличий корабль после главы 12: кто на борту, когда и на сколько отплыл, сколько раз мы приплыли на глазах. */
   rabbit = { mask: 0, from: 0, ms: 0 };
+  /** Когда финиширует кролик-соперник в гонке (часы performance.now); 0 - забега не видели. */
+  rabbitRace = 0;
   ferried = 0;
   /** Головоломки Варрена, пока идут главы норы. */
   warren: WarrenRow | null = null;
@@ -4459,6 +4462,13 @@ export class KingdomWorld {
       }
       case "ma":
         this.rabbit = { mask: e[1] as number, from: 0, ms: 0 };
+        break;
+      case "wr":
+        this.rabbitRace = now + (e[1] as number);
+        break;
+      case "wl":
+        this.rabbitRace = 0;
+        this.onNote?.({ kind: "raceEnd", first: e[1] === 1 });
         break;
       case "mv":
         this.rabbit.from = now;
