@@ -7099,6 +7099,7 @@
     "cine": { "pirates": "Sails on the horizon! Raccoon pirates!", "captured": "The ship is taken. We are locked in the hold.", "collision": "The ship hits the reef! Cabin boy overboard!", "dive": "Anchor down. Something is down there…" },
     "ach": {"title": "Achievements", "boardingFirst": {"title": "First to board", "praise": "You did not wait and took the pirates on their own deck!"}, "fireSea": {"title": "Sea of fire", "praise": "Your fire arrows left the pirates without a single plank."}, "newCaptain": {"title": "A new captain", "praise": "The pirate ship is yours now."}, "fleet": {"title": "A fleet of your own", "praise": "Both ships are home in your bay."}, "outfoxed": {"title": "Smarter than raccoons", "praise": "You got away from the chase safe and sound."}},
     "ship": {
+      "trophy": {"man": "Board the prize", "leave": "Return", "helm": "Take the helm", "unhelm": "Leave the helm", "sail": "Sails", "anchor": "Anchor", "tow": "Tow", "untow": "Cast off"},
       "strike": "Strike",
       "retreat": "Back to the dinghy",
       "raid": "Board them!",
