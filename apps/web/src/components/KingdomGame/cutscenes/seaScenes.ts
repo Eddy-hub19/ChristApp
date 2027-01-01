@@ -61,7 +61,7 @@ export function splash(c: CanvasRenderingContext2D, x: number, y: number, u: num
   }
 }
 
-function reef(c: CanvasRenderingContext2D, x: number, y: number, u: number) {
+export function reef(c: CanvasRenderingContext2D, x: number, y: number, u: number) {
   for (let i = 0; i < 5; i++) {
     const bx = x + (i - 2) * 30 * u;
     const bh = (40 + 70 * hash(i + 3)) * u;

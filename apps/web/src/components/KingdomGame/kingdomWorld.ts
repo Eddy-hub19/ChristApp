@@ -2941,6 +2941,11 @@ export class KingdomWorld {
     return this.off === null ? -1 : (this.ex.pq ?? 0);
   }
 
+  /** Корабль разбит штормом (веха `ISLE.storm`); -1 - состояние сервера ещё не получено. */
+  get wrecked(): number {
+    return this.off === null ? -1 : this.hasMs(ISLE.storm) ? 1 : 0;
+  }
+
   get captive(): number {
     return this.off === null ? -1 : (this.ex.cp ?? 0);
   }
