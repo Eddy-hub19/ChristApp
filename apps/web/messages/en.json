@@ -7098,6 +7098,7 @@
     },
     "cine": { "collision": "The ship hits the reef! Cabin boy overboard!", "dive": "Anchor down. Something is down there…" },
     "ship": {
+      "dive": "Dive", "plunge": "Dive", "grab": "Grab", "tie": "Tie", "climb": "Climb aboard", "shoot": "Harpoon", "struggle": "Break free!", "surface": "Surface", "hook": "Hook the treasure", "winch": "Winch",
       "dinghyLower": "Lower the dinghy", "dinghyBoard": "Get in the dinghy", "dinghyLadder": "Climb the ladder", "dinghyHoist": "Hoist the dinghy",
       "helm": "Take the helm",
       "leave": "Leave the helm",
@@ -7823,6 +7824,7 @@
       "status": { "new": "New", "work": "In progress", "fixed": "Fixed" }
     },
     "bay": {
+      "gear": { "title": "Diving gear", "suit": "Diving suit", "spears": "Harpoons", "make": "Make" },
       "dinghy": { "title": "Dinghy" },
       "bigpier": {
         "buildInfo": "The big pier in the bay: the expedition ship will moor here. Built once from the common store.",
