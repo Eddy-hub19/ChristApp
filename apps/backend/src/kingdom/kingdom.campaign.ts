@@ -140,7 +140,7 @@ export function bigRangeOf(reg: CampaignRegistry, chapter: number): { first: num
  * Подглавы, получившие денежную награду позже своего выхода, по номеру ревизии наград. Кто прошёл такую подглаву раньше,
  * задним числом ничего не получает (доплата старым игрокам не согласована).
  */
-export const LATE_REWARDS: Readonly<Record<number, readonly number[]>> = { 1: [10, 18, 21, 28, 36] };
+export const LATE_REWARDS: Readonly<Record<number, readonly number[]>> = { 1: [10, 18, 21, 28, 36, 50] };
 export const REWARD_REVISION = 1;
 
 /** Подглавы из `done`, за которые не платим: сохранение ревизии `rev` прошло их, когда награды ещё не было. */
