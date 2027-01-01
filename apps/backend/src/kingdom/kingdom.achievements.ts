@@ -14,6 +14,8 @@ export const ACHIEVEMENTS = {
   fleet: 30,
   /** Уйти от погони. */
   outfoxed: 20,
+  /** Побег из плена, ни разу не попавшись. */
+  quietShadow: 50,
 } as const;
 
 export type AchievementId = keyof typeof ACHIEVEMENTS;

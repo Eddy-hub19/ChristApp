@@ -3623,7 +3623,7 @@ export class KingdomRoom {
   }
 
   /** Достижение всем, кто сейчас в игре. Повторно тем же игрокам не объявляется. */
-  private achieve(id: AchievementId) {
+  achieve(id: AchievementId) {
     const have = this.achieved[id] ?? [];
     const fresh = this.players.filter((p) => p.online && !have.includes(p.uid)).map((p) => p.uid);
     if (!fresh.length) return;
