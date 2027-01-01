@@ -11,9 +11,9 @@ import type { KingdomWorld } from "../kingdomWorld";
 import { WinterAmbience, snowBrake, sleighBells, snowStep, winterSound } from "./audio";
 import FestiveActions from "./FestiveActions";
 import { DECOR_ITEM, STALLS } from "./fairConfig";
-import { RESORT, SKI_HUB, SNOWMAN_PARTS, TREE, VALLEY } from "./config";
+import { RESORT, SKI_HUB, SNOWMAN_PARTS, TREE, TREE_DONE, VALLEY } from "./config";
 import { ornamentColor } from "./scene";
-import { TREE_STEPS, type WinterActions } from "./state";
+import type { WinterActions } from "./state";
 import { LIGHT_UP_MS, SHOW_MS } from "./view";
 import own from "./WinterHud.module.scss";
 
@@ -78,6 +78,11 @@ interface Hud {
 /** Кнопки и подписи сезона, звуки и сценка зажжения ели. Состояние читается из мира несколько раз в секунду. */
 export default function WinterHud({ client, world, side, ctx }: Props) {
   const t = useTranslations("kingdom.winter");
+  // подписи таблички над стройкой берутся из интервала: перевод держим в ref, чтобы не пересоздавать звуки
+  const words = useRef(t);
+  useEffect(() => {
+    words.current = t;
+  }, [t]);
   const device = useHintDevice();
   const [hud, setHud] = useState<Hud>({ a: null, fair: null, open: true, flags: 0, rideMs: 0, lastMs: 0, show: 0, run: null, skiDone: null });
   const [menuOpen, setMenuOpen] = useCtxMenu("holiday");
@@ -100,6 +105,7 @@ export default function WinterHud({ client, world, side, ctx }: Props) {
       if (hooked.current !== w) {
         hooked.current = w;
         w.onWinter = winterSound;
+        w.winter.sign = { title: (stage) => words.current(`stage.${stage}`), res: (code) => words.current(`res.${code}`) };
       }
       const winter = w.winter;
       const now = performance.now();
@@ -215,15 +221,7 @@ export default function WinterHud({ client, world, side, ctx }: Props) {
 
   const actions = (
     <>
-      {a.build ? (
-        <>
-          <span className={own.status} role="status">
-            🎄 {t(`stage.${a.stage}`)} · {a.build.map(([code, have, need]) => `${t(`res.${code}`)} ${have}/${need}`).join(" · ")}
-          </span>
-          {btn(t("give"), () => send("give"))}
-        </>
-      ) : null}
-      {a.take && a.stage <= 6 ? (
+      {a.take ? (
         <CtxMenu id="ornaments" icon="🎄" label={t("decorate")} grid>
           {Array.from({ length: a.ornaments }, (_, i) => (
             <button key={i} type="button" className={own.swatch} style={{ background: ornamentColor(i) }} aria-label={t("ornament", { n: i + 1 })} onClick={() => send("take", i)}>
@@ -231,14 +229,10 @@ export default function WinterHud({ client, world, side, ctx }: Props) {
             </button>
           ))}
         </CtxMenu>
-      ) : a.take ? (
-        btn(t(a.stage === 7 ? "takeGarland" : a.stage === 8 ? "takeGift" : "takeStar"), () => send("take", anyVariant()))
       ) : null}
       <CtxGroup id="hang" icon="🎄" label={t("decorate")}>
-        {a.slots.map((i) => btn(t(a.held === 3 ? "putGift" : "hang", { n: i + 1 }), () => send("put", i), `put${i}`))}
+        {a.slots.map((i) => btn(t("hang", { n: i + 1 }), () => send("put", i), `put${i}`))}
       </CtxGroup>
-      {a.garland ? btn(t("hangGarland"), () => send("put")) : null}
-      {a.star ? btn(t("setStar"), () => send("put")) : null}
       <CtxGroup id="ladder" icon="🪜" label={t("menu.ladder")}>
         {a.up ? btn(t("up"), () => send("climb", 1)) : null}
         {a.down ? btn(t("down"), () => send("climb", -1)) : null}
@@ -328,9 +322,9 @@ export default function WinterHud({ client, world, side, ctx }: Props) {
           {treeView && card ? (
             <>
               <p className={own.text}>
-                {t("menu.step", { n: card.step, total: TREE_STEPS })}
+                {t("menu.step", { n: card.step, total: TREE_DONE })}
                 <br />
-                <b>{t(`menu.steps.${card.step}`)}</b>
+                <b>{t(`stage.${card.stage}`)}</b>
               </p>
               <span className={own.bar} role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={card.percent}>
                 <i style={{ width: `${card.percent}%` }} />
@@ -340,7 +334,7 @@ export default function WinterHud({ client, world, side, ctx }: Props) {
                 <ul className={own.needs}>
                   {card.needs.map(([code, have, need]) => (
                     <li key={code} data-done={have >= need}>
-                      <span>{card.stage < 4 ? t(`res.${code}`) : t(`menu.need.${code}`)}</span>
+                      <span>{t(`res.${code}`)}</span>
                       <b>
                         {have}/{need}
                       </b>
@@ -350,6 +344,7 @@ export default function WinterHud({ client, world, side, ctx }: Props) {
               ) : (
                 <p className={own.text}>{t("menu.ready")}</p>
               )}
+              {card.needs.length ? <p className={own.text}>{t("menu.feed")}</p> : null}
               {item(t("menu.show"), showOnMap(TREE.x, TREE.y))}
               {item(t("menu.back"), () => setTreeView(false))}
             </>

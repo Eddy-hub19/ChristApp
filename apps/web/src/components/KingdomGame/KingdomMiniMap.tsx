@@ -166,7 +166,7 @@ function drawStatic(c: CanvasRenderingContext2D, w: KingdomWorld): { at: At; u: 
   }));
   if (w.winter.on("tree")) add(TREE.x, TREE.y, (X, Y) => {
     circle(X, Y, PLAZA_R * ISO_X * k, "#b8865a");
-    if (w.winter.tree.stage < 2) return;
+    if (w.winter.tree.stage < 4) return;
     shape("#1f6b45", X - 6 * u, Y + 2 * u, X, Y - 13 * u, X + 6 * u, Y + 2 * u);
     circle(X, Y - 13 * u, 2 * u, "#ffd54a");
   });
@@ -192,7 +192,7 @@ function drawStatic(c: CanvasRenderingContext2D, w: KingdomWorld): { at: At; u: 
 function staticKey(w: KingdomWorld) {
   let nodes = 0;
   for (const n of w.map.nodes) if (!n.cleared) nodes = (nodes * 31 + n.x * 7 + n.y) % 1_000_000_007;
-  return `${w.chapter}|${w.winter.flags}|${w.winter.tree.stage >= 2}|${TERRITORIES.filter((t) => w.territoryOpen(t.id)).length}|${SITES.map((s) => (w.sites[s.id]?.built ? 1 : 0)).join("")}|${nodes}`;
+  return `${w.chapter}|${w.winter.flags}|${w.winter.tree.stage >= 4}|${TERRITORIES.filter((t) => w.territoryOpen(t.id)).length}|${SITES.map((s) => (w.sites[s.id]?.built ? 1 : 0)).join("")}|${nodes}`;
 }
 
 /** То, что движется: волки, овечки и метка навигации. */

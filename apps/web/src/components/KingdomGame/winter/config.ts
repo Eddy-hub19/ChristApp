@@ -35,13 +35,21 @@ export const PLAZA_R = 135;
 export const inPlaza = (x: number, y: number, pad = 0) => Math.hypot(x - TREE.x, y - TREE.y) < PLAZA_R + pad;
 /** Ель рисуется крупнее: она выше всех домов. */
 export const TREE_SCALE = 1.3;
-/** Ресурсы первых четырёх этапов: основание, ель, лестница, игрушки. */
-export const TREE_COSTS: readonly Readonly<Record<string, number>>[] = [{ s: 20, w: 10 }, { w: 40 }, { w: 30, i: 6 }, { w: 15, s: 10, i: 8, f: 6 }];
+/**
+ * Ресурсы каждой части ели по порядку: основание, низ и верх ствола, три яруса веток, верхушка, лестница, украшения, звезда.
+ * `stage` - сколько частей уже построено.
+ */
+export const TREE_COSTS: readonly Readonly<Record<string, number>>[] = [
+  { s: 20, w: 10 }, { w: 8 }, { w: 8 }, { w: 8 }, { w: 6 }, { w: 6 }, { w: 4 }, { w: 30, i: 6 }, { w: 15, s: 10, i: 8, f: 6 }, { i: 4, f: 4 },
+];
 export const BRANCH_SLOTS = [6, 5, 4] as const;
 export const GARLANDS = 3;
 export const GIFTS = 5;
-/** Этапы: 0..3 стройка, 4..6 игрушки (нижние, средние, верхние ветки), 7 гирлянды, 8 подарки, 9 звезда, 10 готово. */
-export const TREE_DONE = 10;
+export const TREE_DONE = TREE_COSTS.length;
+/** Сколько частей должно стоять, чтобы были нижние ветви, лестница и всё убранство. */
+export const TREE_BRANCHES = 4;
+export const TREE_LADDER = 8;
+export const TREE_TRIMMED = 9;
 export const ORNAMENTS = 24; // 4 формы по 6 цветов
 export const DECOR_COST = [4, 2, 6, 3, 3] as const; // гирлянда, венок, ёлочка, подарки, фонарь: дерево
 export const DECOR_MAX = 60;
@@ -50,7 +58,7 @@ export const SNOWMAN_PARTS = 6;
 export const SNOW_MAX = 5;
 const BALL_RANGE = 420;
 
-export type HeldKind = 0 | 1 | 2 | 3 | 4; // пусто, игрушка, гирлянда, подарок, звезда
+export type HeldKind = 0 | 1; // пусто, игрушка
 
 /** Сглаженная ломаная (Catmull-Rom) с длиной от начала. */
 function spline(P: readonly (readonly [number, number])[]) {

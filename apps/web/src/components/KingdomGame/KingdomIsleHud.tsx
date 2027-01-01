@@ -7,14 +7,14 @@ import type { IsleHud } from "./kingdomWorld";
 import styles from "./KingdomIsleHud.module.scss";
 
 /** Глава 11: шторм на палубе, карточка «что делать» на острове, подпись к найденному и реплики команды. */
-export default function KingdomIsleHud({ info, story, parrot, onParrot, onTask }: { info: IsleHud | null; story: number | null; parrot: boolean; onParrot: (text: string) => void; onTask: (id: number) => void }) {
+export default function KingdomIsleHud({ info, story, parrot, onParrot, onTask, winter }: { winter: boolean; info: IsleHud | null; story: number | null; parrot: boolean; onParrot: (text: string) => void; onTask: (id: number) => void }) {
   const t = useTranslations("kingdom");
   const storm = info?.storm ?? null;
   return (
     <>
       {storm ? (
         <>
-          <div className={storm.crash >= 0 ? styles.crash : styles.rain} aria-hidden />
+          {storm.crash >= 0 || !winter ? <div className={storm.crash >= 0 ? styles.crash : styles.rain} aria-hidden /> : null}
           <div className={styles.panel} role="status">
             <p className={styles.title}>{t(storm.crash >= 0 ? "storm.crash" : storm.left <= STORM_REEF_MS ? "storm.reef" : "storm.title")}</p>
             {storm.crash < 0 ? (

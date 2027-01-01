@@ -1146,8 +1146,8 @@ export class CampaignWorldRenderer {
       if (X > -200 && X < this.W + 200 && Y > -100 && Y < this.H + 400) items.push({ y: q.y, draw: () => draw(X, Y) });
     };
     const stage = st.winterTree ?? 0;
-    if (this.wintry("tree") && stage >= 2)
-      add(TREE.x, TREE.y, (X, Y) => this.tree.draw(this.ctx, X, Y, z * TREE_SCALE, { stage, have: {}, orn: [], gar: 0, gifts: [], litAt: 0 }, 0));
+    if (this.wintry("tree") && stage >= 4)
+      add(TREE.x, TREE.y, (X, Y) => this.tree.draw(this.ctx, X, Y, z * TREE_SCALE, { stage, have: {}, orn: [], litAt: 0 }, 0));
     if (!this.wintry() || !this.wintry("valley") || z < LOD_ISLAND) return;
     for (const p of winterScene.PROPS) {
       if (p.kind === "tree") add(p.x, p.y, (X, Y) => this.spr(this.stat(`tree${p.v}`, () => treeSprite(p.v)), X, Y, z));

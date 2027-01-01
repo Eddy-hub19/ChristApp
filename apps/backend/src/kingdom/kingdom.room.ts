@@ -1253,9 +1253,14 @@ export class KingdomRoom {
       dirty: () => {
         this.dirty = true;
       },
-      available: (slot, code) => {
+      carried: (slot, code) => this.players[slot]?.carry.filter((c) => c === code).length ?? 0,
+      unload: (slot, code, n) => {
         const p = this.players[slot];
-        return p ? p.carry.filter((c) => c === code).length + (this.storeFor(p)[code] ?? 0) : 0;
+        if (!p) return;
+        let left = n;
+        p.carry = p.carry.filter((c) => c !== code || left-- <= 0);
+        this.dirty = true;
+        this.posDirty = true;
       },
       spend: (slot, cost) => !!this.players[slot] && this.spend(this.players[slot], cost),
       spotOk: (x, y) => this.benchSpotOk(x, y),

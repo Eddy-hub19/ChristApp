@@ -63,12 +63,17 @@ export function sleighBells() {
   for (const [f, d] of [[2350, 0], [2800, 0.07], [2100, 0.13]]) bell(bus.c, bus.out, t + d, f, 0.025, 0.25);
 }
 
-export function winterSound(kind: "throw" | "stage" | "lit" | "finish") {
+export function winterSound(kind: "throw" | "stage" | "lit" | "finish" | "build") {
   const bus = audioBus("effects");
   if (!bus) return;
   const { c, out } = bus;
   const t = c.currentTime;
   if (kind === "throw") return burst(c, out, t, 900, 0.7, 0.16, 0.05, 0.3);
+  if (kind === "build") {
+    // два мягких деревянных стука и тихий звон
+    for (const d of [0, 0.13]) burst(c, out, t + d, 520 + Math.random() * 140, 5, 0.22, 0.004, 0.09);
+    return bell(c, out, t + 0.24, 1568, 0.03, 0.5);
+  }
   const notes = kind === "lit" ? [523, 659, 784, 1047, 1319, 1568] : kind === "finish" ? [659, 784, 1047] : [523, 784];
   notes.forEach((f, i) => bell(c, out, t + i * (kind === "lit" ? 0.16 : 0.1), f, 0.11, 1.4));
 }

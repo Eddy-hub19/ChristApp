@@ -1090,7 +1090,7 @@ export class KingdomWorld {
   /** Звуковые события (только своя овечка и общие события королевства). */
   onSfx?: (s: Sfx) => void;
   /** Звуки сезона: бросок, ступень стройки, зажжение ели, финиш. */
-  onWinter?: (s: "throw" | "stage" | "lit" | "finish") => void;
+  onWinter?: (s: "throw" | "stage" | "lit" | "finish" | "build") => void;
   /** Заговорил попугай напарника. */
   onParrot?: (slot: number, data: (string | number)[]) => void;
   /** Зверь начал атаку (тип зверя, код атаки, позиция): звук и анимация. */
@@ -3833,6 +3833,12 @@ export class KingdomWorld {
       case "Xd":
         this.onWinter?.("stage");
         break;
+      case "Xt": {
+        const p = this.players[e[1] as number];
+        if (p) this.winter.feed(p.x, p.y, String(e[2]), e[3] as number, now);
+        this.onWinter?.("build");
+        break;
+      }
       case "Xf":
         this.winter.lastSki = { slot: e[1] as number, route: e[2] as number, ms: e[3] as number, best: e[4] as number, at: now };
         this.onWinter?.("finish");
