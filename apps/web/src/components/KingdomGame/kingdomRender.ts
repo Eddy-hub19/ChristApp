@@ -1299,7 +1299,7 @@ export class KingdomRenderer {
         break;
       case 2: {
         const p = it.o as PlayerView;
-        if (world.sea.inWater(p.slot, performance.now())) break;
+        if (world.sea.inWater(p.slot, performance.now()) || world.rabbitAboard(p.slot)) break; // на кроличьем корабле рисует он сам
         const raid = world.trophyHand(p.slot) ?? world.pirates.boarder(p.slot, performance.now());
         const deckL = raid ? Math.max(0, deckU(raid.u) - WL) : this.shipP?.afloat && world.ship.launch === 2 ? (p.deck ? Math.max(0, deckU(p.lu) - WL) : shipDeckLift(p.x, p.y)) : 0;
         if (p.air) {

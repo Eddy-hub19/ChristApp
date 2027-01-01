@@ -7,6 +7,8 @@ import { ISLE, rng, type InteriorDef, type Rect } from "./kingdomMap";
 import { ell, flame, post, prism, poly, WOOD, type Piece } from "./kingdomFort";
 import { isleGoal } from "./kingdomIsleGoal";
 import { cave, crabNest, lighthouse, waterfall } from "./kingdomIsleLandmarks";
+import { rabbitShip } from "./cutscenes/rescueScene";
+import { drawSheep } from "./tutorial/intro/cinematic/crew";
 import { hoofTrail, horizonWreck, lighthouseStairs, raft, watchPost } from "./kingdomIsleProps";
 import type { KingdomWorld } from "./kingdomWorld";
 import type { MineLight } from "./kingdomMine";
@@ -507,26 +509,25 @@ function survivor(x: number, y: number, scarf: string, hurt = false): Piece {
   });
 }
 
-/** Корабль спасателей: подходит к бухте, когда зажжён сигнальный костёр. */
+/** Кроличий корабль: подходит к бухте после сигнального костра, берёт овечек на борт и увозит. */
 function rescueShip(x: number, y: number): Piece {
   let since = -1;
-  return mk(x, y, 700, ({ c, P, z, now }) => {
+  return mk(x, y, 900, ({ c, P, z, now, world }) => {
     if (since < 0) since = now;
     const k = Math.min(1, (now - since) / 9000);
-    const sx = x + (1 - k) * 380;
-    const sy = y + (1 - k) * 260 + Math.sin(now / 700) * 4;
-    const wood = { l: "#8a5a32", r: "#66401f", t: "#a97440", line: "rgba(30,18,8,0.4)" };
-    const w = P(sx, sy + 40);
-    ell(c, w.X, w.Y, 120 * z, 20 * z, "rgba(240,252,255,0.45)");
-    prism(c, P, z, sx - 46, sy - 110, sx + 46, sy + 100, 0, 34, wood, 3);
-    for (const [oy, tall] of [[-50, 150], [40, 122]] as const) {
-      post(c, P, z, sx, sy + oy, 34, tall, 3.5, WOOD);
-      const m = P(sx, sy + oy);
-      const sway = Math.sin(now / 800 + oy) * 6 * z;
-      poly(c, [{ X: m.X - 44 * z, Y: m.Y - (tall + 14) * z }, { X: m.X + 44 * z, Y: m.Y - (tall + 14) * z }, { X: m.X + 34 * z + sway, Y: m.Y - 62 * z }, { X: m.X - 34 * z + sway, Y: m.Y - 62 * z }], "#f3ead2");
+    const { from, ms } = world.rabbit;
+    const go = ms ? Math.min(1, Math.max(0, (performance.now() - from) / ms)) : 0;
+    const away = go * go * 520;
+    const sx = x + (1 - k) * 380 + away;
+    const sy = y + (1 - k) * 260 + away * 0.6 + Math.sin(now / 700) * 4;
+    const p = P(sx, sy + 40);
+    ell(c, p.X, p.Y, 150 * z, 22 * z, "rgba(240,252,255,0.45)");
+    rabbitShip(c, p.X, p.Y - 20 * z, 0.85 * z, now / 1000);
+    let seat = 0;
+    for (const pl of world.players) {
+      if (!pl?.online || !world.rabbitAboard(pl.slot)) continue;
+      drawSheep(c, pl.skin, p.X + (seat++ * 44 - 22) * z, p.Y - 48 * z, 17 * z, Math.PI / 2, { time: now / 1000 + pl.slot, dpr: 2, index: pl.slot });
     }
-    const f = P(sx, sy - 50);
-    poly(c, [{ X: f.X, Y: f.Y - 188 * z }, { X: f.X + 30 * z, Y: f.Y - 180 * z }, { X: f.X, Y: f.Y - 170 * z }], "#e5483d");
   });
 }
 
