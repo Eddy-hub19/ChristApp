@@ -3617,7 +3617,7 @@ export class KingdomWorld {
         this.onSfx?.("drop");
         break;
       }
-      case "Dg": {
+      case "Dy": {
         const [, down, x, y, deg] = e as [string, number, number, number, number];
         this.boats = this.boats.filter((b) => b.id !== DINGHY.id);
         if (down) {
