@@ -205,7 +205,7 @@ import { RESOURCES, findSpot, fixedSpotOk, lootSpotOk, misplacedNode, onRoad, on
 import { STORY_TALK } from './kingdom.talk';
 import { BIG_HP, storyOfChapter, storyOfZone, type StoryZone, type WaveRule } from './kingdom.story';
 import { checkpointOf, cleanZone, explored, freshZones, interiorAt, sectionAt, type ZoneState } from './kingdom.interior';
-import { cartPositionClear, cartPusherPoint, cartPace, moveCart, generateMap, rng, guardPatrol, insideRects, landingGeom, lairRoute, moveWithin, moveFlying, nodeActive, openLandings, residentPos, shipwrightPos, shipDeckLocal, shipDeckRects, deckToWorld, worldToDeck, territoryAt, walkRects, boatObstacles, boatPath, boatPositionClear, inWater, moveBoat, nearestWater, nearestWalk, type GameMap, type MapNode, type NodeKind } from './kingdom.map';
+import { cartPositionClear, cartPusherPoint, cartPace, moveCart, generateMap, rng, guardPatrol, hedgeWalk, insideRects, landingGeom, lairRoute, moveWithin, moveFlying, nodeActive, openLandings, residentPos, shipwrightPos, shipDeckLocal, shipDeckRects, deckToWorld, worldToDeck, territoryAt, walkRects, boatObstacles, boatPath, boatPositionClear, inWater, moveBoat, nearestWater, nearestWalk, type GameMap, type MapNode, type NodeKind } from './kingdom.map';
 import type { Rect } from './kingdom.config';
 
 const RETIRED_LANDING_GEOMETRY = RETIRED_LANDINGS.map((landing) => ({
@@ -1070,6 +1070,7 @@ export class KingdomRoom {
   private lastSentAt = -1e9;
   private lastMoving = true;
   private walk: Rect[] = [];
+  private hedged: { from: Rect[]; to: Rect[] } | null = null;
   private activeNodes: number[] = [];
   /** Узлы вне своего исходного места (`mv` в сохранении и welcome). */
   private moved = new Set<number>();
@@ -1204,6 +1205,13 @@ export class KingdomRoom {
     this.structHit = SITES.map(() => -1e9);
     this.nextWolfAt = KINGDOM.wolf.firstSpawnMs;
     this.setChapter(1);
+  }
+
+  /** Где ходит овечка: перед праздничной изгородью - не ближе HEDGE_IN; кто уже там оказался, выходит свободно. */
+  private playerWalk(x: number, y: number): Rect[] {
+    if (!this.winter.on('festive')) return this.walk;
+    if (this.hedged?.from !== this.walk) this.hedged = { from: this.walk, to: hedgeWalk(this.walk, this.chapter, !!this.sites[DOCK_SITE]?.built) };
+    return insideRects(x, y, this.hedged.to) ? this.hedged.to : this.walk;
   }
 
   /** Область ходьби: открытые территории и причал (когда построен). */
@@ -2777,20 +2785,20 @@ export class KingdomRoom {
       // на лыжах есть накат: двигаемся и без нажатия
       const [nx, ny] = this.winter.skiStep(slot, C.speed * p.speedMul, dt);
       if (nx !== p.x || ny !== p.y) {
-        [p.x, p.y] = moveWithin(this.walk, p.x, p.y, nx, ny);
+        [p.x, p.y] = moveWithin(this.playerWalk(p.x, p.y), p.x, p.y, nx, ny);
         this.posDirty = true;
       }
     } else if (!stunned && p.pw > 0) {
       const sp = C.speed * p.speedMul * p.pw * (p.guard ? SHIELD.speedMul : 1) * this.winter.festive.sleigh.speedMul(slot) * (dt / 1000);
       const nx = p.x + Math.cos(p.ang) * sp;
       const ny = p.y + Math.sin(p.ang) * sp;
-      if (!this.fallFromTempleBridge(p, nx, ny, T)) [p.x, p.y] = moveWithin(this.walk, p.x, p.y, nx, ny);
+      if (!this.fallFromTempleBridge(p, nx, ny, T)) [p.x, p.y] = moveWithin(this.playerWalk(p.x, p.y), p.x, p.y, nx, ny);
       this.posDirty = true;
     }
     // верёвка саней не растягивается бесконечно
     const [tx, ty] = this.winter.festive.sleigh.tether(slot, p.x, p.y);
     if (tx !== p.x || ty !== p.y) {
-      [p.x, p.y] = moveWithin(this.walk, p.x, p.y, tx, ty);
+      [p.x, p.y] = moveWithin(this.playerWalk(p.x, p.y), p.x, p.y, tx, ty);
       this.posDirty = true;
     }
     // побудовані будівлі твердi: виштовхуємо (якщо виштовхування не виводить за межі території)
