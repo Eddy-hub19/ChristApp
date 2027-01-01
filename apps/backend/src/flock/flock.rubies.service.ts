@@ -832,6 +832,12 @@ export class FlockRubiesService {
   }
 
   /** Разовая нагорода «Королівства» за произвольный ключ (напр. `secret:diamond`): та же гарантія, що й за главу (PK userId+key, одна транзакція з балансом). */
+  /** Ключи журнала наград игрока с данным началом (достижения). */
+  async kingdomKeys(userId: string, prefix: string): Promise<string[]> {
+    const rows = await this.prisma.kingdomReward.findMany({ where: { userId, key: { startsWith: prefix } }, select: { key: true } });
+    return rows.map((r) => r.key);
+  }
+
   async awardKingdomKey(userId: string, key: string, amount: number): Promise<{ rubies: number; balance: number; duplicate: boolean }> {
     return this.prisma.$transaction(async (tx) => {
       const balance = await this.lockProfile(tx, userId);

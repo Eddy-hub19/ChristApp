@@ -6,6 +6,7 @@ import { NUM_SKINS, isLobbyHiddenSkin, isPaidSkin, isSelectableSkin } from 'src/
 import { adminCan } from 'src/admin/access/role-registry';
 import { KingdomEconomyService } from './economy/economy';
 import { KingdomShopService, VIP_SKINS, needsUnlock } from './kingdom.shop';
+import { ACHIEVEMENTS, ACHIEVEMENT_IDS, achievementKey } from './kingdom.achievements';
 import { FlockRubiesService } from 'src/flock/flock.rubies.service';
 import { PrismaService } from 'src/prisma/prisma.service';
 import type { OpResult } from './kingdom.manager';
@@ -191,6 +192,13 @@ export class KingdomController {
     const skin = Number(b?.skin);
     if (!Number.isInteger(skin)) throw new BadRequestException('skin required');
     return this.shop.buySkin(this.uid(req), skin, expected(b));
+  }
+
+  /** Постоянная коллекция достижений игрока. */
+  @Get('achievements')
+  async achievements(@Req() req: Request) {
+    const have = new Set(await this.rubies.kingdomKeys(this.uid(req), 'ach:'));
+    return { achievements: ACHIEVEMENT_IDS.map((id) => ({ id, rubies: ACHIEVEMENTS[id], unlocked: have.has(achievementKey(id)) })) };
   }
 
   /** Действующие награды за подглавы: клиент их не хранит. */
