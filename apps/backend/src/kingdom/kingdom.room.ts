@@ -806,6 +806,8 @@ export interface PersistedRoom {
   cafe?: PersistedCafe;
   /** Путь на юг после нового корабля: 1 - он побывал дома, 2 - вышел из гавани. */
   so?: 1 | 2;
+  /** Приглашение в Королевство кроликов ждёт ответа (сохранение прошло 50-ю подглаву до этого выпуска). */
+  inv?: 1;
   winter?: PersistedWinter;
   camps?: (number | string)[][];
   beds?: [number, number, number, number][];
@@ -1706,12 +1708,13 @@ export class KingdomRoom {
   }
 
   /** Состояние главы 10 для клиентов: вехи экспедиции и верфь (строка верфи только когда она есть). */
-  exView(): ({ y?: number[]; sh?: number[]; sd?: number[]; dg?: number[]; gr?: number[]; pf?: number[]; tr?: number[]; sw?: 1; sg?: 1; wp?: number[]; wq?: number[]; cr?: number[]; cs?: number[] } & ReturnType<Expedition['view']>) | undefined {
+  exView(): ({ y?: number[]; sh?: number[]; sd?: number[]; dg?: number[]; gr?: number[]; pf?: number[]; tr?: number[]; sw?: 1; sg?: 1; iv?: 1; wp?: number[]; wq?: number[]; cr?: number[]; cs?: number[] } & ReturnType<Expedition['view']>) | undefined {
     const live = this.chapter >= 31 || this.ex.touched();
     if (!live) return undefined;
-    const v: { y?: number[]; sh?: number[]; sd?: number[]; dg?: number[]; gr?: number[]; pf?: number[]; tr?: number[]; sw?: 1; sg?: 1; wp?: number[]; wq?: number[]; cr?: number[]; cs?: number[] } & ReturnType<Expedition['view']> = this.ex.view();
+    const v: { y?: number[]; sh?: number[]; sd?: number[]; dg?: number[]; gr?: number[]; pf?: number[]; tr?: number[]; sw?: 1; sg?: 1; iv?: 1; wp?: number[]; wq?: number[]; cr?: number[]; cs?: number[] } & ReturnType<Expedition['view']> = this.ex.view();
     if (this.chapter >= 33 || this.yard.touched()) v.y = this.yard.row();
     if (this.ship.wrecked) v.sw = 1;
+    if (this.invite && chapterDefOf(this.campaignReg, this.chapter)) v.iv = 1;
     // дальше кампания закрыта - это только подсказка «плывите домой», и только когда новый корабль уже куплен
     if (this.chapter > WARREN_LAST && (chapterDefOf(this.campaignReg, this.chapter) ? this.southPending() : this.cafe.bought && this.south < 2)) v.sg = 1;
     if (storyOfChapter(this.chapter)?.zone === WARREN_ZONE) {
@@ -1735,6 +1738,16 @@ export class KingdomRoom {
   /** Сообщение `ex` клиентам нужно (состояние экспедиции изменилось): забирается менеджером один раз. */
   cafe = new Cafe();
   south: 0 | 1 | 2 = 0;
+  invite = false;
+
+  /** Согласие на приглашение: дальше обычный переход сюжета. Прогресс не меняется. */
+  private acceptInvite(): UseResult {
+    if (!this.invite) return 'bad';
+    this.invite = false;
+    this.dirty = true;
+    this.exDirty = true;
+    return 'ok';
+  }
 
   /**
    * Корабль разбивался (или куплен новый), а на юг команда ещё не вышла: следующая территория после Варрена закрыта.
@@ -2211,6 +2224,15 @@ export class KingdomRoom {
     room.warren = Warren.restore(p.wp);
     room.cafe = Cafe.restore(p.cafe);
     room.south = p.so ?? 0;
+    // такие сохранения без ревизии наград: без согласия никуда не переносим; уже стоящих в норе возвращаем домой
+    room.invite = p.inv === 1 || (p.rv === undefined && p.chapter > ISLE.last && p.chapter <= WARREN_LAST);
+    if (room.invite) {
+      room.players.forEach((q, i) => {
+        if (interiorAt(q.x, q.y) !== WARREN_ZONE) return;
+        q.x = SPAWN.x + (i === 0 ? -26 : 26);
+        q.y = SPAWN.y;
+      });
+    }
     room.spotRand = rng(p.seed ^ 0x5eed ^ Math.round(room.totalMs));
     room.settleNodes(saved);
     return room;
@@ -2295,6 +2317,7 @@ export class KingdomRoom {
       wp: this.warren.serialize(),
       cafe: this.cafe.serialize(this.time),
       so: this.south || undefined,
+      inv: this.invite ? 1 : undefined,
       camps: this.camps.length ? this.camps.map((c) => [c.id, Math.round(c.x), Math.round(c.y), Math.round(c.fuel), c.lit ? 1 : 0, c.pot ? 1 : 0, c.cook ? c.cook.recipe : -1, c.cook ? Math.round(c.cook.ms) : 0, c.ready.join(''), c.cook ? c.cook.spent.join('') : '']) : undefined,
       fort: this.fort || undefined,
       beds: this.beds.some((b) => b.soil || b.c) ? this.beds.map((b) => [b.c, b.soil, Math.round(b.g), Math.max(0, Math.round(b.w - this.time))]) : undefined,
@@ -8872,6 +8895,7 @@ export class KingdomRoom {
   zoneAct(uid: string, op: unknown, arg?: unknown): UseResult {
     const p = this.players[this.slotOf(uid)];
     if (!p || !p.online || p.deadUntil > 0) return 'bad';
+    if (op === 'invite') return this.acceptInvite();
     if (op === 'enter') {
       const id = typeof arg === 'number' && Number.isInteger(arg) ? arg : -1;
       const def = INTERIORS[id];
@@ -9325,6 +9349,7 @@ export class KingdomRoom {
     const rule = storyOfChapter(this.chapter);
     // подглава ещё не открыта (нет в реестре): на её территорию никого не переносим
     if (!rule || !chapterDefOf(this.campaignReg, this.chapter)) return undefined;
+    if (this.invite && rule.zone === WARREN_ZONE) return undefined;
     if (rule.gate !== undefined && !this.ex.has(rule.gate)) return undefined;
     if (this.chapter > WARREN_LAST && this.southPending()) return undefined;
     return rule;

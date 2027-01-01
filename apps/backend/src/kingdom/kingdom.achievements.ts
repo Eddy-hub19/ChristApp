@@ -16,6 +16,10 @@ export const ACHIEVEMENTS = {
   outfoxed: 20,
   /** Побег из плена, ни разу не попавшись. */
   quietShadow: 50,
+  /** Лабиринт Варрена без единого неверного поворота. */
+  mazeMaster: 20,
+  /** Первое место в заячьих гонках. */
+  hareRacer: 30,
 } as const;
 
 export type AchievementId = keyof typeof ACHIEVEMENTS;

@@ -197,3 +197,38 @@ describe('релиз 1-13: подглавы 61+ закрыты', () => {
     expect(room.exView()?.sg).toBe(1); // клиент показывает «плывите домой», пока корабль не у причала
   });
 });
+
+describe('сохранения, прошедшие 50-ю подглаву до выпуска', () => {
+  const legacy = () => {
+    const room = new KingdomRoom(1);
+    room.chapter = 51;
+    room.addPlayer('a', 'A', 0);
+    const saved = room.serialize();
+    delete saved.rv;
+    return saved;
+  };
+  type Inner = { storyTarget(): unknown };
+
+  it('никуда не переносятся, пока не согласятся; ответ и прогресс переживают сохранение', () => {
+    const room = KingdomRoom.restore(legacy());
+    const inner = room as unknown as Inner;
+    expect([room.invite, room.chapter, inner.storyTarget()]).toEqual([true, 51, undefined]);
+    expect(room.exView()?.iv).toBe(1);
+    const again = KingdomRoom.restore(room.serialize());
+    expect(again.invite).toBe(true);
+    again.addPlayer('a', 'A', 0);
+    again.setOnline('a', true);
+    expect(again.zoneAct('a', 'invite')).toBe('ok');
+    expect((again as unknown as Inner).storyTarget()).toBeDefined();
+    expect(KingdomRoom.restore(again.serialize()).invite).toBe(false);
+  });
+
+  it('новые сохранения и ранние подглавы приглашения не получают', () => {
+    const fresh = new KingdomRoom(1);
+    fresh.chapter = 51;
+    expect(KingdomRoom.restore(fresh.serialize()).invite).toBe(false);
+    const early = legacy();
+    early.chapter = 45;
+    expect(KingdomRoom.restore(early).invite).toBe(false);
+  });
+});
