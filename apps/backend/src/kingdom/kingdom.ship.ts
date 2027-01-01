@@ -30,6 +30,8 @@ export interface PersistedShip {
   n?: PersistedNav;
   /** Шлюпка (открыта сюжетом). */
   g?: PersistedDinghy;
+  /** Водолазное снаряжение: [костюм 0/1, гарпунов, клад привязан 0/1]. */
+  k?: number[];
 }
 
 export interface PersistedDinghy {
@@ -96,6 +98,8 @@ export class ShipBuild {
   /** 0 на стапеле, 1 спускается, 2 на воде. */
   launch: 0 | 1 | 2 = 0;
   launchT = 0;
+  /** Водолазный костюм, запас гарпунов и канат на кладе. */
+  gear = { suit: false, spears: 0, hooked: false };
   readonly dinghy: DinghyBuild;
 
   constructor(private readonly host: ShipHost) {
@@ -120,6 +124,7 @@ export class ShipBuild {
       b.launchT = b.launch === 1 ? Math.min(SHIP.launchMs - 1, int(s.t, 1e9)) : 0;
     }
     if (b.launch === 2) b.dinghy.restore(s.g);
+    if (b.launch === 2 && Array.isArray(s.k)) b.gear = { suit: !!s.k[0], spears: int(s.k[1], 999), hooked: !!s.k[2] };
     return b;
   }
 
@@ -129,7 +134,7 @@ export class ShipBuild {
 
   serialize(): PersistedShip | undefined {
     if (!this.touched()) return undefined;
-    return { v: 2, s: this.stage || undefined, d: this.delivered.some((n) => n > 0) ? [...this.delivered] : undefined, l: this.launch || undefined, t: this.launch === 1 ? Math.round(this.launchT) : undefined, g: this.dinghy.serialize() };
+    return { v: 2, s: this.stage || undefined, d: this.delivered.some((n) => n > 0) ? [...this.delivered] : undefined, l: this.launch || undefined, t: this.launch === 1 ? Math.round(this.launchT) : undefined, g: this.dinghy.serialize(), k: this.gear.suit || this.gear.spears ? [this.gear.suit ? 1 : 0, this.gear.spears, this.gear.hooked ? 1 : 0] : undefined };
   }
 
   /** Строка для клиента: [этапов, 0, 0, спуск, прошло мс спуска, 0]. Сданное в этап идёт отдельным полем (`delivered`). */

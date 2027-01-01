@@ -98,6 +98,17 @@ export const ROUTE_ZONES = {
   chapter: 40,
 } as const;
 
+/** Водолазное снаряжение маршрута «Затонувший корабль»: из чего делается у верфи. Числа черновые, владельцем не утверждены. */
+export const DIVE_GEAR = {
+  suit: { l: 10, i: 8 },
+  spears: { w: 3, i: 3 },
+  spearsBatch: 10,
+  spearsMax: 200,
+  /** Лебёдка: прибавка за одно действие, не чаще `winchMs`. */
+  winchStep: 5,
+  winchMs: 300,
+} as const;
+
 export const SHIP = {
   /** Длина и ширина корпуса, ед. мира (ось корпуса - вдоль y, нос к морю). */
   len: 460,

@@ -60,6 +60,10 @@ export interface PersistedEx {
   rt?: number;
   /** Ход маршрута с затонувшим кораблём (см. `SQ`). */
   sq?: number;
+  /** Маршрут пиратов: шаг (`PQ`), исход (`PO`), сидят ли сейчас в плену. */
+  pq?: number;
+  po?: number;
+  cp?: number;
 }
 
 /** Что уходит клиенту (одинаково для обоих игроков). */
@@ -80,10 +84,17 @@ export interface ExView {
   /** Закреплённый маршрут и ход маршрута 0. */
   rt?: number;
   sq?: number;
+  pq?: number;
+  po?: number;
+  cp?: number;
 }
 
 /** Маршруты трёх берегов морской карты. */
 export const ROUTE = { wreck: 0, pirates: 1, rocks: 2 } as const;
+/** Шаги маршрута пиратов: перехват (катсцена), погоня, бой. Дальше - исход `PO`. */
+export const PQ = { spotted: 1, chase: 2, battle: 3 } as const;
+/** Чем кончилась встреча с пиратами: ушли домой, потопили, захватили корабль, сбежали из плена. */
+export const PO = { fled: 1, sunk: 2, captured: 3, escaped: 4 } as const;
 /** Этапы маршрута с затонувшим кораблём, по порядку. */
 export const SQ = { collision: 1, anchored: 2, rescued: 3, home: 4, equipped: 5, squid: 6, treasure: 7 } as const;
 
@@ -97,6 +108,7 @@ export class Expedition {
   /** Закреплённый маршрут или -1. */
   private rt = -1;
   private seq = 0;
+  private pirate = { q: 0, o: 0, c: false };
   /** Сцена отплытия: прошло мс или -1. */
   fin = -1;
   private ready = new Set<string>();
@@ -115,6 +127,11 @@ export class Expedition {
     if (e.dest < 0 && e.has(MS.site)) e.dest = BAY_SITE;
     e.rt = Number.isInteger(p.rt) && p.rt! >= 0 && p.rt! < PORT_SITES ? p.rt! : -1;
     e.seq = e.rt === ROUTE.wreck && Number.isInteger(p.sq) ? Math.max(0, Math.min(SQ.treasure, p.sq!)) : 0;
+    if (e.rt === ROUTE.pirates) {
+      const num = (v: unknown, max: number) => (Number.isInteger(v) ? Math.max(0, Math.min(max, v as number)) : 0);
+      const o = num(p.po, PO.escaped);
+      e.pirate = { q: num(p.pq, PQ.battle), o, c: !o && p.cp === 1 };
+    }
     // сцена, прерванная перезапуском, проигрывается заново, пока веха отплытия не поставлена
     e.fin = p.f !== undefined && !e.has(MS.voyage) && e.has(MS.gate) ? 0 : -1;
     return e;
@@ -126,7 +143,7 @@ export class Expedition {
 
   serialize(): PersistedEx | undefined {
     if (!this.touched()) return undefined;
-    return { ms: this.ms || undefined, m: this.mentions || undefined, h: this.hold.some((n) => n > 0) ? [...this.hold] : undefined, t: this.trial || undefined, f: this.fin >= 0 ? 1 : undefined, d: this.dest >= 0 ? this.dest : undefined, rt: this.route() >= 0 ? this.route() : undefined, sq: this.sq() || undefined };
+    return { ms: this.ms || undefined, m: this.mentions || undefined, h: this.hold.some((n) => n > 0) ? [...this.hold] : undefined, t: this.trial || undefined, f: this.fin >= 0 ? 1 : undefined, d: this.dest >= 0 ? this.dest : undefined, rt: this.route() >= 0 ? this.route() : undefined, sq: this.sq() || undefined, pq: this.pq() || undefined, po: this.po() || undefined, cp: this.captive() ? 1 : undefined };
   }
 
   view(): ExView {
@@ -141,6 +158,9 @@ export class Expedition {
     if (this.dest >= 0) v.d = this.dest;
     if (this.route() >= 0) v.rt = this.route();
     if (this.sq()) v.sq = this.sq();
+    if (this.pq()) v.pq = this.pq();
+    if (this.po()) v.po = this.po();
+    if (this.captive()) v.cp = 1;
     return v;
   }
 
@@ -165,10 +185,53 @@ export class Expedition {
 
   /**
    * Боковая ветка маршрута ещё не пройдена: шторм следующей главы не начинается, иначе он разобьёт корабль по дороге к ней.
-   * Пираты добавятся сюда вместе со своим признаком завершения.
    */
   stormHeld(): boolean {
-    return this.route() === ROUTE.wreck && this.seq < SQ.treasure;
+    return (this.route() === ROUTE.wreck && this.seq < SQ.treasure) || (this.route() === ROUTE.pirates && !this.pirate.o);
+  }
+
+  pq(): number {
+    return this.route() === ROUTE.pirates ? this.pirate.q : 0;
+  }
+
+  po(): number {
+    return this.route() === ROUTE.pirates ? this.pirate.o : 0;
+  }
+
+  captive(): boolean {
+    return this.route() === ROUTE.pirates && this.pirate.c;
+  }
+
+  /** Следующий шаг встречи с пиратами: по порядку, пока нет исхода. */
+  advancePq(n: number): boolean {
+    if (this.route() !== ROUTE.pirates || this.pirate.o || n !== this.pirate.q + 1 || n > PQ.battle) return false;
+    this.pirate.q = n;
+    this.host.touch();
+    return true;
+  }
+
+  /** Все игроки в плену (`true`) или снова в клетке уже никого (`false`). Только во время встречи, после перехвата. */
+  setCaptive(on: boolean): boolean {
+    if (this.route() !== ROUTE.pirates || this.pirate.o || !this.pirate.q || this.pirate.c === on) return false;
+    this.pirate.c = on;
+    this.host.touch();
+    return true;
+  }
+
+  /**
+   * Исход встречи, ставится один раз (`true` только тогда - на это вешаются награды). Из плена выход только побегом,
+   * побег без плена невозможен. Захват и потопление - только после боя.
+   */
+  finishPirates(o: number): boolean {
+    const p = this.pirate;
+    if (this.route() !== ROUTE.pirates || p.o || !p.q) return false;
+    if (p.c ? o !== PO.escaped : o === PO.escaped) return false;
+    if ((o === PO.sunk || o === PO.captured) && p.q < PQ.battle) return false;
+    if (o !== PO.fled && o !== PO.sunk && o !== PO.captured && o !== PO.escaped) return false;
+    p.o = o;
+    p.c = false;
+    this.host.touch();
+    return true;
   }
 
   /** Нужное количество в трюме. */

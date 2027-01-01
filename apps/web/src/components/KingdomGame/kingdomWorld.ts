@@ -297,6 +297,10 @@ export interface ExState {
   /** Закреплённый маршрут (0 кальмар, 1 пираты, 2 крушение) и этап маршрута 0 (1..7). */
   rt?: number;
   sq?: number;
+  /** Маршрут пиратов: шаг (1 перехват, 2 погоня, 3 бой), исход (1 ушли, 2 потопили, 3 захватили, 4 сбежали из плена), в плену. */
+  pq?: number;
+  po?: number;
+  cp?: number;
 }
 
 /** Разобранное состояние корабля на стапеле. `at` - локальное время получения. */
@@ -2872,6 +2876,9 @@ export class KingdomWorld {
       d: typeof m?.d === "number" && m.d >= 0 ? m.d : undefined,
       rt: typeof m?.rt === "number" && m.rt >= 0 ? m.rt : undefined,
       sq: typeof m?.sq === "number" && m.sq > 0 ? m.sq : undefined,
+      pq: typeof m?.pq === "number" && m.pq > 0 ? m.pq : undefined,
+      po: typeof m?.po === "number" && m.po > 0 ? m.po : undefined,
+      cp: m?.cp === 1 ? 1 : undefined,
     };
     this.finaleAt = this.ex.fn === undefined ? null : now - this.ex.fn;
     this.yard = parseYard(this.ex.y, now);

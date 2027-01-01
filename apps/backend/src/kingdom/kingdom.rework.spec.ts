@@ -1,7 +1,7 @@
 import { LATE_REWARDS, PRODUCTION_CAMPAIGN, bigRangeOf, noBackpayOf } from './kingdom.campaign';
 import { CHAPTER_REWARDS } from './economy/economy.defaults';
 import { MS } from './kingdom.block2';
-import { ROUTE, SQ } from './kingdom.expedition';
+import { PO, PQ, ROUTE, SQ } from './kingdom.expedition';
 import { KingdomRoom } from './kingdom.room';
 
 describe('переработка кампании: награды и большие главы', () => {
@@ -72,6 +72,25 @@ describe('глава 11: маршрут и ход спасения', () => {
     act(other, 'site', 2);
     act(other, 'plan');
     expect(other.ex.stormHeld()).toBe(false);
+  });
+
+  it('пираты: шаги по порядку, из плена только побег, исход ставится один раз и переживает сохранение', () => {
+    const room = ready();
+    act(room, 'site', 1);
+    act(room, 'plan');
+    expect(room.ex.stormHeld()).toBe(true);
+    expect(room.ex.finishPirates(PO.fled)).toBe(false);
+    expect(room.ex.advancePq(PQ.chase)).toBe(false);
+    room.ex.advancePq(PQ.spotted);
+    expect(room.ex.finishPirates(PO.captured)).toBe(false);
+    expect(room.ex.finishPirates(PO.escaped)).toBe(false);
+    room.ex.setCaptive(true);
+    expect(KingdomRoom.restore(room.serialize()).ex.captive()).toBe(true);
+    expect(room.ex.finishPirates(PO.fled)).toBe(false);
+    expect(room.ex.finishPirates(PO.escaped)).toBe(true);
+    expect(room.ex.finishPirates(PO.escaped)).toBe(false);
+    expect(room.ex.stormHeld()).toBe(false);
+    expect(KingdomRoom.restore(room.serialize()).ex.po()).toBe(PO.escaped);
   });
 
   it('старое сохранение с выбранным берегом без закреплённого маршрута идёт прежним путём', () => {
