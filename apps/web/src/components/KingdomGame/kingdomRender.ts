@@ -549,7 +549,7 @@ export class KingdomRenderer {
     const cafeMask = world.cafeMask();
     if (cafeMask & (1 << world.you)) {
       this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
-      drawCafe(this.ctx, this.W, this.H, { state: world.cafe, players: world.players.filter(Boolean), you: world.you, inside: cafeMask, serverNow: world.serverNow(clock), now: clock }, this.dpr);
+      drawCafe(this.ctx, this.W, this.H, { state: world.cafe, players: world.players.filter(Boolean), you: world.you, inside: cafeMask, solo: world.mode === "solo", now: clock }, this.dpr);
       return;
     }
     if (world.sea.inWater(world.you, clock)) {

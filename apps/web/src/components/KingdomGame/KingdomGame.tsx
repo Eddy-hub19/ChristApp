@@ -1192,6 +1192,7 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
         },
         onCampaign: applyCampaign,
         onExpedition: (m) => worldRef.current?.applyEx(m, performance.now()),
+        onCafe: (m) => worldRef.current?.applyCafe(m, performance.now()),
         onAchievement: (a) => {
           setAchNew((q) => [...q, a]);
           refreshWallet();
