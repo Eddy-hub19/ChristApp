@@ -246,5 +246,9 @@ describe('трофейный корабль', () => {
     expect(r.ship.trophy).toMatchObject({ home: true, towed: false });
     expect(r.shipCmd('a', 'trophy', 'tow')).toBe('bad');
     expect(restore(r.serialize()).ship.trophy!.home).toBe(true);
+    expect(r.achieved.fleet).toBeUndefined();
+    Object.assign(nav, { moored: true, docking: null });
+    r.step(DT);
+    expect(r.achieved.fleet).toEqual(['a']);
   });
 });

@@ -3332,6 +3332,8 @@ export class KingdomRoom {
       this.dirty = true;
       moved = true;
     }
+    // «Собственный флот»: трофей дома и наш корабль у причала
+    if (t.home && this.nav.atBerth()) this.achieve('fleet');
     for (const [slot, c] of this.trophyCrew) {
       const p = this.players[slot];
       if (!p) continue;
