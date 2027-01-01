@@ -15,6 +15,7 @@ import { DIVE, Rescue, screenDir } from './kingdom.rescue';
 import { SQUID, SquidFight } from './kingdom.squid';
 import { PIRATES, PirateFight, type PirateEvent } from './kingdom.pirates';
 import { RABBIT_SHIP } from './kingdom.block3';
+import { MAZE, Warren, WARREN_OPS, WARREN_POINTS, WARREN_ZONE, type PersistedWarren, type WarrenEvent, type WarrenOp } from './kingdom.warren';
 import { freshPrison, Prison, PRISON, PRISON_OPS, type PrisonEvent, type PrisonOp } from './kingdom.prison';
 import { ShipBuild, type PersistedShip, type ShipHost, type ShipResult } from './kingdom.ship';
 import { ShipNav, BERTH_H, BERTH_X, BERTH_Y, angDiff, type NavHost, type NavResult } from './kingdom.sail';
@@ -793,6 +794,7 @@ export interface PersistedRoom {
   bellLeft?: number;
   benches?: Bench[];
   swings?: Swing[];
+  wp?: PersistedWarren;
   winter?: PersistedWinter;
   camps?: (number | string)[][];
   beds?: [number, number, number, number][];
@@ -1693,12 +1695,13 @@ export class KingdomRoom {
   }
 
   /** Состояние главы 10 для клиентов: вехи экспедиции и верфь (строка верфи только когда она есть). */
-  exView(): ({ y?: number[]; sh?: number[]; sd?: number[]; dg?: number[]; gr?: number[]; pf?: number[]; tr?: number[]; sw?: 1 } & ReturnType<Expedition['view']>) | undefined {
+  exView(): ({ y?: number[]; sh?: number[]; sd?: number[]; dg?: number[]; gr?: number[]; pf?: number[]; tr?: number[]; sw?: 1; wp?: number[] } & ReturnType<Expedition['view']>) | undefined {
     const live = this.chapter >= 31 || this.ex.touched();
     if (!live) return undefined;
-    const v: { y?: number[]; sh?: number[]; sd?: number[]; dg?: number[]; gr?: number[]; pf?: number[]; tr?: number[]; sw?: 1 } & ReturnType<Expedition['view']> = this.ex.view();
+    const v: { y?: number[]; sh?: number[]; sd?: number[]; dg?: number[]; gr?: number[]; pf?: number[]; tr?: number[]; sw?: 1; wp?: number[] } & ReturnType<Expedition['view']> = this.ex.view();
     if (this.chapter >= 33 || this.yard.touched()) v.y = this.yard.row();
     if (this.ship.wrecked) v.sw = 1;
+    if (storyOfChapter(this.chapter)?.zone === WARREN_ZONE) v.wp = this.warren.row();
     if (this.chapter >= 35 || this.ship.touched()) v.sh = this.ship.launch === 2 ? [...this.ship.row(), ...this.nav.row()] : this.ship.row();
     if (v.sh && !this.ship.done()) v.sd = [...this.ship.delivered];
     const g = this.ship.dinghy;
@@ -2131,6 +2134,7 @@ export class KingdomRoom {
     }
     room.nextSwingId = Math.max(0, ...room.swings.map(b => b[0])) + 1;
     room.winter.load(p.winter);
+    room.warren = Warren.restore(p.wp);
     room.spotRand = rng(p.seed ^ 0x5eed ^ Math.round(room.totalMs));
     room.settleNodes(saved);
     return room;
@@ -2212,6 +2216,7 @@ export class KingdomRoom {
       benches: this.benches.length ? this.benches.map(b => b.slice() as Bench) : undefined,
       swings: this.swings.length ? this.swings.map(b => b.slice() as Swing) : undefined,
       winter: this.winter.serialize(),
+      wp: this.warren.serialize(),
       camps: this.camps.length ? this.camps.map((c) => [c.id, Math.round(c.x), Math.round(c.y), Math.round(c.fuel), c.lit ? 1 : 0, c.pot ? 1 : 0, c.cook ? c.cook.recipe : -1, c.cook ? Math.round(c.cook.ms) : 0, c.ready.join(''), c.cook ? c.cook.spent.join('') : '']) : undefined,
       fort: this.fort || undefined,
       beds: this.beds.some((b) => b.soil || b.c) ? this.beds.map((b) => [b.c, b.soil, Math.round(b.g), Math.max(0, Math.round(b.w - this.time))]) : undefined,
@@ -2633,6 +2638,8 @@ export class KingdomRoom {
       this.rescueOffline(this.slotIndex(p));
       this.squid?.leave(this.slotIndex(p));
       this.pirates?.boarders.delete(this.slotIndex(p));
+      if (this.warren.maze.has(this.slotIndex(p))) [p.x, p.y] = MAZE.back;
+      this.warren.drop(this.slotIndex(p));
       this.trophyLeave(this.slotIndex(p));
       if (this.nav.helm === this.slotIndex(p)) this.releaseHelm();
       p.guard = false;
@@ -2945,6 +2952,7 @@ export class KingdomRoom {
     }
     // здоровье не восстанавливается само: только едой (плоды, еда, хлеб) или отдыхом в доме за еду со склада
     if (this.prison) return; // в плену: позиции ведёт `stepPrison`
+    if (this.warren.maze.has(this.slotIndex(p))) return this.stepMaze(p, dt, T); // в лабиринте своя карта
     if (this.rabbit.aboard.has(this.slotIndex(p))) return; // на плоту: ведёт `stepFerry`
     if (this.trophyCrew.has(this.slotIndex(p))) return; // на трофее: ведёт `stepTrophy`
     if (p.boat) {
@@ -3074,6 +3082,7 @@ export class KingdomRoom {
     this.stepRoute(dt, T);
     this.stepTrophy(dt, T);
     this.stepPrison(dt, T);
+    for (const p of this.players) if (this.warren.walk(this.slotIndex(p), p.x, p.y)) this.exDirty = true;
     // пока идёт маршрут с затонувшим кораблём, шторм главы не начинается
     const q = this.ex.sq();
     if ((q < SQ.collision || q >= SQ.treasure) && !(this.ex.route() === ROUTE.pirates && !this.ex.po())) this.stepStorm(dt);
@@ -8801,6 +8810,7 @@ export class KingdomRoom {
       if (id === TEMPLE_ZONE) this.fireStory(11);
       return 'ok';
     }
+    if (op === 'warren') return this.warrenCmd(p, arg);
     const zone = interiorAt(p.x, p.y);
     if (zone < 0) return 'far';
     const def = INTERIORS[zone];
@@ -8828,6 +8838,8 @@ export class KingdomRoom {
       if (!this.zoneOpen(zone, pt.section)) return 'locked';
       if (Math.hypot(p.x - pt.x, p.y - pt.y) > pt.r + def.reach) return 'far';
       if ((this.zones[zone][1] >> id) & 1) return 'ok';
+      // брама и лабиринт отмечаются своими головоломками, осмотром их не пройти
+      if (zone === WARREN_ZONE && WARREN_POINTS.includes(id)) return 'locked';
       const rule = storyOfZone(zone);
       if (rule) {
         const gate = this.inspectStory(rule, id);
@@ -8860,6 +8872,59 @@ export class KingdomRoom {
       return 'ok';
     }
     return 'bad';
+  }
+
+  /** Головоломки Варрена (kingdom.warren.ts). */
+  warren = new Warren();
+
+  private warrenCmd(p: Player, what: unknown): UseResult {
+    const slot = this.slotIndex(p);
+    if (!WARREN_OPS.includes(what as WarrenOp) || !storyOfChapter(this.chapter) || storyOfChapter(this.chapter)!.zone !== WARREN_ZONE) return 'bad';
+    const inside = this.warren.maze.has(slot);
+    if (!inside && interiorAt(p.x, p.y) !== WARREN_ZONE) return 'far';
+    const def = INTERIORS[WARREN_ZONE];
+    const map = def.points[3];
+    if (what === 'enter' && !this.zoneOpen(WARREN_ZONE, map.section)) return 'locked';
+    const res = this.warren.command(slot, what as WarrenOp, p.x, p.y, this.zoneSeen(WARREN_ZONE, 0), this.zoneSeen(WARREN_ZONE, 5), [map.x, map.y, map.r + def.reach]);
+    if (res.r !== 'ok') return res.r;
+    this.warrenOut(res.events);
+    return 'ok';
+  }
+
+  private warrenOut(events: readonly WarrenEvent[]) {
+    for (const e of events) {
+      if (e.k === 'point') {
+        if (!this.zoneSeen(WARREN_ZONE, e.id)) this.completePoint(WARREN_ZONE, e.id);
+        continue;
+      }
+      const p = this.players[e.slot];
+      if (!p) continue;
+      this.standUp(p);
+      p.x = e.x;
+      p.y = e.y;
+      p.pw = 0;
+      this.emit('we', e.slot, e.inside ? 1 : 0);
+    }
+    this.dirty = true;
+    this.exDirty = true;
+    this.posDirty = true;
+  }
+
+  private stepMaze(p: Player, dt: number, T: number) {
+    const c = this.warren.maze.get(this.slotIndex(p))!;
+    if (p.pw <= 0 || T < p.stunUntil) return;
+    const before = this.warren.pieces * 8 + this.warren.switches;
+    const events = this.warren.step(this.slotIndex(p), p.ang, KINGDOM.player.speed * p.speedMul * p.pw * (dt / 1000));
+    if (this.warren.maze.has(this.slotIndex(p))) {
+      p.x = MAZE.origin.x + c.x;
+      p.y = MAZE.origin.y + c.y;
+    }
+    this.posDirty = true;
+    if (events.length) this.warrenOut(events);
+    else if (before !== this.warren.pieces * 8 + this.warren.switches) {
+      this.dirty = true;
+      this.exDirty = true;
+    }
   }
 
   private work = new Map<string, { zone: number; id: number; done: number }>();
@@ -8974,7 +9039,7 @@ export class KingdomRoom {
   private onExpedition(): boolean {
     const zone = storyOfChapter(this.chapter)?.zone;
     const online = this.players.filter((p) => p.online);
-    return zone !== undefined && online.length > 0 && online.every((p) => interiorAt(p.x, p.y) === zone);
+    return zone !== undefined && online.length > 0 && online.every((p) => interiorAt(p.x, p.y) === zone || this.warren.maze.has(this.slotIndex(p)));
   }
 
   /** Зона, в которой идёт бой по волнам (-1 - боя нет): незаконченный бой не сохраняется пройденным. */
@@ -9069,6 +9134,7 @@ export class KingdomRoom {
     this.stepFerry(target, T);
     for (const p of this.players) {
       if (!p.online || p.deadUntil > 0) continue;
+      if (this.warren.maze.has(this.slotIndex(p))) continue;
       const z = interiorAt(p.x, p.y);
       // с острова потерпевших в Варрен только на кроличьем корабле (stepFerry)
       if (target && z !== target.zone) {
@@ -12079,6 +12145,7 @@ export class KingdomRoom {
     const { boss: _boss, ...zero } = ZERO_STATS;
     this.stats = { ...this.stats, ...zero, ...(usable ? c.st : {}) };
     this.ex.ms = c.ms;
+    this.warren = new Warren();
     // перезапуск вернул главы до крушения: корабль снова цел
     if (!this.ex.has(ISLE.storm)) this.ship.wrecked = false;
     this.ex.mentions = c.m;

@@ -3,6 +3,7 @@ import { BLOCK4_CHAPTERS } from './kingdom.block4';
 import { BLOCK5_CHAPTERS } from './kingdom.block5';
 import { INTERIORS, ISLE, KINGDOM, TEMPLE_ZONE, type ChapterDef } from './kingdom.config';
 import { interiorAt } from './kingdom.interior';
+import { WARREN_POINTS, WARREN_ZONE } from './kingdom.warren';
 import { PRODUCTION_CAMPAIGN } from './kingdom.campaign';
 import { KingdomRoom, RES_TAKEN } from './kingdom.room';
 import { storyOfZone } from './kingdom.story';
@@ -26,6 +27,11 @@ const put = (room: KingdomRoom, uid: string, pos: { x: number; y: number }) => O
 /** Осмотреть точку игроком `a`; охрана точки - волны противников, которые здесь считаются побеждёнными. */
 function inspect(room: KingdomRoom, zone: number, id: number) {
   const pt = INTERIORS[zone].points[id];
+  // брама и лабиринт Варрена проверяются в kingdom.warren.spec: здесь головоломка считается решённой
+  if (zone === WARREN_ZONE && WARREN_POINTS.includes(id)) {
+    room['completePoint'](zone, id);
+    return 'ok';
+  }
   let res = 'guard';
   for (let i = 0; i < 40 && res === 'guard'; i++) {
     put(room, 'a', pt);
