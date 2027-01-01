@@ -488,6 +488,8 @@ export class CampaignWorldRenderer {
   /** Открытое море: наш построенный корабль на пути от бухты к острову кораблекрушения. */
   private drawOpenSea(cam: Camera, end: number, cur: number) {
     if (end < NEW_FROM || cur < NEW_FROM) return;
+    // после крушения (главы острова) корабля в море нет
+    if (cur > ISLE.first && cur <= ISLE.last) return;
     const q = iso(OPEN_SEA[0], OPEN_SEA[1]);
     const z = cam.z;
     const X = q.x * z + cam.x;

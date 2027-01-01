@@ -4,7 +4,7 @@
  */
 import { drawSheep } from "../tutorial/intro/cinematic/crew";
 import { clamp01, glow, mix, smooth, TAU } from "../tutorial/intro/cinematic/iso";
-import { drawHull, fade, reef, sky, splash, waves } from "./seaScenes";
+import { cabinBoy, drawHull, fade, reef, sky, splash, waves } from "./seaScenes";
 
 export const WRECK_S = 12;
 const HIT = 3.2;
@@ -24,6 +24,22 @@ function plank(c: CanvasRenderingContext2D, x: number, y: number, len: number, a
   c.fillStyle = "#b7854c";
   c.fillRect(-len / 2, -4 * u, len, 3 * u);
   c.restore();
+}
+
+/** Боцман - та же овечка, что в экипаже: тёмно-синяя фуражка с якорем. */
+function bosun(c: CanvasRenderingContext2D, x: number, ground: number, r: number, time: number, dpr: number) {
+  drawSheep(c, 0, x, ground, r, Math.PI / 2, { time, wow: 1, dpr });
+  const top = ground - r * 1.62;
+  c.fillStyle = "#23395d";
+  c.beginPath();
+  c.ellipse(x, top, r * 0.62, r * 0.4, 0, Math.PI, TAU);
+  c.fill();
+  c.fillStyle = "#141f33";
+  c.fillRect(x - r * 0.62, top - r * 0.06, r * 1.24, r * 0.15);
+  c.fillStyle = "#e8c35a";
+  c.beginPath();
+  c.arc(x, top - r * 0.2, r * 0.09, 0, TAU);
+  c.fill();
 }
 
 function bolt(c: CanvasRenderingContext2D, x: number, h: number, u: number, seed: number) {
@@ -93,6 +109,16 @@ function storm(c: CanvasRenderingContext2D, w: number, h: number, u: number, t: 
       waves(c, w, y + 8 * u, h, 8 * u, t * 2.4 + i, "rgba(36,90,112,0.55)");
     });
   }
+  // боцман и юнга держатся за обломок: их уносит в другую сторону - найдутся уже на острове
+  if (t >= HIT + 0.8) {
+    const k = smooth(HIT + 0.8, SHORE, t);
+    const x = mix(rx - 90 * u, w * 0.96, k);
+    const y = ry + mix(30, -40, k) * u + Math.sin(t * 4) * 8 * u * calm;
+    const s = 1 - k * 0.4;
+    plank(c, x, y + 12 * u * s, 92 * u * s, Math.sin(t * 2) * 0.1, u * 1.6 * s);
+    bosun(c, x - 20 * u * s, y + 16 * u * s, 18 * u * s, t, dpr);
+    cabinBoy(c, x + 22 * u * s, y + 16 * u * s, 15 * u * s, t + 1, dpr);
+  }
   waves(c, w, h * 0.9, h, 20 * u, t * 2.8, "#1a4558");
   // косой дождь
   c.strokeStyle = "rgba(205,228,255,0.4)";
@@ -108,12 +134,53 @@ function storm(c: CanvasRenderingContext2D, w: number, h: number, u: number, t: 
   c.restore();
 }
 
+/** Обломки «Горизонта» на мели - те самые, что стоят потом на берегу острова. */
+function wreckedHull(c: CanvasRenderingContext2D, x: number, y: number, u: number) {
+  c.save();
+  c.translate(x, y);
+  c.rotate(-0.16);
+  c.fillStyle = "#4a3322";
+  c.beginPath();
+  c.moveTo(-120 * u, -44 * u);
+  c.quadraticCurveTo(-90 * u, 16 * u, 10 * u, 14 * u);
+  c.lineTo(52 * u, -8 * u);
+  c.lineTo(30 * u, -22 * u);
+  c.lineTo(46 * u, -46 * u);
+  c.lineTo(12 * u, -38 * u);
+  c.closePath();
+  c.fill();
+  c.strokeStyle = "#6e4c2c";
+  c.lineWidth = 3 * u;
+  for (let i = 0; i < 3; i++) {
+    c.beginPath();
+    c.moveTo((-112 + i * 10) * u, (-36 + i * 15) * u);
+    c.lineTo((30 + i * 4) * u, (-30 + i * 14) * u);
+    c.stroke();
+  }
+  c.lineWidth = 8 * u;
+  c.beginPath();
+  c.moveTo(-40 * u, -38 * u);
+  c.lineTo(-70 * u, -150 * u);
+  c.stroke();
+  c.fillStyle = "#e6dcc0";
+  c.beginPath();
+  c.moveTo(-68 * u, -142 * u);
+  c.lineTo(-22 * u, -132 * u);
+  c.lineTo(-40 * u, -118 * u);
+  c.lineTo(-26 * u, -100 * u);
+  c.lineTo(-57 * u, -102 * u);
+  c.fill();
+  c.restore();
+}
+
 /** Утро на берегу: прибой, обломки, овечки приходят в себя и встают. */
 function shore(c: CanvasRenderingContext2D, w: number, h: number, u: number, t: number, calm: number, crew: readonly number[], dpr: number) {
   const horizon = h * 0.38;
-  sky(c, w, horizon, 0);
-  glow(c, w * 0.78, horizon - 40 * u, 200 * u, "255,214,130", 0.55);
-  waves(c, w, horizon, h, 4 * u, t * 0.5, "#3b8aa3");
+  sky(c, w, horizon, 1);
+  glow(c, w * 0.78, horizon - 30 * u, 180 * u, "255,214,150", 0.25 * smooth(0, 4, t));
+  waves(c, w, horizon, h, 8 * u, t * 0.9, "#2b4a5c");
+  wreckedHull(c, w * 0.3, horizon + 74 * u, u);
+  waves(c, w, horizon + 84 * u, h, 7 * u, t * 1.1, "#27566a");
   const beach = h * 0.62;
   c.fillStyle = "#e2c98b";
   c.beginPath();

@@ -2946,6 +2946,11 @@ export class KingdomWorld {
     return this.off === null ? -1 : this.hasMs(ISLE.storm) ? 1 : 0;
   }
 
+  /** «Горизонт» разбит и королевство ещё на острове: у причала и в море его показывать нельзя. */
+  get shipLost(): boolean {
+    return this.chapter >= ISLE.first && this.chapter <= ISLE.last && this.hasMs(ISLE.storm);
+  }
+
   get captive(): number {
     return this.off === null ? -1 : (this.ex.cp ?? 0);
   }

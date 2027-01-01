@@ -787,7 +787,7 @@ export class KingdomRenderer {
     if (building || dinghyBuilding) drawShipSite(c, this.pointer, this.zoom, now);
     if (dinghyBuilding) this.add(DINGHY_BUILD.x + DINGHY_BUILD.y + DINGHY_BUILD.len, 51, 0, null);
     // построенная шлюпка висит на балках у борта, обращённого к зрителю; поднятая только что - ещё ползёт вверх
-    if (world.ship.launch === 2 && world.dinghy.open && !dinghyBuilding && !world.boatById(DINGHY.id)) {
+    if (world.ship.launch === 2 && world.dinghy.open && !world.shipLost && !dinghyBuilding && !world.boatById(DINGHY.id)) {
       const [lx, ly] = this.dinghySpot(world, this.nearSide(world));
       this.add(lx + ly, 52, this.nearSide(world), null);
     }
@@ -3126,7 +3126,8 @@ export class KingdomRenderer {
 
   /** Кадр корабля: поза из хода (на воде) или стапель/спуск; точки следа; освобождение при смене вида. */
   private prepShip(world: KingdomWorld, now: number): void {
-    let P = shipPlace(world.ship, now);
+    // разбитый корабль не «вернулся домой»: пока идут главы острова, его нигде нет
+    let P = world.shipLost ? null : shipPlace(world.ship, now);
     const F = this.shipF;
     const nav = world.ship.nav;
     if (P && world.ship.launch === 2) {
