@@ -1,5 +1,5 @@
-import { BIGPIER_SITE, KINGDOM, SHIPSTORE_SITE, SHIPYARD_SITE, SITES } from './kingdom.config';
-import { DINGHY, MS, ROUTE_ZONES, SHIP, SHIP_CODES } from './kingdom.block2';
+import { BAY, BIGPIER_SITE, KINGDOM, SHIPSTORE_SITE, SHIPYARD_SITE, SITES } from './kingdom.config';
+import { DINGHY, MS, ROUTE_ZONES, SHIP, SHIP_CODES, TROPHY } from './kingdom.block2';
 import { PRODUCTION_CAMPAIGN } from './kingdom.campaign';
 import { PO, PQ, ROUTE } from './kingdom.expedition';
 import { PIRATES } from './kingdom.pirates';
@@ -191,5 +191,64 @@ describe('пираты: абордаж и плен', () => {
     r.setOnline('a', false);
     r.step(DT);
     expect(r.ex.captive()).toBe(true);
+  });
+});
+
+describe('трофейный корабль', () => {
+  const captured = (mode: 'solo' | 'coop') => {
+    const r = atSea(mode);
+    const nav = (r as unknown as Any).nav;
+    Object.assign(r.ex as unknown as { pirate: unknown }, { pirate: { q: PQ.battle, o: PO.captured, c: false } });
+    r.ship.trophy = { x: nav.x + 200, y: nav.y, h: 0, towed: false, home: false };
+    r.step(DT);
+    return r;
+  };
+
+  it('в паре: второй переходит на трофей, берёт штурвал и ведёт его отдельно от нашего корабля', () => {
+    const r = captured('coop');
+    const nav = (r as unknown as Any).nav;
+    const b = r.players[1];
+    expect(r.shipCmd('b', 'trophy', 'man')).toBe('ok');
+    expect(r.shipCmd('b', 'anchor')).toBe('busy');
+    const c = r.trophyCrew.get(1)!;
+    Object.assign(c, { v: SHIP.nav.helm.v, u: SHIP.nav.helm.u });
+    expect(r.shipCmd('b', 'trophy', 'helm')).toBe('ok');
+    expect(r.shipCmd('b', 'trophy', 'anchor')).toBe('ok');
+    expect(r.shipCmd('b', 'trophy', 'sail')).toBe('ok');
+    const t0 = { x: r.ship.trophy!.x, y: r.ship.trophy!.y };
+    const main = { x: nav.x, y: nav.y };
+    run(r, 8000);
+    expect(Math.hypot(r.ship.trophy!.x - t0.x, r.ship.trophy!.y - t0.y)).toBeGreaterThan(40);
+    expect([nav.x, nav.y]).toEqual([main.x, main.y]);
+    expect(Math.hypot(b.x - r.ship.trophy!.x, b.y - r.ship.trophy!.y)).toBeLessThan(SHIP.len);
+    r.setOnline('b', false);
+    expect(r.trophyCrew.size).toBe(0);
+  });
+
+  it('в одиночку: буксир тянет за кормой, ход тяжелее, канат переживает перезапуск, в бухте трофей дома', () => {
+    const r = captured('solo');
+    const nav = (r as unknown as Any).nav;
+    expect(r.shipCmd('a', 'trophy', 'tow')).toBe('ok');
+    Object.assign(nav, { sailWant: false, sailK: 0 });
+    expect(restore(r.serialize()).ship.trophy!.towed).toBe(true);
+    const x0 = r.ship.trophy!.x;
+    for (let i = 0; i < 400; i++) {
+      nav.x = (nav.x as number) + 3;
+      r.step(DT);
+    }
+    expect(r.ship.trophy!.x).toBeGreaterThan(x0);
+    expect(Math.hypot(r.ship.trophy!.x - nav.x, r.ship.trophy!.y - nav.y)).toBeLessThan(SHIP.len + TROPHY.rope + 200);
+    nav.v = SHIP.nav.vMax;
+    r.step(DT);
+    expect(nav.v as number).toBeLessThanOrEqual(SHIP.nav.vMax * TROPHY.towSpeed);
+    Object.assign(r.ship.trophy!, { x: BAY.basin.x0 + 200, y: BAY.basin.y0 + 300 });
+    r.step(DT);
+    expect(r.ship.trophy).toMatchObject({ home: true, towed: false });
+    expect(r.shipCmd('a', 'trophy', 'tow')).toBe('bad');
+    expect(restore(r.serialize()).ship.trophy!.home).toBe(true);
+    expect(r.achieved.fleet).toBeUndefined();
+    Object.assign(nav, { moored: true, docking: null });
+    r.step(DT);
+    expect(r.achieved.fleet).toEqual(['a']);
   });
 });

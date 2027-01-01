@@ -17,7 +17,7 @@ import { PIRATES, PirateFight, type PirateEvent } from './kingdom.pirates';
 import { ShipBuild, type PersistedShip, type ShipHost, type ShipResult } from './kingdom.ship';
 import { ShipNav, BERTH_H, BERTH_X, BERTH_Y, angDiff, type NavHost, type NavResult } from './kingdom.sail';
 import { Shipyard, type PersistedYard, type YardHost, type YardResult } from './kingdom.yard';
-import { DINGHY, DIVE_GEAR, ROUTE_ZONES, SHIP, SHIP_CODES, SHIPWRIGHT_JOB } from './kingdom.block2';
+import { DINGHY, DIVE_GEAR, ROUTE_ZONES, SHIP, TROPHY, SHIP_CODES, SHIPWRIGHT_JOB } from './kingdom.block2';
 import { Passage, Storm, STORM } from './kingdom.storm';
 import { isAchievement, type AchievementId } from './kingdom.achievements';
 import { PRODUCTION_CAMPAIGN, availableEnd, bigRangeOf, blockOf, campaignView, chapterDefOf, endForSaved, publishedEnd, reachedUnpublished, noBackpayOf, REWARD_REVISION, type CampaignRegistry, type CampaignView } from './kingdom.campaign';
@@ -1696,8 +1696,7 @@ export class KingdomRoom {
     if (g.open) v.dg = [g.stage, this.dinghyBoat() ? 1 : 0, ...g.delivered];
     if (this.ex.sq() >= SQ.home) v.gr = [this.ship.gear.suit ? 1 : 0, this.ship.gear.spears, this.ship.gear.hooked ? 1 : 0];
     if (this.ex.route() === ROUTE.pirates) v.pf = [this.ship.gear.flames];
-    const t = this.ship.trophy;
-    if (t) v.tr = [Math.round(t.x), Math.round(t.y), Math.round(t.h * 1000)];
+    if (this.ship.trophy) v.tr = this.trophyRow();
     return v;
   }
 
@@ -2625,6 +2624,7 @@ export class KingdomRoom {
       this.rescueOffline(this.slotIndex(p));
       this.squid?.leave(this.slotIndex(p));
       this.pirates?.boarders.delete(this.slotIndex(p));
+      this.trophyLeave(this.slotIndex(p));
       if (this.nav.helm === this.slotIndex(p)) this.releaseHelm();
       p.guard = false;
       if (p.sit < 0) this.standUp(p);
@@ -2642,6 +2642,7 @@ export class KingdomRoom {
       // вернулся в воду рядом с лодкой (рестарт сервера в плавании): садится обратно, иначе его вытянет на берег
       const near = this.boats.filter((b) => this.crewOf(b).length < 2 && Math.hypot(b.x - p.x, b.y - p.y) <= BOAT.boardRange * 1.5).sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0];
       if (near) this.seat(p, near);
+      else if (this.ship.trophy && !this.ship.trophy.home && Math.hypot(p.x - this.ship.trophy.x, p.y - this.ship.trophy.y) <= SHIP.len) this.boardTrophy(p, this.slotIndex(p));
       else if (this.dinghyBoat() && !this.nav.atBerth() && this.seaClear(p.x, p.y)) this.toDeck(p, this.dinghySide(this.dinghyBoat()!));
     }
     this.posDirty = true;
@@ -2934,6 +2935,7 @@ export class KingdomRoom {
       return;
     }
     // здоровье не восстанавливается само: только едой (плоды, еда, хлеб) или отдыхом в доме за еду со склада
+    if (this.trophyCrew.has(this.slotIndex(p))) return; // на трофее: ведёт `stepTrophy`
     if (p.boat) {
       if (!this.squid?.divers.has(this.slotIndex(p)) && !this.pirates?.boarders.has(this.slotIndex(p))) this.stepAboard(p, dt, T);
       return;
@@ -3059,6 +3061,7 @@ export class KingdomRoom {
     this.navLive = active || wasActive;
     if (this.chapter >= 38) this.ex.onShip(this.nav.x, this.nav.y, this.nav.moored, this.nav.docking);
     this.stepRoute(dt, T);
+    this.stepTrophy(dt, T);
     // пока идёт маршрут с затонувшим кораблём, шторм главы не начинается
     const q = this.ex.sq();
     if ((q < SQ.collision || q >= SQ.treasure) && !(this.ex.route() === ROUTE.pirates && !this.ex.po())) this.stepStorm(dt);
@@ -3236,6 +3239,191 @@ export class KingdomRoom {
     return 'ok';
   }
 
+  /** Свой ход захваченного корабля (когда он не на буксире) и кто на нём: слот -> место на палубе. */
+  private trophyNav: ShipNav | null = null;
+  readonly trophyCrew = new Map<number, { v: number; u: number }>();
+  private trophyAt = 0;
+
+  private trophyShip(): ShipNav {
+    const t = this.ship.trophy!;
+    if (!this.trophyNav) {
+      const n = new ShipNav(this.navHost());
+      Object.assign(n, { x: t.x, y: t.y, h: t.h, moored: false, sailWant: false, sailK: 0, gwWant: false, gwK: 0, anchorWant: true, anchorK: 1 });
+      this.trophyNav = n;
+    }
+    return this.trophyNav;
+  }
+
+  /** [x, y, курс*1000, на буксире, дома, рулевой+1, якорь %, паруса %, ход*10, (слот, v, u)...]. */
+  private trophyRow(): number[] {
+    const t = this.ship.trophy!;
+    const n = this.trophyShip();
+    const out = [Math.round(t.x), Math.round(t.y), Math.round(t.h * 1000), t.towed ? 1 : 0, t.home ? 1 : 0, n.helm + 1, Math.round(n.anchorK * 100), Math.round(n.sailK * 100), Math.round(n.v * 10)];
+    for (const [slot, c] of this.trophyCrew) out.push(slot, Math.round(c.v), Math.round(c.u));
+    return out;
+  }
+
+  private boardTrophy(p: Player, slot: number) {
+    if (this.nav.helm === slot) this.releaseHelm();
+    p.boat = 0;
+    p.boatId = 0;
+    p.deck = false;
+    p.pw = 0;
+    this.trophyCrew.set(slot, { v: this.trophyCrew.size ? -36 : 36, u: 200 });
+    this.posDirty = true;
+  }
+
+  private trophyLeave(slot: number) {
+    this.trophyCrew.delete(slot);
+    if (this.trophyNav?.helm === slot) {
+      this.trophyNav.helm = -1;
+      this.trophyNav.setRudder(0);
+      this.trophyNav.setThrust(0);
+    }
+  }
+
+  private stepTrophy(dt: number, T: number) {
+    const t = this.ship.trophy;
+    if (!t) {
+      this.trophyNav = null;
+      this.trophyCrew.clear();
+      return;
+    }
+    const n = this.trophyShip();
+    let moved = false;
+    if (t.towed) {
+      // на канате: нос трофея тянется за нашей кормой, ход нашего корабля тяжелее
+      const D = SHIP.nav;
+      this.nav.v = Math.min(this.nav.v, D.vMax * TROPHY.towSpeed);
+      const [sx, sy] = deckToWorld(this.nav.x, this.nav.y, this.nav.h, 0, 0);
+      // (x, y) трофея - середина корпуса: от нашей кормы до неё канат и половина длины
+      const reach = SHIP.len / 2 + TROPHY.rope;
+      const d = Math.hypot(sx - t.x, sy - t.y);
+      if (d > reach) {
+        t.h = Math.atan2(sy - t.y, sx - t.x);
+        const st = Math.min(d - reach, (D.vMax * dt) / 1000);
+        t.x += Math.cos(t.h) * st;
+        t.y += Math.sin(t.h) * st;
+        Object.assign(n, { x: t.x, y: t.y, h: t.h, v: 0 });
+        moved = true;
+      }
+    } else if (!t.home) {
+      const hp = n.helm >= 0 ? this.players[n.helm] : undefined;
+      if (n.helm >= 0 && (!hp?.online || hp.deadUntil > 0 || !this.trophyCrew.has(n.helm))) this.trophyLeave(n.helm);
+      const pilot = n.helm >= 0 ? this.players[n.helm] : undefined;
+      const push = !!pilot && pilot.pw > 0 && T >= pilot.stunUntil;
+      n.setRudder(push ? Math.max(-1, Math.min(1, angDiff(pilot!.ang, n.h) / 0.5)) : 0);
+      if (!this.trophyCrew.size && n.sailWant) n.setSail(false);
+      const wasActive = n.active();
+      n.step(dt);
+      moved = wasActive || n.active();
+      t.x = n.x;
+      t.y = n.y;
+      t.h = n.h;
+    }
+    // дошёл до бухты (своим ходом или на буксире) - трофей дома
+    if (!t.home && this.chapter >= BAY.chapter && insideRects(t.x, t.y, [BAY.basin])) {
+      t.home = true;
+      t.towed = false;
+      n.setSail(false);
+      n.v = 0;
+      n.helm = -1;
+      this.emit('Jh', this.nav.atBerth() ? 1 : 0);
+      this.dirty = true;
+      moved = true;
+    }
+    // «Собственный флот»: трофей дома и наш корабль у причала
+    if (t.home && this.nav.atBerth()) this.achieve('fleet');
+    for (const [slot, c] of this.trophyCrew) {
+      const p = this.players[slot];
+      if (!p) continue;
+      if (n.helm !== slot && p.pw > 0 && T >= p.stunUntil) {
+        const rel = angDiff(p.ang, t.h);
+        const sp = KINGDOM.player.speed * p.speedMul * p.pw * (dt / 1000);
+        [c.v, c.u] = moveWithin(shipDeckLocal(), c.v, c.u, c.v - Math.sin(rel) * sp, c.u + Math.cos(rel) * sp);
+        moved = true;
+      }
+      [p.x, p.y] = deckToWorld(t.x, t.y, t.h, c.v, c.u);
+    }
+    this.trophyAt += dt;
+    if (moved && this.trophyAt >= 100) {
+      this.trophyAt = 0;
+      this.posDirty = true;
+      this.emit('Jn', ...this.trophyRow());
+    }
+  }
+
+  /** `man`/`leave` перейти на трофей и обратно, `helm`/`unhelm`/`sail`/`anchor` на нём, `tow`/`untow` буксир с нашей палубы. */
+  private trophyCmd(p: Player, slot: number, what: unknown): UseResult {
+    const t = this.ship.trophy;
+    if (!t) return 'none';
+    const n = this.trophyShip();
+    const boat = this.boatOf(p);
+    const dinghy = this.dinghyBoat();
+    const near = Math.hypot(this.nav.x - t.x, this.nav.y - t.y);
+    const aboard = this.trophyCrew.has(slot);
+    const done = (): UseResult => {
+      this.dirty = true;
+      this.exDirty = true;
+      this.posDirty = true;
+      return 'ok';
+    };
+    if (what === 'tow' || what === 'untow') {
+      if (!p.deck) return 'far';
+      if (what === 'untow') {
+        if (!t.towed) return 'bad';
+        t.towed = false;
+        return done();
+      }
+      if (t.towed || t.home) return 'bad';
+      if (near > TROPHY.towRange) return 'far';
+      if (n.helm >= 0) return 'busy';
+      t.towed = true;
+      n.setSail(false);
+      return done();
+    }
+    if (what === 'man') {
+      if (aboard) return 'bad';
+      const fromBoat = !!boat && boat.id === DINGHY.id && Math.hypot(boat.x - t.x, boat.y - t.y) <= TROPHY.boat;
+      const fromDeck = !boat && !!this.deckPos(p) && near <= TROPHY.cross;
+      if (!fromBoat && !fromDeck) return 'far';
+      this.boardTrophy(p, slot);
+      return done();
+    }
+    if (!aboard) return 'far';
+    if (what === 'leave') {
+      if (dinghy && this.crewOf(dinghy).length < 2 && Math.hypot(dinghy.x - t.x, dinghy.y - t.y) <= TROPHY.boat) {
+        this.trophyLeave(slot);
+        this.seat(p, dinghy);
+      } else if (near <= TROPHY.cross || this.nav.atBerth()) {
+        this.trophyLeave(slot);
+        p.deck = true;
+        p.lv = 0;
+        p.lu = 240;
+        [p.x, p.y] = deckToWorld(this.nav.x, this.nav.y, this.nav.h, p.lv, p.lu);
+        if (this.nav.atBerth()) p.deck = false;
+      } else return 'far';
+      return done();
+    }
+    if (t.towed || t.home) return 'locked';
+    if (what === 'helm') {
+      const c = this.trophyCrew.get(slot)!;
+      if (Math.hypot(c.v - SHIP.nav.helm.v, c.u - SHIP.nav.helm.u) > SHIP.nav.helmReach) return 'far';
+      if (n.helm >= 0 && n.helm !== slot) return 'busy';
+      n.helm = slot;
+      p.pw = 0;
+      return done();
+    }
+    if (n.helm !== slot) return 'bad';
+    if (what === 'unhelm') {
+      n.helm = -1;
+      n.setRudder(0);
+    } else if (what === 'sail') n.setSail(!n.sailWant);
+    else if (what === 'anchor') n.setAnchor(!n.anchorWant);
+    else return 'bad';
+    return done();
+  }
+
   /** Встреча с пиратами. Не сохраняется: после перезапуска перехват начинается заново (шаг `pq` и плен - сохраняются). */
   pirates: PirateFight | null = null;
   private piratesAt = 0;
@@ -3370,7 +3558,7 @@ export class KingdomRoom {
     }
     f.tied.clear();
     this.releaseBoarders(f);
-    if (outcome === PO.captured) this.ship.trophy = { x: f.x, y: f.y, h: f.h };
+    if (outcome === PO.captured) this.ship.trophy = { x: f.x, y: f.y, h: f.h, towed: false, home: false };
     this.pirates = null;
     this.emit('Jw', outcome);
     this.dirty = true;
@@ -3604,6 +3792,8 @@ export class KingdomRoom {
     if (op === 'dive' || op === 'grab' || op === 'tie' || op === 'climb') return this.rescueCmd(p, slot, op);
     if (op === 'plunge' || op === 'shoot' || op === 'struggle' || op === 'surface' || op === 'hook' || op === 'winch') return this.squidCmd(p, slot, op);
     if (this.pirates?.tied.has(slot) || this.ex.captive()) return 'held';
+    if (op === 'trophy') return this.trophyCmd(p, slot, arg);
+    if (this.trophyCrew.has(slot)) return 'busy';
     if (op === 'patch' || op === 'flame' || op === 'raid' || op === 'retreat') return this.pirateCmd(p, slot, op);
     if (this.inWaterScene(slot) || this.squid?.divers.has(slot) || this.pirates?.boarders.has(slot)) return 'busy';
     // во время спасения корабль стоит: якорь можно только отдать, паруса и ход не поднять
