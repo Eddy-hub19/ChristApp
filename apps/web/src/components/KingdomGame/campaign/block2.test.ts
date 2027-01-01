@@ -31,26 +31,26 @@ describe("блок 2 (глава 10): зеркало сервера", () => {
 });
 
 describe("карта: расширение блоком 2", () => {
-  it("без блока 2 карта и дороги прежние (30 глав, 8 дорог)", () => {
-    expect(visibleArcs(30)).toHaveLength(9);
-    expect(arcRouteSegments(visibleArcs(30))).toHaveLength(8);
+  it("без блока 2 карта и дороги прежние (30 глав, 9 дорог)", () => {
+    expect(visibleArcs(30)).toHaveLength(10);
+    expect(arcRouteSegments(visibleArcs(30))).toHaveLength(9);
     expect(placeOf(31)).toBeUndefined();
   });
 
-  it("после загрузки блока места появляются, дорога 9 -> 10 строится, кэш не смешивает наборы", async () => {
+  it("после загрузки блока места появляются, дорога 10 -> 11 строится, кэш не смешивает наборы", async () => {
     const view = { end: 40, blocks: [{ id: 1, first: 1, last: 30 }, { id: 2, first: 31, last: 40 }], notice: null };
     const loader = createBlockLoader();
     await loader.load(2);
     expect(placeOf(31)).toBeDefined();
     expect(nodeOf(32)?.territory).toBeGreaterThanOrEqual(0);
     const arcs = arcsOfView(view);
-    expect(arcs.map((a) => a.n)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 10.1]);
+    expect(arcs.map((a) => a.n)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 11.1]);
     const segs = arcRouteSegments(arcs);
-    expect(segs).toHaveLength(10);
-    expect(segs[9].id).toBe("arc-10"); // 10 (древний остров) -> 10.1 (бухта корабелов)
-    expect(segs[8].id).toBe("arc-9");
-    expect(segs[8].from).toBe(30);
-    expect(arcRouteSegments(visibleArcs(30))).toHaveLength(8);
+    expect(segs).toHaveLength(11);
+    expect(segs[10].id).toBe("arc-11"); // 11 (древний остров) -> 11.1 (бухта корабелов)
+    expect(segs[9].id).toBe("arc-10");
+    expect(segs[9].from).toBe(30);
+    expect(arcRouteSegments(visibleArcs(30))).toHaveLength(9);
   });
 
   it("клиент не знает блок с другими границами: отбрасывает", () => {
