@@ -37,6 +37,12 @@ function inspect(room: KingdomRoom, zone: number, id: number) {
   for (let i = 0; i < 40 && res === 'guard'; i++) {
     put(room, 'a', pt);
     res = room.zoneAct('a', 'inspect', id);
+    // точку у входа в топь закрывает туман: ждём, пока отползёт
+    for (let t = 0; t < 600 && res === 'locked' && zone === SWAMP_ZONE && id <= 2; t++) {
+      room.step(tick);
+      put(room, 'a', pt);
+      res = room.zoneAct('a', 'inspect', id);
+    }
     if (res === 'guard') {
       room['cave'] = [];
       room.step(tick);
