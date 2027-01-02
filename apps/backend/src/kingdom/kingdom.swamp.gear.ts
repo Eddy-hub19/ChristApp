@@ -6,3 +6,6 @@ export const HERBALIST = {
   boots: { cost: [['l', 8], ['w', 6]], n: 1 },
   regen: { cost: [['f', 10], ['l', 2]], n: 3 },
 } as const;
+
+/** Огнестойкие доспехи (глава 15): куют у входа в храм после зала клятвы. Числа черновые. */
+export const FIRE_ARMOR = { cost: [['i', 12], ['l', 6]] } as const;

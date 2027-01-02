@@ -221,7 +221,7 @@ import { bedPos, bedStage, herbSpots, mushroomSpots } from './kingdom.island';
 import { RESOURCES, findSpot, fixedSpotOk, lootSpotOk, misplacedNode, onRoad, onGarden } from './kingdom.resources';
 import { STORY_TALK } from './kingdom.talk';
 import { BIG_HP, storyOfChapter, storyOfZone, type StoryZone, type WaveRule } from './kingdom.story';
-import { HERBALIST } from './kingdom.swamp.gear';
+import { FIRE_ARMOR, HERBALIST } from './kingdom.swamp.gear';
 import { Breath, type PersistedBreath } from './kingdom.breath';
 import { OATH, Oath, OATH_POINTS, OATH_UNDER, OATH_ZONE, type OathActor, type OathEvent, type PersistedOath } from './kingdom.oath';
 import { BOG, fogBanks, Swamp, SWAMP_POINTS, SWAMP_ZONE, type BogActor, type BogEvent, type BogItem, type PersistedBog } from './kingdom.swamp';
@@ -9250,9 +9250,20 @@ export class KingdomRoom {
     }
   }
 
+  /** Доспехи куют там же, где берут маску: у входа, после алтаря клятвы. Без рубинов. */
+  private forgeFireArmor(p: Player): UseResult {
+    if (!this.zoneSeen(OATH_ZONE, 5)) return 'locked';
+    if (Math.hypot(p.x - OATH.mask[0], p.y - OATH.mask[1]) > OATH.reach + 20) return 'far';
+    if (this.oath.fire.has(p.uid)) return 'none';
+    if (!this.spend(p, FIRE_ARMOR.cost.map(([code, n]) => [code, scaled(n, this.solo)] as [string, number]))) return 'poor';
+    this.giveFireArmor(p.uid);
+    return 'ok';
+  }
+
   private oathCmd(p: Player, what: unknown): UseResult {
     if (typeof what !== 'string' || interiorAt(p.x, p.y) !== OATH_ZONE) return 'far';
     const slot = this.slotIndex(p);
+    if (what === 'armor') return this.forgeFireArmor(p);
     let r: UseResult;
     if (what === 'dive') r = this.breath.dive(slot, p.uid, p.x, p.y, OATH.waters);
     else if (what === 'surface') r = this.breath.surface(slot, p.x, p.y, OATH.waters);
