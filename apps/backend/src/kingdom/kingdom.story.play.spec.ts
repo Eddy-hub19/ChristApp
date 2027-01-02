@@ -1,3 +1,4 @@
+import { OATH_POINTS, OATH_UNDER, OATH_ZONE } from './kingdom.oath';
 import { SWAMP_POINTS, SWAMP_ZONE } from './kingdom.swamp';
 import { BLOCK3_CHAPTERS } from './kingdom.block3';
 import { BLOCK4_CHAPTERS } from './kingdom.block4';
@@ -29,7 +30,7 @@ const put = (room: KingdomRoom, uid: string, pos: { x: number; y: number }) => O
 function inspect(room: KingdomRoom, zone: number, id: number) {
   const pt = INTERIORS[zone].points[id];
   // механики Варрена и болота проверяются в своих наборах: здесь они считаются решёнными
-  if ((zone === WARREN_ZONE && WARREN_POINTS.includes(id)) || (zone === SWAMP_ZONE && SWAMP_POINTS.includes(id))) {
+  if ((zone === WARREN_ZONE && WARREN_POINTS.includes(id)) || (zone === SWAMP_ZONE && SWAMP_POINTS.includes(id)) || (zone === OATH_ZONE && (OATH_POINTS.includes(id) || OATH_UNDER.includes(id)))) {
     room['completePoint'](zone, id);
     return 'ok';
   }
