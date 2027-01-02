@@ -44,8 +44,8 @@ function Scene() {
           <path d="M46 90h94l-16 20H66z" fill="#a96f3c" />
         </g>
       </g>
-      <path className={styles.wave} d="M-40 106q20-10 40 0t40 0 40 0 40 0 40 0 40 0 40 0 40 0 40 0 40 0v30H-40z" fill="#2e7f9c" />
-      <path className={styles.waveFront} d="M-40 116q20-8 40 0t40 0 40 0 40 0 40 0 40 0 40 0 40 0 40 0 40 0v20H-40z" fill="#1f5c7a" />
+      <path className={styles.wave} d="M-40 106q20-10 40 0t40 0 40 0 40 0 40 0 40 0 40 0 40 0 40 0 40 0 40 0 40 0 40 0v30H-40z" fill="#2e7f9c" />
+      <path className={styles.waveFront} d="M-40 116q20-8 40 0t40 0 40 0 40 0 40 0 40 0 40 0 40 0 40 0 40 0 40 0 40 0 40 0v20H-40z" fill="#1f5c7a" />
     </svg>
   );
 }
