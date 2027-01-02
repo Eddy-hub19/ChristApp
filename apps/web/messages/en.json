@@ -4930,7 +4930,7 @@
       "beastPhaseCave": "The bear roars: rockfalls begin!",
       "zoneEnter": "You entered the mine. Stay in the light.",
       "zoneExit": "You are back outside",
-      "sectionOpen": "A new passage has opened",
+      "raceWon": "First place! The rabbit rival is left behind.", "raceLost": "The rabbit got there first. You can run again.", "sectionOpen": "A new passage has opened",
       "mineOpened": "The gold veins of the mine are open",
       "beastReset": "The beast has healed. Regroup and try again.",
       "beastPhase0": "The bear is enraged: faster and fiercer!",

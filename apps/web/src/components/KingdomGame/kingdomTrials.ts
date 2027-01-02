@@ -2,9 +2,11 @@
  * Глава 13, подглавы 54-58 на клиенте: зеркало геометрии из `kingdom.warren.trials.ts`, разбор `ex.wq`, доступные действия,
  * предметы головоломок в норе и трасса гонок сверху. Правила решает сервер.
  */
+import { flatFit } from "./kingdomFlatCamera";
 import { drawSheep } from "./tutorial/intro/cinematic/crew";
 import { TAU } from "./tutorial/intro/cinematic/iso";
 import { flame } from "./kingdomPirateArt";
+import { drawRabbit } from "./kingdomRabbitArt";
 import type { MazePlayer } from "./kingdomMaze";
 
 export const VENT = {
@@ -54,6 +56,8 @@ export const RACE = {
     "####################",
   ] as readonly string[],
   enter: [16450, 790] as const,
+  /** За сколько кролик-соперник проходит трассу (как на сервере). */
+  rabbitMs: 26_000,
 } as const;
 
 export type TrialAction = "rot" | "compost" | `valve:${number}` | "fan" | "race" | "leave" | "moon" | `mirror:${number}` | "torch" | "mount" | `suspect:${string}` | `evidence:${string}`;
@@ -86,7 +90,7 @@ export function trialActions(t: TrialRow, slot: number, x: number, y: number, se
   if (t.inside & (1 << slot)) return ["leave"];
   const out: TrialAction[] = [];
   const hand = t.hands.get(slot)?.what ?? 0;
-  if (open(4) && !seen(14) && near(x, y, RACE.enter, 100)) out.push("race");
+  if (open(4) && near(x, y, RACE.enter, 100)) out.push("race");
   if (!hand && VENT.rot.some((p, n) => rotLeft(t, n) && near(x, y, p, VENT.reach))) out.push("rot");
   if (hand === 1 && near(x, y, VENT.compost, VENT.reach + 10)) out.push("compost");
   if (!seen(11)) {
@@ -265,18 +269,44 @@ export function drawCarry(c: Ctx, x: number, y: number, z: number, what: number,
 
 // ---------------------------------------------------------------- трасса гонок
 
-export function drawRace(c: Ctx, W: number, H: number, t: TrialRow, players: readonly MazePlayer[], you: number, now: number, dpr: number) {
+/** Путь кролика-соперника по клеткам трассы: старт, три флага и финиш. */
+const RIVAL_PATH: readonly (readonly [number, number])[] = [[1.5, 1.5], [6, 2.5], [9, 2.5], [12.5, 1.5], [15, 3], [16.5, 6], [18.5, 2.5]];
+
+function drawRival(c: Ctx, ox: number, oy: number, s: number, W: number, left: number, now: number) {
+  const done = Math.max(0, Math.min(1, 1 - left / RACE.rabbitMs));
+  const len = RIVAL_PATH.slice(1).map((p, i) => Math.hypot(p[0] - RIVAL_PATH[i][0], p[1] - RIVAL_PATH[i][1]));
+  let go = done * len.reduce((a, b) => a + b, 0);
+  let i = 0;
+  while (i < len.length - 1 && go > len[i]) go -= len[i++];
+  const [a, b] = [RIVAL_PATH[i], RIVAL_PATH[i + 1]];
+  const k = Math.min(1, go / len[i]);
+  const x = ox + (a[0] + (b[0] - a[0]) * k) * RACE.cell * s;
+  const y = oy + (a[1] + (b[1] - a[1]) * k) * RACE.cell * s;
+  const hop = done < 1 ? Math.abs(Math.sin(now / 120)) * 12 * s : 0;
+  oval(c, x, y + 12 * s, 16 * s, 6 * s, "rgba(0,0,0,0.3)");
+  drawRabbit(c, x, y + 12 * s - hop, 14 * s, { role: "folk", face: b[0] < a[0] ? -1 : 1, time: now / 1000, joy: done >= 1, seed: 7 });
+  // сколько секунд у кролика до финиша
+  c.font = "700 20px system-ui, sans-serif";
+  c.textAlign = "center";
+  c.lineWidth = 4;
+  c.strokeStyle = "rgba(20,12,7,0.9)";
+  const label = `🐇 ${Math.ceil(Math.max(0, left) / 1000)}`;
+  c.strokeText(label, W / 2, 132);
+  c.fillStyle = "#fdf6e3";
+  c.fillText(label, W / 2, 132);
+}
+
+export function drawRace(c: Ctx, W: number, H: number, t: TrialRow, players: readonly MazePlayer[], you: number, now: number, dpr: number, rabbitUntil = 0) {
   const C = RACE.cell;
   const cols = RACE.map[0].length;
   const rows = RACE.map.length;
-  const s = Math.max(0.6, Math.min(1, Math.min(W / (cols * C), H / (rows * C))));
+  const fit = flatFit(W, H, cols * C, rows * C, 0.6, 1);
+  const s = fit.z;
   const S = C * s;
   const me = players.find((p) => p.slot === you);
   const mx = me ? me.x - RACE.origin.x : C * 1.5;
   const my = me ? me.y - RACE.origin.y : C * 1.5;
-  const cam = (pos: number, view: number, size: number) => (size * s <= view ? (size * s - view) / 2 : Math.max(0, Math.min(size * s - view, pos * s - view / 2)));
-  const ox = -cam(mx, W, cols * C);
-  const oy = -cam(my, H, rows * C);
+  const [ox, oy] = fit.at(mx, my);
   rect(c, 0, 0, W, H, "#120c07");
   for (let cy = 0; cy < rows; cy++)
     for (let cx = 0; cx < cols; cx++) {
@@ -314,6 +344,7 @@ export function drawRace(c: Ctx, W: number, H: number, t: TrialRow, players: rea
         c.fill();
       } else if (ch === "S") oval(c, mid[0], mid[1], 24 * s, 16 * s, "rgba(255,255,255,0.25)");
     }
+  if (rabbitUntil) drawRival(c, ox, oy, s, W, rabbitUntil - now, now);
   for (const p of players) {
     if (!p.online || !(t.inside & (1 << p.slot))) continue;
     drawSheep(c, p.skin, ox + (p.x - RACE.origin.x) * s, oy + (p.y - RACE.origin.y) * s + 12 * s, 22 * s, p.ang, { time: now / 1000 + p.slot, dpr, index: p.slot });

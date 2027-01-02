@@ -2,6 +2,7 @@
  * Глава 13, головоломки Варрена (51-52) на клиенте: зеркало геометрии из `kingdom.warren.ts`, разбор `ex.wp`, доступные действия,
  * предметы у брамы и вид лабиринта сверху. Правила и проходимость решает сервер; пройденные клетки отмечаются только здесь.
  */
+import { flatFit } from "./kingdomFlatCamera";
 import { drawSheep } from "./tutorial/intro/cinematic/crew";
 import { TAU } from "./tutorial/intro/cinematic/iso";
 import { drawGear, drawGateLever } from "./kingdomWarrenGate";
@@ -144,13 +145,12 @@ export function drawMaze(c: CanvasRenderingContext2D, W: number, H: number, w: W
   const C = MAZE.cell;
   const cols = MAZE.map[0].length;
   const rows = MAZE.map.length;
-  const s = Math.max(0.55, Math.min(1, Math.min(W / (cols * C), H / (rows * C))));
+  const fit = flatFit(W, H, cols * C, rows * C, 0.55, 1);
+  const s = fit.z;
   const local = (p: MazePlayer) => [p.x - MAZE.origin.x, p.y - MAZE.origin.y] as const;
   const me = players.find((p) => p.slot === you);
   const [mx, my] = me ? local(me) : [C * 1.5, C * 1.5];
-  const cam = (pos: number, view: number, size: number) => (size * s <= view ? (size * s - view) / 2 : Math.max(0, Math.min(size * s - view, pos * s - view / 2)));
-  const ox = -cam(mx, W, cols * C);
-  const oy = -cam(my, H, rows * C);
+  const [ox, oy] = fit.at(mx, my);
   if (me) visited.add(Math.floor(my / C) * cols + Math.floor(mx / C));
   c.fillStyle = "#120c07";
   c.fillRect(0, 0, W, H);
