@@ -381,6 +381,11 @@ export class KingdomClient {
   }
 
   /** Брама и лабиринт Варрена (глава 13). */
+  /** Действия в затопленном храме (глава 15). */
+  oath(op: string) {
+    if (this.socket.connected && this.joined) this.socket.emit("zn", ["oath", op]);
+  }
+
   /** Действия на болоте (глава 14). */
   swamp(op: string) {
     if (this.socket.connected && this.joined) this.socket.emit("zn", ["swamp", op]);

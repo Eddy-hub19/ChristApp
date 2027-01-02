@@ -2,15 +2,15 @@
  * Затопленный храм (глава 15, зона 7): зелёные каменные залы над водой, корни, чаши, зеркала, светильники, зал клятвы и покои Стража.
  * Два вида: под проклятием и освобождённый (точка 29 осмотрена). Набор kingdomThemeKit.ts; здесь только то, что у храма своё.
  */
-import { ell, post, prism, poly, WOOD, type Piece } from "./kingdomFort";
+import { ell, post, prism, WOOD } from "./kingdomFort";
 import { mk, themedArt, type MarkerArgs } from "./kingdomThemeKit";
 import { fresco } from "./kingdomWardenFresco";
-import { drawWardenGuardian } from "./kingdomWardenBoss";
+import { drawOathOver, oathPieces } from "./kingdomOathArt";
+import type { Piece } from "./kingdomFort";
 import type { KingdomWorld } from "./kingdomWorld";
 import type { ZoneArt } from "./kingdomZoneArt";
 import type { MineLight } from "./kingdomMine";
 
-const LAMP: Record<number, string> = { 18: "#6aa0f0", 19: "#6aa0f0", 20: "#6af0c0" };
 const STONE = { l: "#3f4f46", r: "#2a362f", t: "#5a6e62", line: "rgba(0,0,0,0.35)" };
 
 const column = (x: number, y: number): Piece =>
@@ -20,46 +20,11 @@ const column = (x: number, y: number): Piece =>
   });
 
 const markers: Record<string, (a: MarkerArgs) => void> = {
-  root: ({ c, P, z, x, y, seen }) => {
-    const p = P(x, y);
-    c.strokeStyle = seen ? "#6a8a4a" : "#4a3a26";
-    c.lineCap = "round";
-    c.lineWidth = 7 * z;
-    for (let i = -1; i <= 1; i++) {
-      c.beginPath();
-      c.moveTo(p.X + i * 12 * z, p.Y);
-      c.bezierCurveTo(p.X + i * 20 * z, p.Y - 20 * z, p.X - i * 14 * z, p.Y - 40 * z, p.X + i * 6 * z, p.Y - (seen ? 30 : 64) * z);
-      c.stroke();
-    }
-  },
-  pool: ({ c, P, z, x, y, seen, now }) => {
-    const p = P(x, y);
-    prism(c, P, z, x - 20, y - 14, x + 20, y + 14, 0, 10, STONE);
-    ell(c, p.X, p.Y - 11 * z, 16 * z, 6 * z, seen ? "#6af0e0" : "#1b3a40");
-    if (seen) ell(c, p.X, p.Y - 11 * z, (8 + ((now / 90) % 8)) * z, 3 * z, "rgba(160,255,240,0.3)");
-  },
-  mirror: ({ c, P, z, x, y, id, seen }) => {
-    const p = P(x, y);
-    post(c, P, z, x, y, 0, 10, 8, STONE);
-    const tilt = seen ? 10 : -10;
-    poly(c, [{ X: p.X - 14 * z, Y: p.Y - 12 * z }, { X: p.X + 14 * z, Y: p.Y - 12 * z + tilt * z * 0.4 }, { X: p.X + 14 * z, Y: p.Y - 60 * z }, { X: p.X - 14 * z, Y: p.Y - 60 * z - tilt * z * 0.4 }], seen ? "rgba(150,255,240,0.85)" : "rgba(170,190,200,0.7)");
-    void id;
-  },
-  torch: ({ c, P, z, x, y, id, seen, now }) => {
-    const p = P(x, y);
-    post(c, P, z, x, y, 0, 50, 4, STONE);
-    ell(c, p.X, p.Y - 54 * z, 9 * z, 5 * z, "#2a2f2c");
-    if (seen) {
-      const col = LAMP[id] ?? "#6af0c0";
-      const g = c.createRadialGradient(p.X, p.Y - 66 * z, 1, p.X, p.Y - 66 * z, 34 * z);
-      g.addColorStop(0, col);
-      g.addColorStop(1, "rgba(0,0,0,0)");
-      c.fillStyle = g;
-      c.beginPath();
-      c.arc(p.X, p.Y - 66 * z, 34 * z * (1 + Math.sin(now / 160) * 0.06), 0, Math.PI * 2);
-      c.fill();
-    }
-  },
+  // корни, чаши, зеркала, факелы и Стража ведёт механика (kingdomOathArt.ts)
+  root: () => {},
+  pool: () => {},
+  mirror: () => {},
+  torch: () => {},
   echo: ({ c, P, z, x, y, seen, now }) => {
     const p = P(x, y);
     c.strokeStyle = seen ? "rgba(110,220,200,0.5)" : "rgba(140,200,255,0.8)";
@@ -70,10 +35,7 @@ const markers: Record<string, (a: MarkerArgs) => void> = {
       c.stroke();
     }
   },
-  warden: ({ c, P, z, x, y, seen, now }) => {
-    const p = P(x, y);
-    drawWardenGuardian(c, p.X, p.Y, z, now, { free: seen });
-  },
+  warden: () => {},
   oath: ({ c, P, z, x, y, seen, now }) => {
     const p = P(x, y);
     prism(c, P, z, x - 22, y - 16, x + 22, y + 16, 0, 20, STONE, 1);
@@ -146,8 +108,15 @@ const art = (world: KingdomWorld): ZoneArt => (templeFreed(world) ? freed : curs
 
 export const wardenArt: ZoneArt = {
   floor: (c, P, z, world, def, now, W, H) => art(world).floor(c, P, z, world, def, now, W, H),
-  pieces: (world, def) => art(world).pieces(world, def),
+  pieces: (world, def) => {
+    const base = art(world).pieces(world, def);
+    if (joined?.base !== base) joined = { base, all: [...base, ...oathPieces()].sort((a, b) => a.d - b.d) };
+    return joined.all;
+  },
   lights: (world, def) => art(world).lights(world, def),
   dark: (world, def) => art(world).dark(world, def),
   ground: cursed.ground,
+  over: (c, _W, _H, world, _def, now, scr, z) => drawOathOver(c, world, now, scr, z),
 };
+
+let joined: { base: Piece[]; all: Piece[] } | null = null;
