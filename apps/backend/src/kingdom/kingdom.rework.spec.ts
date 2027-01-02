@@ -1,3 +1,4 @@
+import { BOG, SWAMP_ZONE } from './kingdom.swamp';
 import { campaignBlocksFor, createCampaign } from './kingdom.campaign';
 import { LATE_REWARDS, PRODUCTION_CAMPAIGN, bigRangeOf, noBackpayOf } from './kingdom.campaign';
 import { CHAPTER_REWARDS } from './economy/economy.defaults';
@@ -230,5 +231,24 @@ describe('сохранения, прошедшие 50-ю подглаву до �
     const early = legacy();
     early.chapter = 45;
     expect(KingdomRoom.restore(early).invite).toBe(false);
+  });
+});
+
+describe('глава 14: заказ у травницы', () => {
+  it('до знакомства заперто, без ресурсов «poor», сапоги выдаются один раз', () => {
+    const room = new KingdomRoom(1);
+    room.chapter = 68;
+    room.addPlayer('a', 'A', 0);
+    room.setOnline('a', true);
+    const inner = room as unknown as { players: { x: number; y: number }[]; herbalist(p: unknown, item: string): string; zones: number[][]; store: Record<string, number> };
+    const p = inner.players[0];
+    [p.x, p.y] = [...BOG.cauldron];
+    expect(inner.herbalist(p, 'boots')).toBe('locked');
+    inner.zones[SWAMP_ZONE][1] |= 1 << 20;
+    expect(inner.herbalist(p, 'boots')).toBe('poor');
+    inner.store.l = 50;
+    inner.store.w = 50;
+    expect([inner.herbalist(p, 'boots'), inner.herbalist(p, 'boots')]).toEqual(['ok', 'none']);
+    expect(KingdomRoom.restore(room.serialize()).bog.inventory('a')[0]).toBe(1);
   });
 });

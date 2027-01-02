@@ -218,6 +218,7 @@ import { bedPos, bedStage, herbSpots, mushroomSpots } from './kingdom.island';
 import { RESOURCES, findSpot, fixedSpotOk, lootSpotOk, misplacedNode, onRoad, onGarden } from './kingdom.resources';
 import { STORY_TALK } from './kingdom.talk';
 import { BIG_HP, storyOfChapter, storyOfZone, type StoryZone, type WaveRule } from './kingdom.story';
+import { HERBALIST } from './kingdom.swamp.gear';
 import { BOG, fogBanks, Swamp, SWAMP_POINTS, SWAMP_ZONE, type BogActor, type BogEvent, type BogItem, type PersistedBog } from './kingdom.swamp';
 import { checkpointOf, cleanZone, explored, freshZones, interiorAt, sectionAt, type ZoneState } from './kingdom.interior';
 import { cartPositionClear, cartPusherPoint, cartPace, moveCart, generateMap, rng, guardPatrol, hedgeWalk, insideRects, landingGeom, lairRoute, moveWithin, moveFlying, nodeActive, openLandings, residentPos, shipwrightPos, shipDeckLocal, shipDeckRects, deckToWorld, worldToDeck, territoryAt, walkRects, boatObstacles, boatPath, boatPositionClear, inWater, moveBoat, nearestWater, nearestWalk, type GameMap, type MapNode, type NodeKind } from './kingdom.map';
@@ -9084,10 +9085,22 @@ export class KingdomRoom {
     }
   }
 
+  /** Заказ у травницы: рецепт она открывает на точке 20, дальше варит и шьёт у своего котла. */
+  private herbalist(p: Player, item: 'boots' | 'regen'): UseResult {
+    if (!this.zoneSeen(SWAMP_ZONE, 20)) return 'locked';
+    if (Math.hypot(p.x - BOG.cauldron[0], p.y - BOG.cauldron[1]) > BOG.reach + 20) return 'far';
+    if (item === 'boots' && this.bog.inventory(p.uid)[0]) return 'none';
+    const order = HERBALIST[item];
+    if (!this.spend(p, order.cost.map(([code, n]) => [code, scaled(n, this.solo)] as [string, number]))) return 'poor';
+    this.giveBog(p.uid, item, order.n);
+    return 'ok';
+  }
+
   private swampCmd(p: Player, what: unknown): UseResult {
     if (typeof what !== 'string' || interiorAt(p.x, p.y) !== SWAMP_ZONE) return 'far';
     const slot = this.slotIndex(p);
     const seen = (id: number) => this.zoneSeen(SWAMP_ZONE, id);
+    if (what === 'craft:boots' || what === 'craft:regen') return this.herbalist(p, what === 'craft:boots' ? 'boots' : 'regen');
     const res = this.bog.command(slot, p.uid, what, p.x, p.y, seen, this.time, this.bogActors());
     this.bogOut(res.events);
     if (res.r === 'ok') this.dirty = this.exDirty = true;
