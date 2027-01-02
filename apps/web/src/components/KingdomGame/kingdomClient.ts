@@ -396,6 +396,11 @@ export class KingdomClient {
     if (this.socket.connected && this.joined) this.socket.emit("zn", ["invite"]);
   }
 
+  /** «Идти дальше» после финала, изменившего территорию. */
+  goOnward() {
+    if (this.socket.connected && this.joined) this.socket.emit("zn", ["onward"]);
+  }
+
   cafe(op: string) {
     if (this.socket.connected && this.joined) this.socket.emit("zn", ["cafe", op]);
   }

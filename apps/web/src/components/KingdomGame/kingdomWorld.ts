@@ -325,6 +325,8 @@ export interface ExState {
   sg?: number;
   /** Кролики зовут: старое сохранение прошло 50-ю подглаву до выпуска и ждёт согласия. */
   iv?: number;
+  /** Финал изменил территорию: овечки остаются на ней, пока не решат идти дальше. */
+  nx?: number;
   /** Туманные топи (глава 14). */
   bog?: unknown;
   /** Головоломки Варрена (kingdomMaze.ts). */
@@ -3108,6 +3110,7 @@ export class KingdomWorld {
       sw: m?.sw === 1 ? 1 : undefined,
       sg: m?.sg === 1 ? 1 : undefined,
       iv: m?.iv === 1 ? 1 : undefined,
+      nx: m?.nx === 1 ? 1 : undefined,
       wp: Array.isArray(m?.wp) ? m!.wp : undefined,
       wq: Array.isArray(m?.wq) ? m!.wq : undefined,
       cr: Array.isArray(m?.cr) ? m!.cr : undefined,
