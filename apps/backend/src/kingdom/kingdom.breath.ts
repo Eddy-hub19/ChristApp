@@ -12,6 +12,8 @@ export interface Waters {
   arches: readonly Box[];
   /** Воздушные карманы и колокола: под водой воздух здесь восстанавливается. */
   pockets: readonly Circle[];
+  /** Всё под водой (затонувший город): плывут без нырка, всплыть некуда, воздух дают только карманы. */
+  deep?: boolean;
 }
 
 export const BREATH = {
@@ -100,6 +102,7 @@ export class Breath {
   surface(slot: number, x: number, y: number, w: Waters): 'ok' | 'bad' | 'locked' {
     const l = this.lungs.get(slot);
     if (!l?.under) return 'bad';
+    if (w.deep && this.inWater(x, y, w)) return 'locked';
     // в затопленном проходе над головой камень
     if (w.arches.some((r) => inBox(x, y, r))) return 'locked';
     l.under = false;
@@ -116,13 +119,16 @@ export class Breath {
     for (const a of actors) {
       const l = this.of(a.slot, a.uid);
       const arch = w.arches.some((r) => inBox(a.x, a.y, r));
-      if (!arch) l.safe = [a.x, a.y];
+      const pocket = w.pockets.some(([cx, cy, r]) => Math.hypot(a.x - cx, a.y - cy) <= r);
+      // в затонувшем городе «назад» - это последний воздух, а не последний шаг
+      if (w.deep ? pocket || !this.inWater(a.x, a.y, w) : !arch) l.safe = [a.x, a.y];
+      if (w.deep && this.inWater(a.x, a.y, w)) l.under = true;
       else if (!l.under && l.safe) {
         out.push({ k: 'back', slot: a.slot, x: l.safe[0], y: l.safe[1] });
         continue;
       }
       if (l.under && !this.inWater(a.x, a.y, w) && !arch) l.under = false;
-      if (!l.under || w.pockets.some(([cx, cy, r]) => Math.hypot(a.x - cx, a.y - cy) <= r)) {
+      if (!l.under || pocket) {
         l.air = this.max(a.uid);
         continue;
       }
