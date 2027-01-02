@@ -30,6 +30,8 @@
 - Achievements: first to board 30, sea of fire 30, new captain 50, own fleet 30, outfoxed 20, quieter than a shadow 50, maze master 20, faster than hares 30.
 - Newly paid sub-chapters are not back-paid to players who already passed them.
 
+**Announcement**: new entry in the lobby "What's new" window and an animated "New chapters" banner on entering the game (once per device).
+
 **Overview map**: shows the home ship (home, at Warren, or destroyed) and the captured ship separately.
 
 ## Behaviour changes for existing saves
