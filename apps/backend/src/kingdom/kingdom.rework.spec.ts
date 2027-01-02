@@ -1,3 +1,4 @@
+import { OATH, OATH_ZONE } from './kingdom.oath';
 import { BOG, SWAMP_ZONE } from './kingdom.swamp';
 import { campaignBlocksFor, createCampaign } from './kingdom.campaign';
 import { LATE_REWARDS, PRODUCTION_CAMPAIGN, bigRangeOf, noBackpayOf } from './kingdom.campaign';
@@ -266,5 +267,23 @@ describe('после финала главы 14 можно осмотреть о
     expect(room.zoneAct('a', 'onward')).toBe('ok');
     expect(inner.storyTarget()?.zone).toBe(7);
     expect((KingdomRoom.restore(room.serialize()) as unknown as typeof inner).storyTarget()?.zone).toBe(7);
+  });
+});
+
+describe('глава 15: огнестойкие доспехи', () => {
+  it('куются у входа после алтаря клятвы, один раз, за ресурсы', () => {
+    const room = new KingdomRoom(1);
+    room.chapter = 74;
+    room.addPlayer('a', 'A', 0);
+    const inner = room as unknown as { players: { x: number; y: number }[]; forgeFireArmor(p: unknown): string; zones: number[][]; store: Record<string, number> };
+    const p = inner.players[0];
+    [p.x, p.y] = [...OATH.mask];
+    expect(inner.forgeFireArmor(p)).toBe('locked');
+    inner.zones[OATH_ZONE][1] |= 1 << 5;
+    expect(inner.forgeFireArmor(p)).toBe('poor');
+    inner.store.i = 40;
+    inner.store.l = 40;
+    expect([inner.forgeFireArmor(p), inner.forgeFireArmor(p)]).toEqual(['ok', 'none']);
+    expect(KingdomRoom.restore(room.serialize()).oath.fire.has('a')).toBe(true);
   });
 });
