@@ -42,7 +42,7 @@ export function drawToad(c: C, x: number, ground: number, z: number, now: number
   c.quadraticCurveTo(x, y - (shy ? 11.5 : 8) * z, x + 6 * z, y - 10.5 * z);
   c.stroke();
   if (!elder) return;
-  poly(c, [{ X: x - 11 * z, Y: y - 9 * z }, { X: x, Y: y - 3 * z }, { X: x + 11 * z, Y: y - 9 * z }, { X: x, Y: y - 12 * z }], "#7a4b7e");
+  poly(c, [{ X: x - 11 * z, Y: y - 6 * z }, { X: x, Y: y + 1 * z }, { X: x + 11 * z, Y: y - 6 * z }, { X: x, Y: y - 4 * z }], "#7a4b7e");
   poly(c, [{ X: x - 11 * z, Y: y - 20 * z }, { X: x, Y: y - 31 * z }, { X: x + 11 * z, Y: y - 20 * z }], "#a5607a");
   c.strokeStyle = "#5a3b28";
   c.lineWidth = 2.4 * z;
