@@ -26,8 +26,7 @@ const WARREN_LAST = 60;
 
 /** Первая подглава следующей территории -> территория, которую после финала стоит увидеть изменившейся. */
 const LINGER: Readonly<Record<number, number>> = { 71: 6, 81: 7, 91: 8 };
-/** Затонувший город (глава 16) и точка, где выдают морской дар. */
-const DEEP_ZONE = 8;
+/** Точка главы 16, где выдают морской дар. */
 const SEA_GIFT_POINT = 29;
 import { freshPrison, Prison, PRISON, PRISON_OPS, type PrisonEvent, type PrisonOp } from './kingdom.prison';
 import { ShipBuild, type PersistedShip, type ShipHost, type ShipResult } from './kingdom.ship';
@@ -224,7 +223,7 @@ import { bedPos, bedStage, herbSpots, mushroomSpots } from './kingdom.island';
 import { RESOURCES, findSpot, fixedSpotOk, lootSpotOk, misplacedNode, onRoad, onGarden } from './kingdom.resources';
 import { STORY_TALK } from './kingdom.talk';
 import { BIG_HP, storyOfChapter, storyOfZone, type StoryZone, type WaveRule } from './kingdom.story';
-import { FIRE_ARMOR, HERBALIST } from './kingdom.swamp.gear';
+import { CORAL_ARMOR, FIRE_ARMOR, HERBALIST } from './kingdom.swamp.gear';
 import { Breath, type PersistedBreath } from './kingdom.breath';
 import { OATH, Oath, OATH_POINTS, OATH_UNDER, OATH_ZONE, type OathActor, type OathEvent, type PersistedOath } from './kingdom.oath';
 import { DEEP, Deep, DEEP_POINTS, DEEP_ZONE, type DeepActor, type DeepEvent, type PersistedDeep } from './kingdom.deep';
@@ -9379,6 +9378,14 @@ export class KingdomRoom {
     }
   }
 
+  /** Маска бесплатна; доспехи - за ресурсы и только раз. */
+  private forgeCoralArmor(p: Player): UseResult {
+    if (this.deep.coral.has(p.uid)) return 'none';
+    if (!this.spend(p, CORAL_ARMOR.cost.map(([code, n]) => [code, scaled(n, this.solo)] as [string, number]))) return 'poor';
+    this.giveCoralArmor(p.uid);
+    return 'ok';
+  }
+
   private deepCmd(p: Player, what: unknown): UseResult {
     if (typeof what !== 'string' || interiorAt(p.x, p.y) !== DEEP_ZONE) return 'far';
     const slot = this.slotIndex(p);
@@ -9387,8 +9394,7 @@ export class KingdomRoom {
     else if (what === 'surface') r = this.breath.surface(slot, p.x, p.y, DEEP.waters);
     else if (what === 'mask' || what === 'armor') {
       if (Math.hypot(p.x - DEEP.armor[0], p.y - DEEP.armor[1]) > DEEP.reach) return 'far';
-      // доспехи выдаются здесь; рецепт и плату добавляет их владелец (сюжет)
-      r = (what === 'mask' ? this.breath.give(p.uid, 'mask') : this.giveCoralArmor(p.uid)) ? 'ok' : 'none';
+      r = what === 'armor' ? this.forgeCoralArmor(p) : this.breath.give(p.uid, 'mask') ? 'ok' : 'none';
     } else {
       const res = this.deep.command(slot, what, p.x, p.y, (id) => this.zoneSeen(DEEP_ZONE, id));
       this.deepOut(res.events);
