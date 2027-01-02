@@ -28,6 +28,8 @@ export interface ZoneArt {
   dark: (world: KingdomWorld, def: InteriorDef) => number;
   /** Цвет земли участка: им карта мира рисует остров этой зоны. */
   ground?: (section: number) => string;
+  /** Поверх сцены и темноты (туман): `scr` переводит точку мира в экранную. */
+  over?: (c: CanvasRenderingContext2D, W: number, H: number, world: KingdomWorld, def: InteriorDef, now: number, scr: (x: number, y: number) => { X: number; Y: number }, z: number) => void;
 }
 
 export const ZONE_ART: Record<number, ZoneArt> = {
