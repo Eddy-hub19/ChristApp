@@ -252,3 +252,19 @@ describe('глава 14: заказ у травницы', () => {
     expect(KingdomRoom.restore(room.serialize()).bog.inventory('a')[0]).toBe(1);
   });
 });
+
+describe('после финала главы 14 можно осмотреть очищенное болото', () => {
+  it('в храм не уводит, пока игрок не решит идти; решение переживает сохранение', () => {
+    const room = new KingdomRoom(1);
+    room.chapter = 71;
+    room.addPlayer('a', 'A', 0);
+    room.setOnline('a', true);
+    const inner = room as unknown as { zones: number[][]; storyTarget(): { zone: number } | undefined };
+    inner.zones[SWAMP_ZONE][1] |= 1 << 29;
+    expect(inner.storyTarget()).toBeUndefined();
+    expect(room.exView()?.nx).toBe(1);
+    expect(room.zoneAct('a', 'onward')).toBe('ok');
+    expect(inner.storyTarget()?.zone).toBe(7);
+    expect((KingdomRoom.restore(room.serialize()) as unknown as typeof inner).storyTarget()?.zone).toBe(7);
+  });
+});

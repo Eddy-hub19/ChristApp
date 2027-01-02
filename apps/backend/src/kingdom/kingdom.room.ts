@@ -23,6 +23,9 @@ import { CAFE, Cafe, type PersistedCafe } from './kingdom.cafe';
 
 /** Последняя подглава Королевства кроликов: дальше - только после выхода на юг. */
 const WARREN_LAST = 60;
+
+/** Первая подглава следующей территории -> территория, которую после финала стоит увидеть изменившейся. */
+const LINGER: Readonly<Record<number, number>> = { 71: 6, 81: 7 };
 import { freshPrison, Prison, PRISON, PRISON_OPS, type PrisonEvent, type PrisonOp } from './kingdom.prison';
 import { ShipBuild, type PersistedShip, type ShipHost, type ShipResult } from './kingdom.ship';
 import { ShipNav, BERTH_H, BERTH_X, BERTH_Y, angDiff, type NavHost, type NavResult } from './kingdom.sail';
@@ -812,6 +815,8 @@ export interface PersistedRoom {
   so?: 1 | 2;
   /** Приглашение в Королевство кроликов ждёт ответа (сохранение прошло 50-ю подглаву до этого выпуска). */
   inv?: 1;
+  /** Подглава, с которой команда уже решила уйти с изменившейся территории (см. `LINGER`). */
+  on?: number;
   winter?: PersistedWinter;
   camps?: (number | string)[][];
   beds?: [number, number, number, number][];
@@ -1712,13 +1717,14 @@ export class KingdomRoom {
   }
 
   /** Состояние главы 10 для клиентов: вехи экспедиции и верфь (строка верфи только когда она есть). */
-  exView(): ({ y?: number[]; sh?: number[]; sd?: number[]; dg?: number[]; gr?: number[]; pf?: number[]; tr?: number[]; sw?: 1; sg?: 1; iv?: 1; wp?: number[]; wq?: number[]; cr?: number[]; cs?: number[]; bog?: ReturnType<Swamp['view']> } & ReturnType<Expedition['view']>) | undefined {
+  exView(): ({ y?: number[]; sh?: number[]; sd?: number[]; dg?: number[]; gr?: number[]; pf?: number[]; tr?: number[]; sw?: 1; sg?: 1; iv?: 1; nx?: 1; wp?: number[]; wq?: number[]; cr?: number[]; cs?: number[]; bog?: ReturnType<Swamp['view']> } & ReturnType<Expedition['view']>) | undefined {
     const live = this.chapter >= 31 || this.ex.touched();
     if (!live) return undefined;
-    const v: { y?: number[]; sh?: number[]; sd?: number[]; dg?: number[]; gr?: number[]; pf?: number[]; tr?: number[]; sw?: 1; sg?: 1; iv?: 1; wp?: number[]; wq?: number[]; cr?: number[]; cs?: number[]; bog?: ReturnType<Swamp['view']> } & ReturnType<Expedition['view']> = this.ex.view();
+    const v: { y?: number[]; sh?: number[]; sd?: number[]; dg?: number[]; gr?: number[]; pf?: number[]; tr?: number[]; sw?: 1; sg?: 1; iv?: 1; nx?: 1; wp?: number[]; wq?: number[]; cr?: number[]; cs?: number[]; bog?: ReturnType<Swamp['view']> } & ReturnType<Expedition['view']> = this.ex.view();
     if (this.chapter >= 33 || this.yard.touched()) v.y = this.yard.row();
     if (this.ship.wrecked) v.sw = 1;
     if (this.invite && chapterDefOf(this.campaignReg, this.chapter)) v.iv = 1;
+    if (this.lingering() !== undefined && chapterDefOf(this.campaignReg, this.chapter)) v.nx = 1;
     // дальше кампания закрыта - это только подсказка «плывите домой», и только когда новый корабль уже куплен
     if (this.chapter > WARREN_LAST && (chapterDefOf(this.campaignReg, this.chapter) ? this.southPending() : this.cafe.bought && this.south < 2)) v.sg = 1;
     if (storyOfChapter(this.chapter)?.zone === WARREN_ZONE) {
@@ -1744,6 +1750,21 @@ export class KingdomRoom {
   cafe = new Cafe();
   south: 0 | 1 | 2 = 0;
   invite = false;
+  onward = 0;
+
+  /** Финал территории изменил мир: дальше не уводим, пока игрок сам не решит идти. Возвращает номер этой территории. */
+  private lingering(): number | undefined {
+    const from = LINGER[this.chapter];
+    return from !== undefined && this.onward < this.chapter && this.zoneSeen(from, 29) ? from : undefined;
+  }
+
+  private goOnward(): UseResult {
+    if (this.lingering() === undefined) return 'bad';
+    this.onward = this.chapter;
+    this.dirty = true;
+    this.exDirty = true;
+    return 'ok';
+  }
 
   /** Согласие на приглашение: дальше обычный переход сюжета. Прогресс не меняется. */
   private acceptInvite(): UseResult {
@@ -2230,6 +2251,7 @@ export class KingdomRoom {
     room.bog = Swamp.restore(p.bog);
     room.cafe = Cafe.restore(p.cafe);
     room.south = p.so ?? 0;
+    room.onward = p.on ?? 0;
     // такие сохранения без ревизии наград: без согласия никуда не переносим; уже стоящих в норе возвращаем домой
     room.invite = p.inv === 1 || (p.rv === undefined && p.chapter > ISLE.last && p.chapter <= WARREN_LAST);
     if (room.invite) {
@@ -2324,6 +2346,7 @@ export class KingdomRoom {
       bog: this.bog.serialize(),
       cafe: this.cafe.serialize(this.time),
       so: this.south || undefined,
+      on: this.onward || undefined,
       inv: this.invite ? 1 : undefined,
       camps: this.camps.length ? this.camps.map((c) => [c.id, Math.round(c.x), Math.round(c.y), Math.round(c.fuel), c.lit ? 1 : 0, c.pot ? 1 : 0, c.cook ? c.cook.recipe : -1, c.cook ? Math.round(c.cook.ms) : 0, c.ready.join(''), c.cook ? c.cook.spent.join('') : '']) : undefined,
       fort: this.fort || undefined,
@@ -8906,6 +8929,7 @@ export class KingdomRoom {
     const p = this.players[this.slotOf(uid)];
     if (!p || !p.online || p.deadUntil > 0) return 'bad';
     if (op === 'invite') return this.acceptInvite();
+    if (op === 'onward') return this.goOnward();
     if (op === 'enter') {
       const id = typeof arg === 'number' && Number.isInteger(arg) ? arg : -1;
       const def = INTERIORS[id];
@@ -9475,6 +9499,7 @@ export class KingdomRoom {
     // подглава ещё не открыта (нет в реестре): на её территорию никого не переносим
     if (!rule || !chapterDefOf(this.campaignReg, this.chapter)) return undefined;
     if (this.invite && rule.zone === WARREN_ZONE) return undefined;
+    if (this.lingering() !== undefined) return undefined;
     if (rule.gate !== undefined && !this.ex.has(rule.gate)) return undefined;
     if (this.chapter > WARREN_LAST && this.southPending()) return undefined;
     return rule;
@@ -9550,7 +9575,7 @@ export class KingdomRoom {
       if (target && z !== target.zone) {
         if (!this.byFerry(z, target)) this.enterStoryZone(p, target);
         // из Варрена домой только своим ходом на новом корабле (sailHome)
-      } else if (!target && z >= 4 && z !== WARREN_ZONE && storyOfZone(z) && storyOfZone(z)!.to < this.chapter) {
+      } else if (!target && z >= 4 && z !== WARREN_ZONE && z !== this.lingering() && storyOfZone(z) && storyOfZone(z)!.to < this.chapter) {
         const def = INTERIORS[z];
         p.x = def.entrance.out.x + (this.slotIndex(p) === 0 ? -22 : 22);
         p.y = def.entrance.out.y;
