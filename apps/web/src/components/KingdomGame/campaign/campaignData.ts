@@ -45,6 +45,8 @@ export interface CampaignSnapshot {
   rewarded?: readonly number[];
   /** Где стоят овечки королевства: [x, y, скин, это я 0|1] (игровые координаты). */
   people?: readonly (readonly [number, number, number, number])[];
+  /** Корабли на карте: [наш (0 нет, 1 в родных водах, 2 у Королевства кроликов), трофейный 0|1]. */
+  ships?: readonly [number, number];
 }
 
 /** Живые цели текущей главы (внутри игры), по порядку CHAPTERS[cur-1].goals. */
@@ -162,6 +164,16 @@ export function peopleOfWorld(w: KingdomWorld): [number, number, number, number]
 }
 
 /** Сводка из живого мира игры (карта открыта внутри игры): настоящие здания, жители, противники и награды. */
+/** Стоянка купленного корабля у норы (как `PIRATES.escape` на сервере) и радиус, в котором он считается стоящим там. */
+const PARKING = { x: -300, y: 4700, r: 400 };
+
+/** Где сейчас корабли королевства: то же правило, что в серверной сводке для лобби. */
+export function shipsOfWorld(w: KingdomWorld): readonly [number, number] {
+  if (w.ship.launch !== 2) return [0, 0];
+  const far = !!w.cafe?.bought && Math.hypot(w.navNow.x - PARKING.x, w.navNow.y - PARKING.y) <= PARKING.r;
+  return [w.shipLost ? 0 : far ? 2 : 1, w.trophy ? 1 : 0];
+}
+
 export function snapshotOfWorld(w: KingdomWorld): CampaignSnapshot {
   return {
     seed: w.seed,
@@ -172,5 +184,6 @@ export function snapshotOfWorld(w: KingdomWorld): CampaignSnapshot {
     sx: [w.secret.k, w.secret.i, w.secret.f],
     rewarded: [...w.claimed],
     people: peopleOfWorld(w),
+    ships: shipsOfWorld(w),
   };
 }

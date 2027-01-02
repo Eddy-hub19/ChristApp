@@ -4,6 +4,9 @@
  */
 import { ISLE, type ChapterDef } from './kingdom.config';
 
+/** Кроличий корабль после главы 12: куда везёт (зона Варрена) и сколько длится путь. */
+export const RABBIT_SHIP = { to: 5, ms: 12_000 } as const;
+
 const Z = 4;
 const zp = (...points: number[]) => ({ kind: 'zp' as const, zone: Z, points });
 

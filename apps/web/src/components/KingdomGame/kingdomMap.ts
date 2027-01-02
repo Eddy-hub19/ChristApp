@@ -374,18 +374,18 @@ export const CHAPTERS: readonly ChapterDef[] = [
   { id: 15, goals: [{ kind: "curefree", need: 3 }, { kind: "alpha" }] },
   { id: 16, goals: [{ kind: "clue", id: 0 }, { kind: "clue", id: 1 }, { kind: "clue", id: 2 }, { kind: "clue", id: 3 }, { kind: "clue", id: 4 }, { kind: "gather", res: "w", need: 30 }, { kind: "gather", res: "s", need: 20 }, { kind: "gather", res: "f", need: 15 }] },
   { id: 17, goals: [{ kind: "clue", id: 5 }, { kind: "build", site: 15 }, { kind: "rod" }, { kind: "catch", need: 3 }, { kind: "provisions", need: 12 }] },
-  { id: 18, goals: [{ kind: "boat" }, { kind: "board" }, { kind: "clue", id: 6 }, { kind: "clue", id: 7 }, { kind: "clue", id: 8 }] },
+  { id: 18, goals: [{ kind: "boat" }, { kind: "board" }] },
   { id: 19, goals: [{ kind: "clue", id: 9 }, { kind: "clue", id: 10 }, { kind: "clue", id: 11 }, { kind: "clue", id: 12 }] },
   { id: 20, goals: [{ kind: "clue", id: 13 }, { kind: "clue", id: 14 }, { kind: "stat", key: "zones", need: 2 }, { kind: "stat", key: "freed", need: 2 }] },
   { id: 21, goals: [{ kind: "stat", key: "wait", need: 2 }, { kind: "stat", key: "loaded", need: 2 }, { kind: "stat", key: "arr", need: 1 }, { kind: "stat", key: "homed", need: 2 }] },
   { id: 22, goals: [{ kind: "build", site: 16 }, { kind: "stat", key: "plant", need: 3 }, { kind: "stat", key: "watered", need: 3 }, { kind: "stat", key: "harvest", need: 3 }, { kind: "stat", key: "wool", need: 2 }, { kind: "provisions", need: 20 }] },
-  { id: 23, goals: [{ kind: "clue", id: 15 }, { kind: "clue", id: 16 }, { kind: "clue", id: 17 }, { kind: "clue", id: 18 }, { kind: "beast", id: 0 }] },
-  { id: 24, goals: [{ kind: "clue", id: 19 }, { kind: "fort", bit: 1 }, { kind: "fort", bit: 2 }, { kind: "fort", bit: 4 }, { kind: "fort", bit: 8 }] },
+  { id: 23, goals: [{ kind: "beast", id: 0 }] },
+  { id: 24, goals: [{ kind: "fort", bit: 1 }, { kind: "fort", bit: 2 }, { kind: "fort", bit: 4 }, { kind: "fort", bit: 8 }] },
   { id: 25, goals: [{ kind: "beast", id: 1 }, { kind: "fort", bit: 16 }] },
   {
     id: 26,
     goals: [
-      { kind: "have", res: "w", need: 500 },
+      { kind: "have", res: "w", need: 300 },
       { kind: "have", res: "s", need: 350 },
       { kind: "have", res: "food", need: 250 },
       { kind: "have", res: "i", need: 150 },
@@ -638,21 +638,30 @@ export const YARD_RECIPES: readonly YardRecipe[] = [
 export const YARD = { queueMax: 40, readyMax: 60, depotCap: 260, maxBatch: 20, speedPerCrew: 0.4, haulPerCrew: 0.35 } as const;
 export interface ShipStage {
   need: Partial<Record<ShipCode, number>>;
-  ms: number;
 }
 /** Этапы постройки корабля (зеркало SHIP_STAGES сервера). */
 export const SHIP_STAGES: readonly ShipStage[] = [
-  { need: { P: 10, F: 8 }, ms: 20000 },
-  { need: { P: 14, F: 12, R: 1 }, ms: 26000 },
-  { need: { P: 16, F: 12, R: 2 }, ms: 30000 },
-  { need: { P: 24, F: 16 }, ms: 26000 },
-  { need: { P: 16, F: 12, R: 4 }, ms: 26000 },
-  { need: { S: 6, R: 5 }, ms: 22000 },
-  { need: { P: 6, F: 6, R: 4 }, ms: 18000 },
-  { need: {}, ms: 12000 },
+  { need: { P: 10, F: 8 } },
+  { need: { P: 14, F: 12, R: 1 } },
+  { need: { P: 16, F: 12, R: 2 } },
+  { need: { P: 24, F: 16 } },
+  { need: { P: 10, F: 6 } },
+  { need: { P: 6, F: 6, R: 4 } },
+  { need: { S: 6, R: 5 } },
+  { need: { P: 4, F: 4, R: 4 } },
+  { need: { P: 2, F: 2 } },
 ];
+/** Шлюпка большого корабля (зеркало DINGHY сервера): части, спуск и трап. */
+export const DINGHY = {
+  id: 900,
+  stages: [{ P: 4 }, { P: 6, F: 4 }, { P: 4, F: 2 }, { P: 2, F: 4 }] as readonly Partial<Record<ShipCode, number>>[],
+  lowerMs: 3000,
+  ladder: { v: 36, u: 215, off: 30, reach: 70 },
+  stillV: 1.5,
+} as const;
+
 export const SHIP = {
-  len: 460, beam: 156, slip: { cx: -440, y0: 2110 }, berth: { cx: -252, y0: 2630 }, crewRef: 5, launchMs: 9000,
+  len: 460, beam: 156, slip: { cx: -440, y0: 2110 }, site: { x0: -360, x1: -270, y0: 2180, y1: 2450 }, dropMs: 150, berth: { cx: -252, y0: 2630 }, crewRef: 5, launchMs: 9000,
   /** Палуба у причала (проходимая часть): полуширина по длине с шагом `step` от кормы, препятствия (v0,u0,v1,u1) и трап к настилу причала. */
   deck: {
     step: 20,
@@ -1636,27 +1645,28 @@ export const BOAT = { levels: [
 ] as readonly { speedMul: number; cost: Record<string, number> }[], speed: 150, turn: 3.2, cost: { w: 30, s: 8, f: 6 } as Record<string, number>, boardRange: 140, shoreRange: 150, passOffset: 34 } as const;
 export const ROD = { cost: { w: 4 } as Record<string, number> } as const;
 export const FISH = { range: 130, windowMs: 1500, moveCancel: 60 } as const;
-export const CLUES: readonly { id: number; chapter: number; x: number; y: number; r: number }[] = [
+/** `off` - место убрано из сюжета: не рисуется и не показывается (зеркало сервера). */
+export const CLUES: readonly { id: number; chapter: number; x: number; y: number; r: number; off?: boolean }[] = [
   { id: 0, chapter: 16, x: 480, y: 700, r: 170 },
   { id: 1, chapter: 16, x: 1090, y: 1000, r: 170 },
   { id: 2, chapter: 16, x: 1200, y: 1250, r: 170 },
   { id: 3, chapter: 16, x: 1330, y: 1470, r: 140 },
   { id: 4, chapter: 16, x: 1480, y: 1520, r: 130 },
   { id: 5, chapter: 17, x: 1010, y: 2050, r: 130 },
-  { id: 6, chapter: 18, x: 1420, y: 2150, r: 170 },
-  { id: 7, chapter: 18, x: 1550, y: 2560, r: 170 },
-  { id: 8, chapter: 18, x: 1550, y: 2830, r: 200 },
+  { id: 6, chapter: 18, x: 1420, y: 2150, r: 170, off: true },
+  { id: 7, chapter: 18, x: 1550, y: 2560, r: 170, off: true },
+  { id: 8, chapter: 18, x: 1550, y: 2830, r: 200, off: true },
   { id: 9, chapter: 19, x: 1500, y: 2760, r: 120 },
   { id: 10, chapter: 19, x: 1560, y: 2860, r: 110 },
   { id: 11, chapter: 19, x: 1390, y: 3030, r: 130 },
   { id: 12, chapter: 19, x: 1530, y: 2800, r: 70 },
   { id: 13, chapter: 20, x: 1610, y: 2950, r: 120 },
   { id: 14, chapter: 20, x: 1560, y: 3180, r: 110 },
-  { id: 15, chapter: 23, x: 1500, y: 3560, r: 110 },
-  { id: 16, chapter: 23, x: 1430, y: 3700, r: 110 },
-  { id: 17, chapter: 23, x: 1570, y: 3820, r: 110 },
-  { id: 18, chapter: 23, x: 1540, y: 3900, r: 120 },
-  { id: 19, chapter: 24, x: 1500, y: 4260, r: 150 },
+  { id: 15, chapter: 23, x: 1500, y: 3560, r: 110, off: true },
+  { id: 16, chapter: 23, x: 1430, y: 3700, r: 110, off: true },
+  { id: 17, chapter: 23, x: 1570, y: 3820, r: 110, off: true },
+  { id: 18, chapter: 23, x: 1540, y: 3900, r: 120, off: true },
+  { id: 19, chapter: 24, x: 1500, y: 4260, r: 150, off: true },
   { id: 20, chapter: 27, x: 2810, y: 1838, r: 120 },
   { id: 21, chapter: 28, x: 3440, y: 1680, r: 150 },
   { id: 22, chapter: 29, x: 4440, y: 1680, r: 150 },

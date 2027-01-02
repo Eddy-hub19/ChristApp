@@ -32,8 +32,8 @@ describe("story spoilers", () => {
     expect(safeGoalLabel([beast], [true], 0, label, t)).toBe(label(beast));
   });
 
-  it("uses the agreed names for chapter 11 in every language", () => {
-    expect([ru, ua, en].map((m) => m.kingdom.chapters.arcs["11"].title)).toEqual(["Неизведанные воды", "Незвідані води", "Uncharted Waters"]);
+  it("uses the agreed names for chapter 12 in every language", () => {
+    expect([ru, ua, en].map((m) => m.kingdom.chapters.arcs["12"].title)).toEqual(["Неизведанные воды", "Незвідані води", "Uncharted Waters"]);
     expect([ru, ua, en].map((m) => m.kingdom.chapters.list["41"].title)).toEqual(["В открытом море", "У відкритому морі", "On the Open Sea"]);
   });
 });

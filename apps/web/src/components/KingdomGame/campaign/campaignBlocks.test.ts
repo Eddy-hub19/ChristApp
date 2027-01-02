@@ -11,19 +11,19 @@ const futureBlock = (id: number, first: number, n: number, load: () => Promise<B
   id,
   first,
   last: first + n - 1,
-  arcs: [{ n: 10, from: first, to: first + n - 1, anchor: first }],
+  arcs: [{ n: 11, from: first, to: first + n - 1, anchor: first }],
   load,
 });
 const fixtureRegistry = (load: () => Promise<BlockAssets>) => [CLIENT_BLOCKS[0], futureBlock(2, 31, 4, load)];
 
 describe("реестр клиентских блоков", () => {
-  it("боевой реестр: блок 1 (главы 1-30) в бандле и ленивый блок 2; 9 больших глав блока 1 подряд без дыр", () => {
+  it("боевой реестр: блок 1 (главы 1-30) в бандле и ленивый блок 2; 10 больших глав блока 1 подряд без дыр", () => {
     expect(CLIENT_BLOCKS).toHaveLength(17);
     expect(CLIENT_BLOCKS[1]).toMatchObject({ id: 2, first: 31 });
     expect(CLIENT_BLOCKS[1].load).toBeTypeOf("function");
     expect(CLIENT_BLOCKS[0]).toMatchObject({ id: 1, first: 1, last: CHAPTERS.length });
     expect(CLIENT_BLOCKS[0].load).toBeUndefined(); // блок 1 в основном бандле
-    expect(visibleArcs(30)).toHaveLength(9);
+    expect(visibleArcs(30)).toHaveLength(10);
   });
 
   it("старый сервер без `campaign`, мусор и неизвестные блоки: показываем только блок 1", () => {
@@ -41,9 +41,9 @@ describe("реестр клиентских блоков", () => {
 
   it("будущие большие главы не видны, пока блок не открыт", () => {
     const reg = fixtureRegistry(async () => assets(31, 4));
-    expect(arcsOfView(DEFAULT_VIEW, reg).map((a) => a.n)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9]);
+    expect(arcsOfView(DEFAULT_VIEW, reg).map((a) => a.n)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
     const open = parseCampaignView({ end: 34, blocks: [{ id: 1, first: 1, last: 30 }, { id: 2, first: 31, last: 34 }], notice: null }, reg);
-    expect(arcsOfView(open, reg).map((a) => a.n)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+    expect(arcsOfView(open, reg).map((a) => a.n)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
     expect(availableBlocks(DEFAULT_VIEW, reg).map((b) => b.id)).toEqual([1]);
     expect(viewForEnd(30, reg).blocks).toHaveLength(1);
     expect(viewForEnd(34, reg).end).toBe(34);
@@ -53,8 +53,8 @@ describe("реестр клиентских блоков", () => {
 
 describe("счётчики считаются по доступному контенту", () => {
   it("конец 30 - как раньше", () => {
-    expect([subsDone(16), subsTotal(), arcsDone(16), arcsTotal()]).toEqual([15, 30, 4, 9]);
-    expect([subsDone(31), subsTotal(), arcsDone(31), arcsTotal()]).toEqual([30, 30, 9, 9]);
+    expect([subsDone(16), subsTotal(), arcsDone(16), arcsTotal()]).toEqual([15, 30, 4, 10]);
+    expect([subsDone(31), subsTotal(), arcsDone(31), arcsTotal()]).toEqual([30, 30, 10, 10]);
   });
 
   it("конец 40: номер главы не обрезается по 31, «пройдено» наступает после 40", () => {

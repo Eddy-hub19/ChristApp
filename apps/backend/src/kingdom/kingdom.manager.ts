@@ -3,6 +3,7 @@ import { KingdomDiagnostics } from './kingdom.diagnostics';
 import { PRODUCTION_CAMPAIGN, chapterDefOf, endForSaved, publishedEnd, type CampaignRegistry } from './kingdom.campaign';
 import { DEFAULT_PRICES } from './economy/economy';
 import { SECRET_REWARD } from './economy/economy.defaults';
+import { ACHIEVEMENTS, ACHIEVEMENT_IDS, achievementKey, type AchievementId } from './kingdom.achievements';
 import { previewAllowed, previewUsersFromEnv } from './kingdom.preview';
 import { CHAPTERS, KINGDOM, SECRET, TEMPLE, type KingdomMode } from './kingdom.config';
 import { carryPlay, chapterStatsOf, totalPlayOf, type ChapterStats } from './kingdom.playtime';
@@ -958,6 +959,10 @@ export class KingdomManager {
         if (s.kind === 'carpet') void this.d.carpetReady?.(s.uid, s.readyAt)?.catch((e) => this.log(`carpet: ${String(e)}`));
         else if (s.kind === 'built') void this.saveLive(live);
         else if (s.kind === 'secret') void this.rewardSecret(live);
+        else if (s.kind === 'ach') {
+          void this.saveLive(live);
+          for (const uid of live.room.achieved[s.id] ?? []) void this.giveAchievement(live, uid, s.id);
+        }
         else if (s.kind === 'restart') {
           // сюжет вернулся к началу главы: сохраняем и просим клиентов перезайти за свежим состоянием
           void this.saveLive(live);
@@ -970,6 +975,8 @@ export class KingdomManager {
       }
       // состояние экспедиции изменилось: короткое сообщение обоим (полное, оно маленькое)
       if (room.takeExDirty()) for (const key of live.conns.values()) this.d.send(key, 'ex', room.exView());
+      const cafe = room.takeCafe();
+      if (cafe) for (const key of live.conns.values()) this.d.send(key, 'cf', cafe);
       const snap = room.snapshot();
       if (snap) {
         this.diag.snapshot(live.id, snap);
@@ -1022,6 +1029,20 @@ export class KingdomManager {
     }
   }
 
+  /** Рубины и карточка достижения; ключ в БД не даст выдать дважды. */
+  private async giveAchievement(live: Live, uid: string, id: AchievementId) {
+    const k = `${uid}:${id}`;
+    if (!this.d.rewardKey || live.tried.has(k)) return;
+    try {
+      const res = await this.d.rewardKey(uid, achievementKey(id), ACHIEVEMENTS[id]);
+      live.tried.add(k);
+      const key = live.conns.get(uid);
+      if (key && res.rubies > 0) this.d.send(key, 'ach', { id, rubies: res.rubies, balance: res.balance });
+    } catch (e) {
+      this.log(`achievement ${k}: ${String(e)}`);
+    }
+  }
+
   private rewardOf(chapter: number): number | Promise<number> {
     if (!chapterDefOf(this.d.campaign ?? PRODUCTION_CAMPAIGN, chapter)) return 0;
     return this.d.rewardOf ? this.d.rewardOf(chapter) : DEFAULT_PRICES.get(`reward:${chapter}`);
@@ -1043,7 +1064,7 @@ export class KingdomManager {
    */
   private async giveReward(live: Live, uid: string, chapter: number, notify = true) {
     const k = `${uid}:${chapter}`;
-    if (live.tried.has(k)) return;
+    if (live.tried.has(k) || live.room.noBackpay.has(chapter)) return;
     try {
       const value = this.rewardOf(chapter);
       // без лишнего тика, когда значение уже под рукой
@@ -1062,6 +1083,7 @@ export class KingdomManager {
   /** Нагорода, що не дійшла (збій БД в момент глави): при наступному вході повторюємо - ключ в БД не дасть видати двічі. */
   private async retryRewards(live: Live, uid: string) {
     await this.rewardSecret(live, uid);
+    for (const id of ACHIEVEMENT_IDS) if (live.room.achieved[id]?.includes(uid)) await this.giveAchievement(live, uid, id);
     for (const ch of live.room.done) {
       if (ch === TEMPLE.chapter && this.d.finale) {
         if (!live.finaleSaved) await this.saveLive(live);

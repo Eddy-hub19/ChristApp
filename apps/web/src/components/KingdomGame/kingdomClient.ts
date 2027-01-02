@@ -23,11 +23,14 @@ export interface KingdomClientOpts {
   onRestarted?: () => void;
   onSnapshot: (s: SnapshotMsg) => void;
   onPartner: (m: { i: number; name?: string; skin?: number; online: boolean }) => void;
+  onAchievement?: (a: { id: string; rubies: number; balance: number }) => void;
   onReward: (r: { chapter: number; rubies: number; balance: number; secret?: number }) => void;
   /** Состав кампании изменился (открылся новый блок): сырой ответ сервера, разбирается `parseCampaignView`. */
   onCampaign?: (raw: unknown) => void;
   /** Состояние экспедиции (глава 10) изменилось. */
   onExpedition?: (m: { ms: number; m: number }) => void;
+  /** Кафе в Варрене: приходит целиком при изменении. */
+  onCafe?: (m: unknown) => void;
   onError: (code: KingdomErrorCode) => void;
   /** Отказ действия со зданием: poor/cap/far/cooldown/locked/none/bad. */
   onUseError?: (code: string, scope?: "bench") => void;
@@ -94,9 +97,11 @@ export class KingdomClient {
     s.on("vs", (m: { f?: number; d?: VoicePayload }) => o.onVoice?.(m));
     s.on("pj", (m: Parameters<KingdomClientOpts["onPartner"]>[0]) => o.onPartner(m));
     s.on("r", (m: Parameters<KingdomClientOpts["onReward"]>[0]) => o.onReward(m));
+    s.on("ach", (m: { id: string; rubies: number; balance: number }) => o.onAchievement?.(m));
     s.on("cmp", (m: unknown) => o.onCampaign?.(m));
     s.on("ex", (m: { ms: number; m: number }) => o.onExpedition?.(m));
     // глава начата заново: переподключаемся тем же путём, что и после обрыва, и получаем свежее состояние мира
+    s.on("cf", (m: unknown) => o.onCafe?.(m));
     s.on("rs", () => {
       // сервер шлёт `rs` раньше ответа на команду, а переподключение этот ответ теряет
       this.testPending.forEach((done) => done());
@@ -375,6 +380,21 @@ export class KingdomClient {
     this.ship("storm", id);
   }
 
+  /** Брама и лабиринт Варрена (глава 13). */
+  warren(op: string) {
+    if (this.socket.connected && this.joined) this.socket.emit("zn", ["warren", op]);
+  }
+
+  /** Кафе в Варрене: дверь, кухня, зал и отплытие домой. */
+  /** Принять приглашение кроликов (старые сохранения после 50-й подглавы). */
+  acceptInvite() {
+    if (this.socket.connected && this.joined) this.socket.emit("zn", ["invite"]);
+  }
+
+  cafe(op: string) {
+    if (this.socket.connected && this.joined) this.socket.emit("zn", ["cafe", op]);
+  }
+
   zoneInspect(point: number) {
     if (this.socket.connected && this.joined) this.socket.emit("zn", ["inspect", point]);
   }
@@ -446,7 +466,7 @@ export class KingdomClient {
   }
 
   /** Управление кораблём: `helm`, `unhelm`, `pass`, `anchor`, `sail`, `dock`, `cast`, `gw` (у части есть аргумент 0/1). Отказ - `ue`. */
-  ship(op: string, arg?: number) {
+  ship(op: string, arg?: number | string) {
     if (this.socket.connected && this.joined) this.socket.emit("sh", arg === undefined ? [op] : [op, arg]);
   }
 

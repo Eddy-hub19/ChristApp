@@ -120,12 +120,39 @@ export const CAMPAIGN_BLOCKS: readonly CampaignBlock[] = [
   // Блок 17 (глава 25 «Рассвет», главы 181-190).
   { id: 17, first: 181, last: 190, chapters: BLOCK17_CHAPTERS, contentReady: true },
 ];
+/** Большие главы внутри блока 1 (`[первая, последняя]` подглава). В следующих блоках большая глава - весь блок. */
+const BLOCK1_BIG: readonly (readonly [number, number])[] = [
+  [1, 4], [5, 6], [7, 10], [11, 15], [16, 18], [19, 21], [22, 25], [26, 27], [28, 28], [29, 30],
+];
+
+/** Большая глава, в которой лежит подглава: в её пределах работает «начать большую главу заново». */
+export function bigRangeOf(reg: CampaignRegistry, chapter: number): { first: number; last: number } | undefined {
+  const b = blockOf(reg, chapter);
+  if (!b) return undefined;
+  if (b.id === 1) {
+    const big = BLOCK1_BIG.find(([from, to]) => chapter >= from && chapter <= to);
+    if (big) return { first: big[0], last: big[1] };
+  }
+  return { first: b.first, last: b.last };
+}
+
 /**
- * Единственный конфиг доступности кампании. На production открыты только большие главы 1-11 (блоки 1-3, внутренние главы 1-50):
- * главы 12-25 не видит никто, включая тестировщиков и закрытое тестирование. Локально открыто всё реализованное.
+ * Подглавы, получившие денежную награду позже своего выхода, по номеру ревизии наград. Кто прошёл такую подглаву раньше,
+ * задним числом ничего не получает (доплата старым игрокам не согласована).
+ */
+export const LATE_REWARDS: Readonly<Record<number, readonly number[]>> = { 1: [4, 10, 18, 21, 28, 36, 50] };
+export const REWARD_REVISION = 1;
+
+/** Подглавы из `done`, за которые не платим: сохранение ревизии `rev` прошло их, когда награды ещё не было. */
+export const noBackpayOf = (done: readonly number[], rev: number): number[] =>
+  Object.entries(LATE_REWARDS).flatMap(([r, list]) => (Number(r) > rev ? list.filter((ch) => done.includes(ch)) : []));
+
+/**
+ * Единственный конфиг доступности кампании. На production открыты только большие главы 1-13 (блоки 1-4, внутренние главы 1-60):
+ * главы 14-26 не видит никто, включая тестировщиков и закрытое тестирование. Локально открыто всё реализованное.
  * `KINGDOM_CAMPAIGN=all` открывает всё там, где локальный стенд запущен с `NODE_ENV=production` (docker-compose.dev.yml).
  */
-export const PRODUCTION_LAST_BLOCK = 3;
+export const PRODUCTION_LAST_BLOCK = 4;
 
 export function campaignBlocksFor(env: Record<string, string | undefined> = process.env): readonly CampaignBlock[] {
   const limited = env.NODE_ENV === 'production' && env.KINGDOM_CAMPAIGN !== 'all';

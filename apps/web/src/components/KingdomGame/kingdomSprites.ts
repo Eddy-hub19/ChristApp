@@ -1,5 +1,5 @@
 import { baySprite } from "./kingdomBay";
-import { BAY, ANCIENT, HEN, MOUNTAIN, LANDING, landingGeom, openLandings, BOAT_BERTHS, CLUES, FOREST, FOREST_TRAIL, FORT, FOX_BERTHS, FOX_PIER, PIER, type Pier, ISO_X, ISO_Y, SECRET, SITES, SPAWN, TERRITORIES, rng, type Rect } from "./kingdomMap";
+import { BAY, ANCIENT, HEN, MOUNTAIN, LANDING, landingGeom, openLandings, BOAT_BERTHS, FOREST, FOREST_TRAIL, FORT, FOX_BERTHS, FOX_PIER, PIER, type Pier, ISO_X, ISO_Y, SECRET, SITES, SPAWN, TERRITORIES, rng, type Rect } from "./kingdomMap";
 import { hipRoof } from "./kingdomBuild";
 import { mountainGround } from "./kingdomMountain";
 import { hensGround } from "./kingdomHens";
@@ -1614,7 +1614,7 @@ export function islandSprite(terr: number, seed: number, homePier = false, river
   return layer;
 }
 
-/** Лесная земля главы 23: тропа к пещере, подстилка из листьев, папоротники, следы медведя у мест из `CLUES`. */
+/** Лесная земля главы 23: тропа к пещере, подстилка из листьев, папоротники, старые медвежьи следы вдоль тропы (декор). */
 function forestDecor(g: CanvasRenderingContext2D, r: () => number) {
   // подстилка
   for (let i = 0; i < 160; i++) {
@@ -1689,12 +1689,6 @@ function forestDecor(g: CanvasRenderingContext2D, r: () => number) {
       const near = Math.min(1, acc / 16);
       paw(wx, wy, Math.atan2((ux + uy) * ISO_Y * 2, (ux - uy) * ISO_X), 0.6 + near * 0.45);
     }
-  }
-  // отпечатки в местах улик: большая свежая лапа в стороне от тропы
-  for (const cl of CLUES) {
-    if (cl.chapter !== 23 || cl.id === 18) continue;
-    paw(cl.x + 26, cl.y + 6, 0.2, 1.5);
-    paw(cl.x + 54, cl.y - 8, 0.1, 1.5);
   }
 }
 

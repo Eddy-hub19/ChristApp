@@ -1,4 +1,5 @@
 import { ISO_X, ISO_Y, SHIP, deckToWorld } from "./kingdomMap";
+import { shipPart } from "./kingdomShipSite";
 import type { ShipView } from "./kingdomWorld";
 import type { Sprite } from "./kingdomSprites";
 
@@ -821,46 +822,76 @@ export interface ShipSprites {
   freeBare: () => void;
 }
 
-function buildScene(stage: number, floating: boolean): Scene {
+// ───── девять частей корабля ─────
+/** Части по порядку стройки: киль, каркас, обшивка, палуба, каюта и трюм, мачты, паруса и канаты, штурвал и якорь, фонари и отделка. */
+export const SHIP_PARTS = 9;
+function mastsWithYards(sc: Scene) {
+  mastsAndYards(sc, true);
+}
+
+function sailsAndRopes(sc: Scene) {
+  for (const [mi, m] of MASTS.entries()) {
+    sail(sc, mi, m.course[0], m.course[1], m.hw, 18, mi === 0);
+    sail(sc, mi, m.top[0], m.top[1], m.tw, 12, false);
+  }
+  const bz = deckU(LEN - 36) + 16;
+  jib(sc, [0, MASTS[1].u + 8, deckU(MASTS[1].u) + MASTS[1].h - 14], [0, LEN + 54, deckU(LEN) + 34], [0, LEN - 40, bz], 8);
+  jib(sc, [0, MASTS[1].u + 8, deckU(MASTS[1].u) + MASTS[1].h * 0.62], [0, LEN - 26, deckU(LEN) + 36], [0, LEN - 56, bz], 6);
+  rigging(sc);
+}
+
+function helmAndAnchor(sc: Scene, floating: boolean) {
+  helm(sc);
+  anchor(sc);
+  bulwarkFence(sc, 1, 30, LEN - 52, [GAP_E]);
+  bulwarkFence(sc, -1, 30, LEN - 52, [GAP_W]);
+  if (!floating) ladder(sc, 0.3 * LEN, true);
+}
+
+const PART_BUILDERS: readonly ((sc: Scene, floating: boolean) => void)[] = [
+  keelAndPosts,
+  (sc) => ribs(sc, true),
+  (sc) => planking(sc, true),
+  deck,
+  (sc) => {
+    cabin(sc);
+    cargo(sc);
+  },
+  mastsWithYards,
+  sailsAndRopes,
+  helmAndAnchor,
+  lanterns,
+];
+
+/** Строит часть, оставляя только первую долю `k` её деталей: так каждая внесённая группа материалов достраивает корабль по кусочку. */
+function addPart(sc: Scene, build: (sc: Scene, floating: boolean) => void, floating: boolean, k: number) {
+  const layers = [sc.base, sc.rig, sc.rail, sc.cab];
+  const lines = [sc.lines.length, sc.under.length, sc.groups.length];
+  const before = layers.map((l) => l.length);
+  build(sc, floating);
+  if (k >= 1) return;
+  layers.forEach((l, i) => {
+    l.length = before[i] + Math.ceil((l.length - before[i]) * k);
+  });
+  sc.lines.length = lines[0] + Math.ceil((sc.lines.length - lines[0]) * k);
+  sc.under.length = lines[1] + Math.ceil((sc.under.length - lines[1]) * k);
+  // парус живёт группой: недошитый не анимируется
+  sc.groups.length = lines[2];
+}
+
+function buildScene(done: number, floating: boolean, part = 0): Scene {
   const sc: Scene = { base: [], rig: [], rail: [], cab: [], groups: [], lines: [], under: [], zoff: floating ? -WL : KZ };
-  if (stage <= 0) {
+  if (done <= 0) {
     // подготовка: брусья киля лежат на блоках, рядом стопка досок
     for (const [off, len] of [[-9, 300], [9, 340]] as const) box(sc, "base", off - 5, 70, 0.5, off + 5, 70 + len, 9, "#d4ab6c");
     box(sc, "base", 38, 30, 0, 74, 120, 13, "#c39a60");
-    return sc;
   }
-  keelAndPosts(sc);
-  if (stage === 2 || stage === 3) ribs(sc, stage === 3);
-  if (stage >= 3) {
-    planking(sc, true);
-    if (stage === 3) floorBeams(sc);
-  }
-  if (stage >= 4) {
-    deck(sc);
-    cargo(sc);
-  }
-  if (stage >= 5) {
-    cabin(sc);
-    mastsAndYards(sc, true);
-  }
-  if (stage >= 6) {
-    for (const [mi, m] of MASTS.entries()) {
-      sail(sc, mi, m.course[0], m.course[1], m.hw, 18, mi === 0);
-      sail(sc, mi, m.top[0], m.top[1], m.tw, 12, false);
-    }
-    const bz = deckU(LEN - 36) + 16;
-    jib(sc, [0, MASTS[1].u + 8, deckU(MASTS[1].u) + MASTS[1].h - 14], [0, LEN + 54, deckU(LEN) + 34], [0, LEN - 40, bz], 8);
-    jib(sc, [0, MASTS[1].u + 8, deckU(MASTS[1].u) + MASTS[1].h * 0.62], [0, LEN - 26, deckU(LEN) + 36], [0, LEN - 56, bz], 6);
-    rigging(sc);
-  }
-  if (stage >= 7) {
-    helm(sc);
-    anchor(sc);
-    bulwarkFence(sc, 1, 30, LEN - 52, [GAP_E]);
-    bulwarkFence(sc, -1, 30, LEN - 52, [GAP_W]);
-    if (!floating) ladder(sc, 0.3 * LEN, true);
-  }
-  if (stage >= 8) lanterns(sc);
+  PART_BUILDERS.forEach((build, i) => {
+    const k = i < done ? 1 : i === done ? part : 0;
+    // поперечные балки трюма видны, пока их не закрыла палуба
+    if (i === 3 && done === 3) floorBeams(sc);
+    if (k > 0) addPart(sc, build, floating, k);
+  });
   return sc;
 }
 
@@ -957,11 +988,11 @@ function cabBounds(): { x0: number; y0: number; x1: number; y1: number } {
  * Спрайты корабля для этапа 0-8: на стапеле или на воде (ватерлиния, пена). `idx` - поворот на воде (0 - у причала, как утверждено);
  * при повороте каюта идёт отдельным слоем, а борт, обращённый к зрителю, - в слое оснастки.
  */
-export function buildShipSprites(stage: number, floating: boolean, idx = 0, docked = true): ShipSprites {
+export function buildShipSprites(stage: number, floating: boolean, idx = 0, docked = true, part = 0): ShipSprites {
   setShipRot(floating ? headAngle(idx) : 0);
   DOCKED = docked;
   try {
-    return buildSprites(stage, floating, idx, docked);
+    return buildSprites(stage, floating, idx, docked, buildScene(stage, floating, part));
   } finally {
     setShipRot(0);
     DOCKED = true;
@@ -991,8 +1022,7 @@ export function beginShipBuild(stage: number, floating: boolean, idx = 0, docked
   };
 }
 
-function buildSprites(stage: number, floating: boolean, idx: number, docked: boolean, scIn?: Scene): ShipSprites {
-  const sc = scIn ?? buildScene(stage, floating);
+function buildSprites(stage: number, floating: boolean, idx: number, docked: boolean, sc: Scene): ShipSprites {
   const b = bounds();
   const W = Math.ceil((b.x1 - b.x0) * SC);
   const H = Math.ceil((b.y1 - b.y0) * SC);
@@ -1156,7 +1186,9 @@ export interface ShipPlace {
   /** Начало координат корабля в мире (корма, ось). */
   x: number;
   y: number;
+  /** Готовых частей (0..9) и доля следующей. */
   stage: number;
+  part: number;
   /** 0..1: доля варианта «на воде» (плавный переход при спуске). */
   water: number;
   /** На воде у причала или на плаву (качка). */
@@ -1177,22 +1209,23 @@ const ease2 = (s: number) => s * s;
 export function shipPlace(sh: ShipView, now: number): ShipPlace | null {
   const sl = SHIP.slip;
   const br = SHIP.berth;
-  if (sh.launch === 2) return { x: br.cx, y: br.y0, stage: 8, water: 1, afloat: true, splash: 0, speed: 0 };
+  if (sh.launch === 2) return { x: br.cx, y: br.y0, stage: 9, part: 0, water: 1, afloat: true, splash: 0, speed: 0 };
   if (sh.launch === 1 && sh.launchAt !== null) {
     const k = clamp((now - sh.launchAt) / SHIP.launchMs, 0, 1);
-    if (k >= 1) return { x: br.cx, y: br.y0, stage: 8, water: 1, afloat: true, splash: 0, speed: 0 };
+    if (k >= 1) return { x: br.cx, y: br.y0, stage: 9, part: 0, water: 1, afloat: true, splash: 0, speed: 0 };
     const slide = 0.55;
     if (k < slide) {
       const d = SLIDE * ease2(k / slide);
-      return { x: sl.cx, y: sl.y0 + d, stage: 8, water: sm(clamp((d - 130) / 70, 0, 1)), afloat: d > 200, splash: clamp((d - 150) / 200, 0, 1) * (d > 150 ? 1 : 0), speed: d > 200 ? clamp((k / slide) * 0.9, 0, 1) : 0 };
+      return { x: sl.cx, y: sl.y0 + d, stage: 9, part: 0, water: sm(clamp((d - 130) / 70, 0, 1)), afloat: d > 200, splash: clamp((d - 150) / 200, 0, 1) * (d > 150 ? 1 : 0), speed: d > 200 ? clamp((k / slide) * 0.9, 0, 1) : 0 };
     }
     const g = (k - slide) / (1 - slide);
     const e = 1 - Math.pow(1 - g, 3);
-    return { x: sl.cx + (br.cx - sl.cx) * e, y: sl.y0 + SLIDE + (br.y0 - sl.y0 - SLIDE) * e, stage: 8, water: 1, afloat: true, splash: clamp(1 - g * 2.4, 0, 1) * 0.8, speed: Math.pow(1 - g, 2) * 0.9 };
+    return { x: sl.cx + (br.cx - sl.cx) * e, y: sl.y0 + SLIDE + (br.y0 - sl.y0 - SLIDE) * e, stage: 9, part: 0, water: 1, afloat: true, splash: clamp(1 - g * 2.4, 0, 1) * 0.8, speed: Math.pow(1 - g, 2) * 0.9 };
   }
   const stage = sh.stage;
-  if (stage <= 0 && !sh.building) return null;
-  return { x: sl.cx, y: sl.y0, stage, water: 0, afloat: false, splash: 0, speed: 0 };
+  const part = shipPart(stage, sh.sd);
+  if (stage <= 0 && part <= 0 && !sh.building) return null;
+  return { x: sl.cx, y: sl.y0, stage, part, water: 0, afloat: false, splash: 0, speed: 0 };
 }
 
 /** Флаг королевства на топе грот-мачты: рисуется каждый кадр (развевается), остальной корабль - готовый спрайт. */

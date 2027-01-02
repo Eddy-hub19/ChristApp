@@ -19,6 +19,7 @@ import { structPieces, pieceActive, type Piece, type PieceEnv } from "../kingdom
 import { mountainPieces } from "../kingdomMountain";
 import { henPieces } from "../kingdomHens";
 import { ancientPieces } from "../kingdomAncient";
+import { THRESHOLD_FROM, collectThreshold } from "./campaignThreshold";
 import {
   ANCIENT,
   BOAT_BERTHS,
@@ -77,7 +78,7 @@ import { CHAPTER_PLACES, SCENE_INTERIOR, WORLD_BOUNDS, iso, worldBounds, type Pt
 import { createMapWorld, siteLevels, type CampaignSnapshot, type LiveGoals } from "./campaignData";
 import { FogField } from "./campaignFog";
 import { LAND_RES, landSprite } from "./campaignLandSprite";
-import { NEW_FROM, visibleLands, type Land } from "./campaignLands";
+import { LANDS, NEW_FROM, visibleLands, type Land } from "./campaignLands";
 import { bossState, liveBossDone, liveGoalDone, segmentGold, siteState, territoryOpen } from "./campaignProgress";
 import { visibleArcs, type Arc } from "./campaignArcs";
 import { arcRouteSegments, type RoutePart } from "./campaignRoute";
@@ -443,7 +444,7 @@ export class CampaignWorldRenderer {
       if (st.cur < land.first) this.cloudsOver(cam, t, (b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2, land.zone);
     }
     this.evictLands(now);
-    this.drawOpenSea(cam, end, st.cur);
+    this.drawShips(cam, end);
   }
 
   private land(land: Land, locked: boolean, res: number, now: number): Layer {
@@ -484,17 +485,31 @@ export class CampaignWorldRenderer {
     c.globalAlpha = 1;
   }
 
-  /** Открытое море: наш построенный корабль на пути от бухты к острову кораблекрушения. */
-  private drawOpenSea(cam: Camera, end: number, cur: number) {
-    if (end < NEW_FROM || cur < NEW_FROM) return;
-    const q = iso(OPEN_SEA[0], OPEN_SEA[1]);
-    const z = cam.z;
-    const X = q.x * z + cam.x;
-    const Y = q.y * z + cam.y;
+  /** Корабли по состоянию королевства: наш - в родных водах или у норы, трофейный - рядом с бухтой. */
+  private drawShips(cam: Camera, end: number) {
+    const ships = this.state!.snapshot?.ships;
+    if (end < NEW_FROM || !ships) return;
+    const [home, trophy] = ships;
+    // 5 - зона Варрена (`INTERIORS.warren`)
+    const warren = home === 2 ? LANDS.find((l) => l.def.id === 5) : undefined;
+    if (home === 1) this.shipAt(cam, iso(OPEN_SEA[0], OPEN_SEA[1]), false);
+    // у норы: под берегом земли, в море
+    else if (warren) this.shipAt(cam, { x: (warren.box.x0 + warren.box.x1) / 2 + 300, y: warren.box.y1 + 120 }, false);
+    if (trophy) this.shipAt(cam, iso(OPEN_SEA[0] + 620, OPEN_SEA[1] - 260), true);
+  }
+
+  private shipAt(cam: Camera, q: { x: number; y: number }, captured: boolean) {
+    const z = cam.z * (captured ? 0.86 : 1);
+    const X = q.x * cam.z + cam.x;
+    const Y = q.y * cam.z + cam.y;
     if (X < -600 * z || X > this.W + 600 * z || Y < -600 * z || Y > this.H + 300 * z) return;
-    this.ship ??= buildShipSprites(8, true, 2, false);
+    this.ship ??= buildShipSprites(9, true, 2, false);
+    const c = this.ctx;
+    // захваченный - тот же тёмный корпус, что и в море
+    if (captured) c.filter = "brightness(0.55) saturate(0.8)";
     this.spr(this.ship.base, X, Y, z);
     this.spr(this.ship.rig, X, Y, z);
+    if (captured) c.filter = "none";
   }
 
   private bridge(id: number): Layer | null {
@@ -652,6 +667,7 @@ export class CampaignWorldRenderer {
     this.collectWinter(items, cam, st);
     this.collectBuildings(items, cam, open, st, t, now);
     this.collectPieces(items, cam, open, st, now);
+    if (st.cur >= THRESHOLD_FROM && this.arcs.some((a) => a.to > THRESHOLD_FROM) && z >= 0.07) collectThreshold(items, c, cam, t, this.W, this.H);
     this.collectLairs(items, cam, open, st);
     this.collectBosses(items, cam, open, st, now);
     this.collectResidents(items, cam, now);

@@ -521,21 +521,21 @@ export const CHAPTERS: readonly ChapterDef[] = [
   // Глава 16: вернуться домой, найти пустые дома, следы лисиц, берег и след корабля; запасы - подготовка к поискам.
   { id: 16, goals: [{ kind: 'clue', id: 0 }, { kind: 'clue', id: 1 }, { kind: 'clue', id: 2 }, { kind: 'clue', id: 3 }, { kind: 'clue', id: 4 }, { kind: 'gather', res: 'w', need: 30 }, { kind: 'gather', res: 's', need: 20 }, { kind: 'gather', res: 'f', need: 15 }] },
   { id: 17, goals: [{ kind: 'clue', id: 5 }, { kind: 'build', site: 15 }, { kind: 'rod' }, { kind: 'catch', need: 3 }, { kind: 'provisions', need: 12 }] },
-  { id: 18, goals: [{ kind: 'boat' }, { kind: 'board' }, { kind: 'clue', id: 6 }, { kind: 'clue', id: 7 }, { kind: 'clue', id: 8 }] },
+  { id: 18, goals: [{ kind: 'boat' }, { kind: 'board' }] },
   // 1.2, этап 3В. 19: остров лисиц (разведка). 20: рынок, охрана, клетки. 21: перевозка. 22: возрождение, огород, шерсть.
   { id: 19, goals: [{ kind: 'clue', id: 9 }, { kind: 'clue', id: 10 }, { kind: 'clue', id: 11 }, { kind: 'clue', id: 12 }] },
   { id: 20, goals: [{ kind: 'clue', id: 13 }, { kind: 'clue', id: 14 }, { kind: 'stat', key: 'zones', need: 2 }, { kind: 'stat', key: 'freed', need: 2 }] },
   { id: 21, goals: [{ kind: 'stat', key: 'wait', need: 2 }, { kind: 'stat', key: 'loaded', need: 2 }, { kind: 'stat', key: 'arr', need: 1 }, { kind: 'stat', key: 'homed', need: 2 }] },
   { id: 22, goals: [{ kind: 'build', site: 16 }, { kind: 'stat', key: 'plant', need: 3 }, { kind: 'stat', key: 'watered', need: 3 }, { kind: 'stat', key: 'harvest', need: 3 }, { kind: 'stat', key: 'wool', need: 2 }, { kind: 'provisions', need: 20 }] },
   // 1.2, этап 4: лес, крепость, король лисиц. Все цели выполнимы после поражения: зверь лечится, игроки оживают у дома.
-  { id: 23, goals: [{ kind: 'clue', id: 15 }, { kind: 'clue', id: 16 }, { kind: 'clue', id: 17 }, { kind: 'clue', id: 18 }, { kind: 'beast', id: 0 }] },
-  { id: 24, goals: [{ kind: 'clue', id: 19 }, { kind: 'fort', bit: 1 }, { kind: 'fort', bit: 2 }, { kind: 'fort', bit: 4 }, { kind: 'fort', bit: 8 }] },
+  { id: 23, goals: [{ kind: 'beast', id: 0 }] },
+  { id: 24, goals: [{ kind: 'fort', bit: 1 }, { kind: 'fort', bit: 2 }, { kind: 'fort', bit: 4 }, { kind: 'fort', bit: 8 }] },
   { id: 25, goals: [{ kind: 'beast', id: 1 }, { kind: 'fort', bit: 16 }] },
   // Главы 26-30 (наследие древних). 26: процветание - накопленное засчитывается, улучшения, Великая ратуша.
   {
     id: 26,
     goals: [
-      { kind: 'have', res: 'w', need: 500 },
+      { kind: 'have', res: 'w', need: 300 },
       { kind: 'have', res: 's', need: 350 },
       { kind: 'have', res: 'food', need: 250 },
       { kind: 'have', res: 'i', need: 150 },
@@ -1214,16 +1214,17 @@ export const FISH = {
   species: [['k', 60], ['o', 32], ['g', 8]] as readonly (readonly [string, number])[],
 } as const;
 /** Сюжетные места: найти = подойти на `r`. Состояние хранится битами. */
-export const CLUES: readonly { id: number; chapter: number; x: number; y: number; r: number }[] = [
+/** `off` - место убрано из сюжета: не находится и не рисуется. Запись остаётся, чтобы id и биты сохранений не сдвигались. */
+export const CLUES: readonly { id: number; chapter: number; x: number; y: number; r: number; off?: boolean }[] = [
   { id: 0, chapter: 16, x: 480, y: 700, r: 170 },
   { id: 1, chapter: 16, x: 1090, y: 1000, r: 170 },
   { id: 2, chapter: 16, x: 1200, y: 1250, r: 170 },
   { id: 3, chapter: 16, x: 1330, y: 1470, r: 140 },
   { id: 4, chapter: 16, x: 1480, y: 1520, r: 130 },
   { id: 5, chapter: 17, x: 1010, y: 2050, r: 130 },
-  { id: 6, chapter: 18, x: 1420, y: 2150, r: 170 },
-  { id: 7, chapter: 18, x: 1550, y: 2560, r: 170 },
-  { id: 8, chapter: 18, x: 1550, y: 2830, r: 200 },
+  { id: 6, chapter: 18, x: 1420, y: 2150, r: 170, off: true },
+  { id: 7, chapter: 18, x: 1550, y: 2560, r: 170, off: true },
+  { id: 8, chapter: 18, x: 1550, y: 2830, r: 200, off: true },
   // этап 3В: остров лисиц
   { id: 9, chapter: 19, x: 1500, y: 2760, r: 120 },
   { id: 10, chapter: 19, x: 1560, y: 2860, r: 110 },
@@ -1232,11 +1233,11 @@ export const CLUES: readonly { id: number; chapter: number; x: number; y: number
   { id: 13, chapter: 20, x: 1610, y: 2950, r: 120 },
   { id: 14, chapter: 20, x: 1560, y: 3180, r: 110 },
   // глава 23: следы медведя по лесной тропе и пещера; глава 24: вид на крепость
-  { id: 15, chapter: 23, x: 1500, y: 3560, r: 110 },
-  { id: 16, chapter: 23, x: 1430, y: 3700, r: 110 },
-  { id: 17, chapter: 23, x: 1570, y: 3820, r: 110 },
-  { id: 18, chapter: 23, x: 1540, y: 3900, r: 120 },
-  { id: 19, chapter: 24, x: 1500, y: 4260, r: 150 },
+  { id: 15, chapter: 23, x: 1500, y: 3560, r: 110, off: true },
+  { id: 16, chapter: 23, x: 1430, y: 3700, r: 110, off: true },
+  { id: 17, chapter: 23, x: 1570, y: 3820, r: 110, off: true },
+  { id: 18, chapter: 23, x: 1540, y: 3900, r: 120, off: true },
+  { id: 19, chapter: 24, x: 1500, y: 4260, r: 150, off: true },
   // глава 27: вход в заброшенную шахту на горном острове
   { id: 20, chapter: 27, x: 2810, y: 1838, r: 120 },
   // глава 28: берег королевства курочек (причал и начало дороги)
@@ -1379,12 +1380,36 @@ export const BEAR = {
   swipe: { range: 88, arc: 1.7, windupMs: 650, dmg: 2, everyMs: 2300 },
   /** Рывок: упреждение, дальность, время, ширина, урон, паузы по фазам. */
   charge: { windupMs: 950, dist: 370, ms: 430, width: 52, dmg: 3, everyMs: [0, 9000, 6500] as readonly number[], minDist: 150 },
-  /** Мощный удар по площади вокруг медведя. */
+  /** Мощный удар по площади вокруг медведя; только в ярости (фаза 2). */
   slam: { windupMs: 1250, radius: 135, dmg: 3, everyMs: [0, 12000, 8500] as readonly number[] },
   /** Первая атака через столько мс после пробуждения. */
   firstMs: 1800,
   /** Лечение, если бой брошен или оба игрока погибли (доля макс. здоровья в секунду). */
   resetHealPerSec: 0.12,
+} as const;
+
+/**
+ * Глава 23: маленькие медведи. Нападают первыми, большой медведь выходит из пещеры только когда все они побеждены.
+ * Пещерный моб `kind` (клиент получает в `cm`, mode 1 - замах перед укусом). Числа черновые.
+ */
+export const BEAR_CUBS = {
+  kind: 4,
+  slot: -6,
+  /** Места у пещеры (сдвиг от `FOREST.cave`); в соло появляются первые `countSolo`. */
+  spots: [
+    { dx: -90, dy: -30 },
+    { dx: 90, dy: -30 },
+    { dx: -50, dy: -110 },
+    { dx: 50, dy: -110 },
+  ],
+  countSolo: 3,
+  hp: 8,
+  radius: 18,
+  speed: 105,
+  dmg: 1,
+  biteRange: 30,
+  windupMs: 450,
+  biteMs: 1400,
 } as const;
 
 /**

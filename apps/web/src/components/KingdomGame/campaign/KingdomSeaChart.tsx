@@ -9,6 +9,7 @@ import { rng } from "../kingdomMap";
 import { bushSprite, islandSprite, rockSprite, treeSprite, type Sprite } from "../kingdomSprites";
 import { buildShipSprites, freeShipSprites } from "../kingdomShip";
 import type { KingdomWorld } from "../kingdomWorld";
+import { shipsOfWorld } from "./campaignData";
 import { coastOf, landSprite } from "./campaignLandSprite";
 import { LANDS } from "./campaignLands";
 
@@ -69,6 +70,53 @@ function shore(c: CanvasRenderingContext2D, i: number, x: number, y: number, ope
   }
 }
 
+/** Что ждёт у берега (подэтап 5.3): мачта затонувшего корабля и щупальце, флаг енотов, острые скалы в пене. */
+function emblem(c: CanvasRenderingContext2D, i: number, x: number, y: number) {
+  c.save();
+  c.translate(x, y);
+  c.lineCap = "round";
+  const line = (pts: readonly number[], color: string, width: number) => {
+    c.strokeStyle = color;
+    c.lineWidth = width;
+    c.beginPath();
+    c.moveTo(pts[0], pts[1]);
+    for (let k = 2; k < pts.length; k += 2) c.lineTo(pts[k], pts[k + 1]);
+    c.stroke();
+  };
+  const fill = (pts: readonly number[], color: string) => {
+    c.fillStyle = color;
+    c.beginPath();
+    c.moveTo(pts[0], pts[1]);
+    for (let k = 2; k < pts.length; k += 2) c.lineTo(pts[k], pts[k + 1]);
+    c.fill();
+  };
+  if (i === 0) {
+    line([-4, 6, 3, -20], "#4a3424", 3);
+    line([-8, -10, 9, -14], "#4a3424", 2);
+    c.strokeStyle = "#d9607a";
+    c.lineWidth = 4;
+    c.beginPath();
+    c.moveTo(16, 8);
+    c.bezierCurveTo(24, -8, 8, -12, 14, -20);
+    c.stroke();
+    line([-16, 7, 22, 9], "rgba(240,252,255,0.9)", 2);
+  } else if (i === 1) {
+    fill([-18, 2, 18, 2, 12, 10, -12, 10], "#5a3b28");
+    line([0, 2, 0, -22], "#33241a", 2);
+    fill([0, -22, 18, -18, 0, -10], "#22262b");
+    // мордочка енота на флаге
+    fill([4, -18, 12, -17, 8, -13], "#d8dde0");
+    fill([5, -17.5, 7.5, -17, 6, -15.5], "#22262b");
+    fill([9, -17, 11.5, -16.6, 10, -15], "#22262b");
+  } else {
+    fill([-20, 9, -11, -14, -3, 9], "#4d585c");
+    fill([-6, 9, 4, -22, 13, 9], "#3f4a4e");
+    fill([9, 9, 16, -9, 23, 9], "#68777b");
+    line([-24, 10, -14, 7, -4, 11, 8, 7, 18, 11, 26, 8], "rgba(240,252,255,0.95)", 2.4);
+  }
+  c.restore();
+}
+
 function caption(c: CanvasRenderingContext2D, text: string, x: number, y: number) {
   c.font = "700 9px system-ui, sans-serif";
   c.textAlign = "center";
@@ -82,7 +130,11 @@ function caption(c: CanvasRenderingContext2D, text: string, x: number, y: number
 export default function KingdomSeaChart({ world, known, target, route, nameOf, wreckName, label }: Props) {
   const ref = useRef<HTMLCanvasElement | null>(null);
   const names = SHORES.map((_, i) => nameOf(i));
-  const key = JSON.stringify([known, target, route, wreckName, names, world.seed]);
+  // до спуска на воду сервер кораблей не присылает: рисуем корабль у бухты, как задумано на карте
+  const [home, trophy] = world.ship.launch === 2 ? shipsOfWorld(world) : [world.shipLost ? 0 : 1, 0];
+  // маршруты выбирают с подглавы 39; у комнат, прошедших её раньше, их нет
+  const routes = world.chapter === 39 || world.ex.rt !== undefined;
+  const key = JSON.stringify([known, target, route, routes, wreckName, names, world.seed, home, trophy]);
   useEffect(() => {
     const cv = ref.current;
     const c = cv?.getContext("2d");
@@ -145,13 +197,26 @@ export default function KingdomSeaChart({ world, known, target, route, nameOf, w
           c.stroke();
           c.setLineDash([]);
         }
+        if (routes && known[i]) emblem(c, i, x - 30, y + 16);
         caption(c, known[i] ? names[i] : "?", x, y + 34);
       });
     }
-    const ship = buildShipSprites(8, true, 2, false);
-    put(c, ship.base, HOME[0] + 34, HOME[1] - 12, 0.13);
-    put(c, ship.rig, HOME[0] + 34, HOME[1] - 12, 0.13);
-    freeShipSprites(ship);
+    // разбитого корабля нет нигде; купленный сначала стоит в дальнем море; трофей - рядом с нашим
+    if (home || trophy) {
+      const ship = buildShipSprites(9, true, 2, false);
+      const draw = (x: number, y: number, k: number) => {
+        put(c, ship.base, x, y, k);
+        put(c, ship.rig, x, y, k);
+      };
+      if (home === 1) draw(HOME[0] + 34, HOME[1] - 12, 0.13);
+      else if (home === 2) draw(270, 140, 0.13);
+      if (trophy) {
+        c.filter = "brightness(0.55) saturate(0.8)";
+        draw(HOME[0] + 76, HOME[1] + 10, 0.11);
+        c.filter = "none";
+      }
+      freeShipSprites(ship);
+    }
     // перерисовка только при смене состояния (ключ собирает всё, что видно)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);

@@ -44,7 +44,7 @@ describe('Великая ратуша: площадка и глава 26', () =>
     expect(c.id).toBe(26);
     expect(CHAPTERS.length).toBeGreaterThanOrEqual(28);
     expect(c.goals).toEqual([
-      { kind: 'have', res: 'w', need: 500 },
+      { kind: 'have', res: 'w', need: 300 },
       { kind: 'have', res: 's', need: 350 },
       { kind: 'have', res: 'food', need: 250 },
       { kind: 'have', res: 'i', need: 150 },
@@ -147,10 +147,10 @@ describe('Цель have: накопленное засчитывается, ни
 
   it('засчитанная цель остаётся засчитанной после траты (ратуша списывает ресурсы), но не раньше', () => {
     const r = setup();
-    r.store = { w: 499 };
+    r.store = { w: 299 };
     run(r, 300);
     expect(done(r, GI.w)).toBe(false);
-    r.store.w = 500;
+    r.store.w = 300;
     run(r, 200);
     expect(done(r, GI.w)).toBe(true);
     r.store.w = 0;
@@ -174,14 +174,14 @@ describe('Цель have: накопленное засчитывается, ни
     expect(r.store.w).toBe(100);
   });
 
-  it('соло: цели масштабируются на 60% (500 -> 300), еда 250 -> 150', () => {
+  it('соло: цели масштабируются на 60% (300 -> 180), еда 250 -> 150', () => {
     const r = setup('solo');
-    expect(need(r, GI.w)).toBe(300);
+    expect(need(r, GI.w)).toBe(180);
     expect(need(r, GI.s)).toBe(210);
     expect(need(r, GI.food)).toBe(150);
     expect(need(r, GI.i)).toBe(90);
     expect(need(r, GI.l)).toBe(30);
-    r.store = { w: 300 };
+    r.store = { w: 180 };
     run(r, 200);
     expect(done(r, GI.w)).toBe(true);
   });
@@ -210,22 +210,23 @@ describe('Цель upgrades: улучшения за главу и авто-за
     (r as any).structInit(id);
   };
 
-  it('считает улучшения за главу, не накопленные уровни; три улучшения закрывают цель', () => {
+  it('улучшения, сделанные раньше, засчитываются; три уровня закрывают цель', () => {
     const r = setup();
     build(r, 3);
     build(r, 10);
-    r.sites[0].level = 2; // улучшено до начала главы - не считается
+    r.sites[0].level = 2; // улучшено до начала главы - считается
     r.store = { w: 900, s: 900, i: 900 };
-    expect(have(r, GI.upg)).toBe(0);
-    at(r, 0);
-    expect(up(r, 0)).toBe('ok');
     expect(have(r, GI.upg)).toBe(1);
     expect(done(r, GI.upg)).toBe(false);
+    at(r, 0);
+    expect(up(r, 0)).toBe('ok');
+    expect(have(r, GI.upg)).toBe(2);
     at(r, 3);
     expect(up(r, 3)).toBe('ok');
     at(r, 10);
     expect(up(r, 10)).toBe('ok');
-    expect(have(r, GI.upg)).toBe(3);
+    // 2 уровня площадки 0 + по одному у двух новых
+    expect(have(r, GI.upg)).toBe(4);
     expect(done(r, GI.upg)).toBe(true);
     // счётчик уходит в сохранение и сбрасывается новой главой
     expect(roundTrip(r).stats?.upg).toBe(3);
@@ -263,7 +264,8 @@ describe('Цель upgrades: улучшения за главу и авто-за
     // но новое неулучшенное здание снимает авто-зачёт
     build(r, 3);
     expect(r.upgradesExhausted()).toBe(false);
-    expect(done(r, GI.upg)).toBe(false);
+    // уже сделанные уровни всё равно засчитаны
+    expect(done(r, GI.upg)).toBe(true);
   });
 
   it('авто-зачёт не срабатывает без единого улучшаемого здания; соло: нужно 2 улучшения', () => {

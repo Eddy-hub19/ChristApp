@@ -55,6 +55,15 @@ export const KINGDOM_NEWS: NewsEntry[] = [
       { icon: "speed", text: { ua: "Снігова долина, санчата й лижі", ru: "Снежная долина, сани и лыжи", en: "Snow Valley, sleds and skis" } },
     ],
   },
+  {
+    version: 4,
+    date: "2027-01-02",
+    items: [
+      { icon: "boat", text: { ua: "Нові сюжетні глави", ru: "Новые сюжетные главы", en: "New story chapters" } },
+      { icon: "helper", text: { ua: "Королівство кроликів і кафе", ru: "Королевство кроликов и кафе", en: "Rabbit Kingdom and café" } },
+      { icon: "chest", text: { ua: "Досягнення", ru: "Достижения", en: "Achievements" } },
+    ],
+  },
 ];
 
 /** Нововведения для тех, кто прошёл 30-ю внутреннюю главу; показываются один раз, своя отметка «просмотрено». */

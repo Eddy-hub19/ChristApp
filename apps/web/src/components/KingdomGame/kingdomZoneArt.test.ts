@@ -13,7 +13,7 @@ describe("оформление сюжетных зон", () => {
         const def = INTERIORS[zid];
         const art = ZONE_ART[zid];
         const zones = INTERIORS.map(() => [0x3ff, seen]);
-        const world = { chapter: 99, zones, zoneOpen: () => true, storySeen: () => seen, fightPoint: () => null, pointSeen: (_z: number, p: number) => ((seen >> p) & 1) === 1, mySection: () => 3, winter: new WinterClient() } as never;
+        const world = { chapter: 99, zones, zoneOpen: () => true, storySeen: () => seen, fightPoint: () => null, pointSeen: (_z: number, p: number) => ((seen >> p) & 1) === 1, mySection: () => 3, winter: new WinterClient(), players: [], rabbit: { mask: 0, from: 0, ms: 0 } } as never;
         const P = (x: number, y: number) => ({ X: x, Y: y });
         art.floor(ctx, P, 1, world, def, 1000, 800, 600);
         const pcs = art.pieces(world, def);

@@ -1,4 +1,4 @@
-import { BEAR, FOREST, FORT, FORT_BIT, FOX_ISLE, KING, KINGDOM, SPAWN } from './kingdom.config';
+import { BEAR, BEAR_CUBS, FOREST, FORT, FORT_BIT, FOX_ISLE, KING, KINGDOM, SPAWN } from './kingdom.config';
 import { insideRects, territoryAt, walkRects } from './kingdom.map';
 import { KingdomRoom } from './kingdom.room';
 
@@ -55,6 +55,7 @@ describe('глава 23: медведь', () => {
 
   it('медведь просыпается у пещеры, предупреждает атаки, не бьёт мгновенно', () => {
     const r = setup(23);
+    r.bearCubsDone = true;
     put(r, 'a', FOREST.cave.x, FOREST.cave.y - 250);
     run(r, 200);
     expect(r.beast?.type).toBe(0);
@@ -74,6 +75,7 @@ describe('глава 23: медведь', () => {
 
   it('удар лапой бьёт по сектору, щит режет; победа открывает мост и главу 24 после следов', () => {
     const r = setup(23, 'solo');
+    r.bearCubsDone = true;
     put(r, 'a', FOREST.cave.x, FOREST.cave.y - 250);
     run(r, 200);
     const b = r.beast!;
@@ -91,6 +93,7 @@ describe('глава 23: медведь', () => {
 
   it('рывок медведя действительно двигает его и бьёт по линии', () => {
     const r = setup(23);
+    r.bearCubsDone = true;
     put(r, 'a', FOREST.cave.x, FOREST.cave.y - 250);
     run(r, 200);
     const b = r.beast!;
@@ -111,6 +114,7 @@ describe('глава 23: медведь', () => {
 
   it('оба игрока погибли: медведь залечивает раны и сбрасывает бой, игроки оживают у лодки острова', () => {
     const r = setup(23);
+    r.bearCubsDone = true;
     put(r, 'a', FOREST.cave.x, FOREST.cave.y - 200);
     put(r, 'b', FOREST.cave.x + 40, FOREST.cave.y - 200);
     run(r, 200);
@@ -127,6 +131,84 @@ describe('глава 23: медведь', () => {
     put(r, 'a', FOREST.cave.x, FOREST.cave.y - 250);
     run(r, 300);
     expect(r.beast).not.toBeNull();
+  });
+
+  const cubs = (r: KingdomRoom) => r.cave.filter((m) => m.slot === BEAR_CUBS.slot);
+  const killCub = (r: KingdomRoom, i = 0) => (r as any).hitCave(cubs(r)[i], BEAR_CUBS.hp, 0, r.time);
+
+  it('сначала нападают медвежата, большой медведь выходит только после победы над всеми', () => {
+    for (const [mode, n] of [['coop', BEAR_CUBS.spots.length], ['solo', BEAR_CUBS.countSolo]] as const) {
+      const r = setup(23, mode);
+      put(r, 'a', FOREST.cave.x, FOREST.cave.y - 250);
+      run(r, 200);
+      expect(cubs(r)).toHaveLength(n);
+      expect(r.beast).toBeNull();
+      while (cubs(r).length > 1) killCub(r);
+      run(r, 200);
+      expect(r.bearCubsDone).toBe(false);
+      expect(r.beast).toBeNull();
+      killCub(r);
+      expect(r.bearCubsDone).toBe(true);
+      run(r, 200);
+      expect(r.beast?.type).toBe(0);
+      expect(cubs(r)).toHaveLength(0);
+    }
+  });
+
+  it('укус с замахом: от него можно отойти', () => {
+    const r = setup(23, 'solo');
+    put(r, 'a', FOREST.cave.x, FOREST.cave.y - 200);
+    run(r, 200);
+    let m = cubs(r)[0];
+    for (let i = 0; i < 100 && m.mode !== 1; i++) {
+      put(r, 'a', m.x, m.y - 30);
+      r.step(DT);
+      m = cubs(r)[0];
+    }
+    expect(m.mode).toBe(1);
+    put(r, 'a', m.x, m.y - 200);
+    run(r, BEAR_CUBS.windupMs);
+    expect(r.players[0].hp).toBe(10);
+  });
+
+  it('гибель игроков не дублирует медвежат и не засчитывает этап', () => {
+    const r = setup(23);
+    put(r, 'a', FOREST.cave.x, FOREST.cave.y - 200);
+    put(r, 'b', FOREST.cave.x + 40, FOREST.cave.y - 200);
+    run(r, 200);
+    killCub(r);
+    cubs(r)[0].hp = 1;
+    for (const p of r.players) {
+      p.hp = 0;
+      p.deadUntil = r.time + 100;
+    }
+    run(r, 12000);
+    expect(cubs(r)).toHaveLength(BEAR_CUBS.spots.length - 1);
+    expect(cubs(r)[0].hp).toBe(BEAR_CUBS.hp);
+    expect(r.bearCubsDone).toBe(false);
+    put(r, 'a', FOREST.cave.x, FOREST.cave.y - 200);
+    run(r, 200);
+    expect(cubs(r)).toHaveLength(BEAR_CUBS.spots.length - 1);
+  });
+
+  it('удар по площади только в ярости', () => {
+    const r = setup(23);
+    r.bearCubsDone = true;
+    put(r, 'a', FOREST.cave.x, FOREST.cave.y - 250);
+    run(r, 200);
+    const b = r.beast!;
+    const seenIn = (phase: number) => {
+      let slam = false;
+      for (let i = 0; i < 600; i++) {
+        put(r, 'a', b.x, b.y - 100);
+        r.step(DT);
+        if (b.phase === phase && b.atk?.kind === 'slam') slam = true;
+      }
+      return slam;
+    };
+    expect(seenIn(1)).toBe(false);
+    b.hp = Math.floor(b.maxHp * BEAR.enrageFrac);
+    expect(seenIn(2)).toBe(true);
   });
 });
 

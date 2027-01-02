@@ -72,7 +72,8 @@ describe("большие главы", () => {
     expect(subLabel(1)).toBe("1.1");
     expect(subLabel(4)).toBe("1.4");
     expect(subLabel(5)).toBe("2.1");
-    expect(subLabel(30)).toBe("9.3");
+    expect(subLabel(28)).toBe("9.1");
+    expect(subLabel(30)).toBe("10.2");
     const all = CHAPTERS.map((c) => subLabel(c.id));
     expect(new Set(all).size).toBe(all.length);
   });
