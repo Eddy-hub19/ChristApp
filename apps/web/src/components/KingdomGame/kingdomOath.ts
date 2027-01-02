@@ -53,6 +53,8 @@ export interface OathState {
   hpMax: number;
   phase: number;
   divers: Diver[];
+  /** Огнестойкие доспехи по слотам. */
+  armor: boolean[];
 }
 
 export interface OathFrame {
@@ -80,6 +82,7 @@ export function parseOath(raw: unknown): OathState | null {
     hp: num(bs[0]),
     hpMax: num(bs[1]),
     phase: num(bs[2]),
+    armor: list(m.f).map((v) => v === 1),
     divers: list(m.br).map((row) => {
       const [slot, under, air, mask] = list(row).map(num);
       return { slot, under: under === 1, air, mask: mask === 1 };

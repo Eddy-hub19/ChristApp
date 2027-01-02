@@ -349,6 +349,11 @@ export function drawOathOver(c: C, world: KingdomWorld, now: number, scr: (x: nu
     const p = world.players[d.slot];
     if (!p?.online) continue;
     const q = scr(p.x, p.y);
+    if (s.armor[d.slot]) {
+      // огнестойкий нагрудник: медные пластины на груди
+      poly(c, [{ X: q.X - 13 * z, Y: q.Y + 6 * z }, { X: q.X + 13 * z, Y: q.Y + 6 * z }, { X: q.X + 9 * z, Y: q.Y + 19 * z }, { X: q.X, Y: q.Y + 22 * z }, { X: q.X - 9 * z, Y: q.Y + 19 * z }], "#b8643a");
+      poly(c, [{ X: q.X - 13 * z, Y: q.Y + 6 * z }, { X: q.X + 13 * z, Y: q.Y + 6 * z }, { X: q.X + 12 * z, Y: q.Y + 10 * z }, { X: q.X - 12 * z, Y: q.Y + 10 * z }], "#e0a060");
+    }
     const wet = OATH.water.some((r) => inBox(p.x, p.y, r));
     if (d.under) {
       ell(c, q.X, q.Y + 4 * z, 30 * z, 26 * z, "rgba(30,110,150,0.42)");
