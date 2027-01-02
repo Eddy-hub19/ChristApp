@@ -2,24 +2,12 @@
  * Кафе (глава 13): разбор `ex.cr` (кто внутри и что в лапах) и `ex.cs` (занятые станции), кнопки действий.
  * Зеркало правил `kingdom.cafe.stations.ts`; окончательно всё решает сервер.
  */
-import { CAFE_LAYOUT, STAGES, SUPPLY_CODES, type CafeState } from "./kingdomCafeScene";
+import { CAFE_LAYOUT, STAGES, SUPPLY_CODES, type CafeState, NEEDS } from "./kingdomCafeScene";
 import { DISHES, type StationKind } from "./kingdomCafeArt";
 
 export const STATIONS: readonly StationKind[] = ["board", "pot", "kettle", "oven", "juicer", "pan"];
 /** Шаги блюд по порядку `DISHES`. */
 export const RECIPES: readonly (readonly StationKind[])[] = [["board"], ["pot"], ["kettle"], ["board", "oven"], ["board", "pot"], ["board", "oven"], ["board", "pot"], ["board", "oven"], ["board", "pan"], ["juicer"]];
-const NEEDS: readonly Partial<Record<(typeof SUPPLY_CODES)[number], number>>[] = [
-  { carrot: 1, cabbage: 1, greens: 1 },
-  { berry: 2, water: 1 },
-  { greens: 1, water: 1 },
-  { flour: 1, apple: 2 },
-  { mushroom: 2, water: 1 },
-  { flour: 2, water: 1 },
-  { carrot: 1, cabbage: 1, mushroom: 1 },
-  { flour: 1, carrot: 2 },
-  { flour: 1, berry: 2 },
-  { carrot: 2 },
-];
 
 export interface CafeHand {
   /** 1 продукт (`i` в `SUPPLY_CODES`), 2 заготовка блюда `i`, 3 готовое блюдо `i`. */

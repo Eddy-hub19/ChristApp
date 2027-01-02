@@ -27,6 +27,20 @@ export const CAFE_LAYOUT = {
   supply: { carrot: [950, 90], cabbage: [950, 190], greens: [950, 290], mushroom: [950, 390], flour: [950, 490], water: [1070, 490], apple: [950, 580], berry: [1070, 580], wood: [1070, 150], stone: [1070, 300] } as const,
 } as const;
 
+/** Что нужно на блюдо (по номерам блюд; зеркало сервера). */
+export const NEEDS: readonly Partial<Record<(typeof SUPPLY_CODES)[number], number>>[] = [
+  { carrot: 1, cabbage: 1, greens: 1 },
+  { berry: 2, water: 1 },
+  { greens: 1, water: 1 },
+  { flour: 1, apple: 2 },
+  { mushroom: 2, water: 1 },
+  { flour: 2, water: 1 },
+  { carrot: 1, cabbage: 1, mushroom: 1 },
+  { flour: 1, carrot: 2 },
+  { flour: 1, berry: 2 },
+  { carrot: 2 },
+];
+
 export interface CafeGuest {
   id: number;
   table: number;
@@ -291,6 +305,29 @@ export function drawCafe(c: Ctx, W: number, H: number, d: CafeDraw, dpr: number)
     c.font = `700 ${Math.round(22 * z)}px system-ui, sans-serif`;
     c.textAlign = "center";
     c.fillText(`🪵 ${state.inv.wood ?? 0}/${cost.wood}   🪨 ${state.inv.stone ?? 0}/${cost.stone}`, px, py);
+  }
+  // что нужно для заказов: блюдо и его продукты (сколько есть / сколько надо)
+  if (state && st >= STAGES.length) {
+    const ordered = [...new Set(state.g.filter((g) => g.st <= 1).map((g) => DISHES.indexOf(g.dish)))].filter((i) => i >= 0 && !state.ready[i]).slice(0, 3);
+    const u = W > 700 ? 1 : 0.8;
+    ordered.forEach((dish, row) => {
+      const need = Object.entries(NEEDS[dish]);
+      const w = (54 + need.length * 66) * u;
+      const x = (W - w) / 2;
+      const y = H - (W > 700 ? 104 : 190) - row * 36 * u;
+      c.fillStyle = "rgba(20,12,6,0.8)";
+      c.fillRect(x, y - 16 * u, w, 32 * u);
+      drawDish(c, DISHES[dish], x + 24 * u, y - 2 * u, 14 * u);
+      need.forEach(([food, n], j) => {
+        const fx = x + (66 + j * 66) * u;
+        supply(c, fx, y + 5 * u, 0.36 * u, food);
+        const have = state.inv[food] ?? 0;
+        c.fillStyle = have >= n ? "#a6e27a" : "#ffb4a8";
+        c.font = `700 ${Math.round(13 * u)}px system-ui, sans-serif`;
+        c.textAlign = "left";
+        c.fillText(`${have}/${n}`, fx + 16 * u, y + 5 * u);
+      });
+    });
   }
   // копилка на новый корабль: сколько заработано и сколько нужно
   if (state && state.price > 0 && !state.bought) {
