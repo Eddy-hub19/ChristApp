@@ -59,9 +59,8 @@ export const KINGDOM_NEWS: NewsEntry[] = [
     version: 4,
     date: "2027-01-02",
     items: [
-      { icon: "boat", text: { ua: "Нові сюжетні глави", ru: "Новые сюжетные главы", en: "New story chapters" } },
-      { icon: "helper", text: { ua: "Королівство кроликів і кафе", ru: "Королевство кроликов и кафе", en: "Rabbit Kingdom and café" } },
-      { icon: "chest", text: { ua: "Досягнення", ru: "Достижения", en: "Achievements" } },
+      { icon: "bell", text: { ua: "Додано нові глави", ru: "Добавлены новые главы", en: "New chapters added" } },
+      { icon: "chest", text: { ua: "Додано досягнення", ru: "Добавлены достижения", en: "Achievements added" } },
     ],
   },
 ];
