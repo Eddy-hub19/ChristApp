@@ -92,7 +92,7 @@ const CH13: StoryZone = {
 
 const echo: StoryMob = { hp: 6, speed: 108, aggro: 280, leash: 620, biteRange: 30, biteMs: 1000, dmg: 1 };
 
-/** Глава 14 «Хранитель болот»: корни (7, 6, 8), водное испытание на время (10, 9, 11), эхо-стражи (12; 24), зеркала (16, 17, 15), огни на время (20, 18, 19), три фазы Хранителя (27). */
+/** Глава 15 «Старая клятва»: здесь только эхо-стражи (12; 24); остальное ведёт kingdom.oath.ts. */
 const CH14: StoryZone = {
   zone: 7,
   from: 71,
@@ -100,11 +100,10 @@ const CH14: StoryZone = {
   waves: {
     12: { at: 12, n: 0, nSolo: 0, rounds: 0, plan: [{ n: 3, nSolo: 2, hp: 5 }, { n: 4, nSolo: 2, hp: 6 }] },
     24: { at: 24, n: 0, nSolo: 0, rounds: 0, plan: [{ n: 4, nSolo: 2, hp: 6 }, { n: 5, nSolo: 3, hp: 7 }, { n: 6, nSolo: 3, hp: 8 }] },
-    27: { at: 27, n: 0, nSolo: 0, rounds: 0, plan: [{ n: 4, nSolo: 2, hp: 8 }, { n: 1, nSolo: 1, hp: 40 }, { n: 1, nSolo: 1, hp: 56 }] },
   },
-  after: { 13: 12, 25: 24, 28: 27 },
+  after: { 13: 12, 25: 24 },
   needs: { 5: 4, 14: 13, 23: 22, 26: 25, 29: 28 },
-  orders: [{ seq: [7, 6, 8] }, { seq: [10, 9, 11], limit: 10000 }, { seq: [16, 17, 15] }, { seq: [20, 18, 19], limit: 12000 }],
+  // корни, вода, зеркала, факелы и Стража проходят механиками (kingdom.oath.ts)
   mob: echo,
 };
 
