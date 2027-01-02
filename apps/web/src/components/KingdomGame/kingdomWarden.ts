@@ -1,9 +1,13 @@
 /**
- * Затопленный храм Хранителя (глава 14, зона 7): зелёные каменные залы над неподвижной водой, корни, чаши, зеркала, светильники, зал клятвы и покои Хранителя.
- * Набор kingdomThemeKit.ts; здесь только то, что у храма своё.
+ * Затопленный храм (глава 15, зона 7): зелёные каменные залы над водой, корни, чаши, зеркала, светильники, зал клятвы и покои Стража.
+ * Два вида: под проклятием и освобождённый (точка 29 осмотрена). Набор kingdomThemeKit.ts; здесь только то, что у храма своё.
  */
 import { ell, post, prism, poly, WOOD, type Piece } from "./kingdomFort";
 import { mk, themedArt, type MarkerArgs } from "./kingdomThemeKit";
+import { fresco } from "./kingdomWardenFresco";
+import { drawWardenGuardian } from "./kingdomWardenBoss";
+import type { KingdomWorld } from "./kingdomWorld";
+import type { ZoneArt } from "./kingdomZoneArt";
 import type { MineLight } from "./kingdomMine";
 
 const LAMP: Record<number, string> = { 18: "#6aa0f0", 19: "#6aa0f0", 20: "#6af0c0" };
@@ -68,11 +72,7 @@ const markers: Record<string, (a: MarkerArgs) => void> = {
   },
   warden: ({ c, P, z, x, y, seen, now }) => {
     const p = P(x, y);
-    ell(c, p.X, p.Y, 46 * z, 17 * z, "#243024");
-    if (!seen) {
-      ell(c, p.X, p.Y - 16 * z, 30 * z, 24 * z, "#3a4a38");
-      ell(c, p.X, p.Y - 20 * z, 22 * z, 17 * z, `rgba(120,200,120,${0.25 + 0.15 * Math.sin(now / 600)})`);
-    }
+    drawWardenGuardian(c, p.X, p.Y, z, now, { free: seen });
   },
   oath: ({ c, P, z, x, y, seen, now }) => {
     const p = P(x, y);
@@ -81,14 +81,17 @@ const markers: Record<string, (a: MarkerArgs) => void> = {
   },
 };
 
-export const wardenArt = themedArt({
-  bg: ["#0e1e1c", "#06100f"],
-  rim: ["#09130f", "#16271f"],
-  floor: (s) => (s === 9 ? "#46594a" : s === 8 ? "#3e5046" : "#3a4a42"),
-  strip: (s) => (s === 1 || s === 9 ? "#2a4036" : null),
-  speck: "rgba(10,25,20,0.35)",
-  waves: "rgba(130,200,190,0.06)",
-  dark: (world, def) => (world.chapter === 80 ? 0.62 : world.mySection() === 6 ? 0.75 : def.dark),
+export const WARDEN_ZONE = 7;
+export const FREED_POINT = 29;
+
+const theme = (free: boolean) => themedArt({
+  bg: free ? ["#5aa8b4", "#2a6a72"] : ["#0e1e1c", "#06100f"],
+  rim: free ? ["#4a7a62", "#8ab878"] : ["#09130f", "#16271f"],
+  floor: (s) => (free ? (s === 9 ? "#c8c49a" : s === 8 ? "#b8bc94" : "#aeb690") : s === 9 ? "#46594a" : s === 8 ? "#3e5046" : "#3a4a42"),
+  strip: (s) => (s === 1 || s === 9 ? (free ? "#d8c878" : "#2a4036") : null),
+  speck: free ? "rgba(70,110,50,0.3)" : "rgba(10,25,20,0.35)",
+  waves: free ? "rgba(220,250,255,0.28)" : "rgba(130,200,190,0.16)",
+  dark: (world, def) => (free ? 0.08 : world.chapter === 80 ? 0.62 : world.mySection() === 6 ? 0.75 : def.dark),
   decor: (def, s, r, rnd) => {
     const out: Piece[] = [column(r.x0 + 24, r.y0 + 22), column(r.x1 - 24, r.y1 - 20)];
     out.push(
@@ -99,8 +102,27 @@ export const wardenArt = themedArt({
         c.fillRect(p.X - 4 * z, p.Y - 54 * z, 8 * z, 10 * z);
       }),
     );
-    void rnd;
-    void def;
+    // фрески: клятва в своём зале, забытая запись о волках - в хранилище записей
+    if (s === 1) out.push(fresco(r.x0 + 130, r.y0 + 2, "oath"), fresco(r.x0 + 270, r.y0 + 2, "guard"));
+    if (s === 7) out.push(fresco(r.x0 + 200, r.y0 + 2, "curse"));
+    // на свободе храм зарастает цветами, под проклятием - по залам стоит вода с корнями
+    for (let i = 0; i < 8; i++) {
+      const fx = r.x0 + 20 + rnd() * (r.x1 - r.x0 - 40);
+      const fy = r.y0 + 20 + rnd() * (r.y1 - r.y0 - 40);
+      if (def.points.some((q) => Math.hypot(q.x - fx, q.y - fy) < 50)) continue;
+      out.push(
+        mk(fx, fy, 60, ({ c, P, z, now }) => {
+          const p = P(fx, fy);
+          if (free) {
+            ell(c, p.X, p.Y, 9 * z, 4 * z, "#5f9a42");
+            ell(c, p.X, p.Y - 5 * z, 4 * z, 3 * z, i % 2 ? "#ffd3e4" : "#ffe27a");
+            return;
+          }
+          const wob = 1 + Math.sin(now / 700 + i * 2) * 0.08;
+          ell(c, p.X, p.Y, (18 + (i % 3) * 7) * z * wob, (7 + (i % 3) * 3) * z * wob, "rgba(50,130,150,0.45)");
+        }, -80),
+      );
+    }
     return out;
   },
   markers,
@@ -115,3 +137,17 @@ export const wardenArt = themedArt({
     return out;
   },
 });
+
+const cursed = theme(false);
+const freed = theme(true);
+
+export const templeFreed = (world: KingdomWorld) => world.pointSeen(WARDEN_ZONE, FREED_POINT);
+const art = (world: KingdomWorld): ZoneArt => (templeFreed(world) ? freed : cursed);
+
+export const wardenArt: ZoneArt = {
+  floor: (c, P, z, world, def, now, W, H) => art(world).floor(c, P, z, world, def, now, W, H),
+  pieces: (world, def) => art(world).pieces(world, def),
+  lights: (world, def) => art(world).lights(world, def),
+  dark: (world, def) => art(world).dark(world, def),
+  ground: cursed.ground,
+};
