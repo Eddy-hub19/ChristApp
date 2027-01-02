@@ -23,6 +23,7 @@ import { parsePirates, parseTrophy, pirateActions, trophyActions, PirateScene, t
 import { campActions, CampScene, parseCamp, type CampAction } from "./kingdomIsland";
 import { DiveScene, parseRescue, parseSquid, WRECK_ZONE } from "./kingdomDive";
 import type { SeaAction } from "./KingdomDiveBar";
+import { OATH, OATH_POINTS, OATH_UNDER, oathActions, parseOath, parseOathFrame, type OathAction, type OathFrame, type OathState } from "./kingdomOath";
 import { BOG_POINTS, bogActions, parseBog, parseBogFrame, type BogAction, type BogFrame, type BogState } from "./kingdomBog";
 import { FARM_MS, FARM_PENDING_MS, nearOpenBed, pickBed, type FarmTool } from "./kingdomFarm";
 import { cartNearForge, cartTakeLocked, cartUpgradeState, chestsNearOf, countCodes, upsertChest, type ChestView } from "./kingdomStashLogic";
@@ -183,6 +184,7 @@ import { parseTrials, trialActions, type TrialAction, type TrialRow } from "./ki
 
 const WARREN_ZONE = 5;
 const SWAMP_ZONE = 6;
+const OATH_ZONE = 7;
 const WARREN_PUZZLE_POINTS: readonly number[] = [0, 3, 4, 5, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 23];
 
 export { SOLID_RADIUS };
@@ -329,6 +331,8 @@ export interface ExState {
   nx?: number;
   /** Туманные топи (глава 14). */
   bog?: unknown;
+  /** Старая клятва (глава 15). */
+  oath?: unknown;
   /** Головоломки Варрена (kingdomMaze.ts). */
   wp?: number[];
   /** Головоломки 54-58 (kingdomTrials.ts). */
@@ -1043,6 +1047,7 @@ export type Note = { kind: "bell"; name: string } | { kind: "died"; slot: number
   | { kind: "mineOpened" }
   | { kind: "raceEnd"; first: boolean }
   | { kind: "bog"; name: string }
+  | { kind: "oath"; name: string }
   | { kind: "storyWave"; zone: number; round: number }
   | { kind: "keyFound"; bit: number; mine: boolean }
   | { kind: "gateLook" }
@@ -3060,6 +3065,20 @@ export class KingdomWorld {
   /** События болота для звука: забирает `SwampSound`. */
   bogFx: string[] = [];
 
+  oath: OathState | null = null;
+  oathFrame: OathFrame | null = null;
+  /** Круги корней Стража: где и когда ударят. */
+  oathRoots: { x: number; y: number; at: number }[] = [];
+  /** Когда объявили затопление половины арены. */
+  oathFloodAt = 0;
+  oathFx: string[] = [];
+
+  oathButtons(): OathAction[] {
+    const me = this.me;
+    if (!this.oath || !me || me.hp <= 0 || interiorAt(me.x, me.y) !== OATH_ZONE) return [];
+    return oathActions(this.oath, { slot: this.you, x: me.x, y: me.y }, (id) => this.pointSeen(OATH_ZONE, id));
+  }
+
   bogButtons(): BogAction[] {
     const me = this.me;
     if (!this.bog || !me || me.hp <= 0 || interiorAt(me.x, me.y) !== SWAMP_ZONE) return [];
@@ -3116,6 +3135,11 @@ export class KingdomWorld {
       cr: Array.isArray(m?.cr) ? m!.cr : undefined,
       cs: Array.isArray(m?.cs) ? m!.cs : undefined,
     };
+    this.oath = parseOath(m?.oath);
+    if (!this.oath) {
+      this.oathFrame = null;
+      this.oathRoots = [];
+    }
     this.bog = parseBog(m?.bog, now);
     if (!this.bog) this.bogFrame = null;
     this.finaleAt = this.ex.fn === undefined ? null : now - this.ex.fn;
@@ -3220,6 +3244,7 @@ export class KingdomWorld {
       if (!this.zoneOpen(here, pt.section) || this.pointSeen(here, pt.id)) continue;
       if (here === WARREN_ZONE && WARREN_PUZZLE_POINTS.includes(pt.id)) continue; // отмечаются головоломкой, не осмотром
       if (here === SWAMP_ZONE && BOG_POINTS.includes(pt.id)) continue;
+      if (here === OATH_ZONE && (OATH_POINTS.includes(pt.id) || (OATH_UNDER.includes(pt.id) && !this.oath?.divers.find((d) => d.slot === this.you)?.under))) continue;
       if (pt.kind === "ward" && !((this.beast?.wards ?? 0) & (1 << (pt.id - TEMPLE_WARD_FIRST)))) continue;
       if (pt.kind === "altar" && !(this.beasts & TEMPLE_BOSS_BIT)) continue;
       if (pt.kind === "armor" && p.templeArmor) continue;
@@ -4491,6 +4516,23 @@ export class KingdomWorld {
       case "ma":
         this.rabbit = { mask: e[1] as number, from: 0, ms: 0 };
         break;
+      case "xf":
+        this.oathFrame = parseOathFrame(e);
+        break;
+      case "xe": {
+        const name = String(e[1]);
+        const arg = Number(e[2]);
+        this.oathFx.push(name);
+        if (this.oathFx.length > 8) this.oathFx.shift();
+        if (name === "roots") {
+          const p = this.players[arg];
+          if (p) this.oathRoots = [...this.oathRoots.filter((m) => m.at > now - 500), { x: p.x, y: p.y, at: now + OATH.rootWarnMs }];
+        } else if (name === "flood") this.oathFloodAt = now;
+        else if (name === "open" || name === "phase") this.oathRoots = [];
+        if ((name === "gasp" || name === "clank") && arg !== this.you) break;
+        if (name === "gasp" || name === "clank" || name === "wrong" || name === "flooded" || name === "phase" || name === "kneel") this.onNote?.({ kind: "oath", name });
+        break;
+      }
       case "bf":
         this.bogFrame = parseBogFrame(e);
         break;

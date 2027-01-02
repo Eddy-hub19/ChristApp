@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import type { BogAction } from "./kingdomBog";
+import type { OathAction } from "./kingdomOath";
 import type { DiveAction } from "./kingdomDive";
 import { scaled } from "./kingdomMap";
 import type { CafeAction } from "./kingdomCafeOps";
@@ -12,9 +13,9 @@ import type { TrialAction } from "./kingdomTrials";
 import type { PirateAction, TrophyAction } from "./kingdomRaiders";
 import styles from "./KingdomGame.module.scss";
 
-export type SeaAction = DiveAction | PirateAction | "plunge" | "winch" | `t-${TrophyAction}` | `p-${CampAction}` | `w-${WarrenAction | TrialAction}` | `c-${CafeAction}` | `b-${BogAction}`;
+export type SeaAction = DiveAction | PirateAction | "plunge" | "winch" | `t-${TrophyAction}` | `p-${CampAction}` | `w-${WarrenAction | TrialAction}` | `c-${CafeAction}` | `b-${BogAction}` | `o-${OathAction}`;
 
-const ICON: Record<string, string> = { dive: "🤿", grab: "🤝", tie: "🪢", climb: "🪜", shoot: "🔱", struggle: "💪", surface: "⬆️", hook: "🪝", plunge: "🤿", winch: "⚙️", patch: "🔨", flame: "🔥", raid: "🏴‍☠️", retreat: "↩️", strike: "⚔️", "t-man": "🏴", "t-leave": "↩️", "t-helm": "☸️", "t-unhelm": "✋", "t-sail": "⛵", "t-anchor": "⚓", "t-tow": "🪢", "t-untow": "✂️", "p-key": "🗝️", "p-free": "🔓", "p-gear": "🎒", "p-rope0": "🔪", "p-rope1": "🔪", "p-winch": "⚓", "p-lever": "🕹️", "p-wedge": "🪵", "p-pebble": "🪨", "p-sail": "⛵", "w-gear": "⚙️", "w-drop": "✋", "w-wedge": "🪵", "w-lever": "🕹️", "w-install": "🔧", "w-crank": "🎡", "w-enter": "🕳️", "w-leave": "↩️", "w-rot": "📦", "w-compost": "🍂", "w-valve": "🔧", "w-fan": "🌀", "w-race": "🏁", "w-moon": "🌙", "w-mirror": "🪞", "w-torch": "🔥", "w-mount": "🕯️", "w-suspect": "🐰", "w-evidence": "🔍", "c-enter": "🥕", "c-leave": "↩️", "c-gather": "🧺", "c-store": "📥", "c-drop": "✋", "c-build": "🔨", "c-buy": "⛵", "c-cook": "🍳", "c-put": "➡️", "c-collect": "🍽️", "c-tray": "🛎️", "c-serve": "🤲", "c-clean": "🧽", "c-sail": "⛵", "c-visit": "🥕", "b-pull": "💪", "b-help": "🤝", "b-pluck": "🩹", "b-antidote": "🧪", "b-regen": "🍵", "b-key": "🗝️", "b-insert": "🔑", "b-stir": "🥄", "b-repair": "🔧", "b-sluice": "🕹️", "b-rope": "🪢", "b-pick": "🌿", "b-brew": "🫕", "b-turn": "🪞", "b-craft": "🧵" };
+const ICON: Record<string, string> = { dive: "🤿", grab: "🤝", tie: "🪢", climb: "🪜", shoot: "🔱", struggle: "💪", surface: "⬆️", hook: "🪝", plunge: "🤿", winch: "⚙️", patch: "🔨", flame: "🔥", raid: "🏴‍☠️", retreat: "↩️", strike: "⚔️", "t-man": "🏴", "t-leave": "↩️", "t-helm": "☸️", "t-unhelm": "✋", "t-sail": "⛵", "t-anchor": "⚓", "t-tow": "🪢", "t-untow": "✂️", "p-key": "🗝️", "p-free": "🔓", "p-gear": "🎒", "p-rope0": "🔪", "p-rope1": "🔪", "p-winch": "⚓", "p-lever": "🕹️", "p-wedge": "🪵", "p-pebble": "🪨", "p-sail": "⛵", "w-gear": "⚙️", "w-drop": "✋", "w-wedge": "🪵", "w-lever": "🕹️", "w-install": "🔧", "w-crank": "🎡", "w-enter": "🕳️", "w-leave": "↩️", "w-rot": "📦", "w-compost": "🍂", "w-valve": "🔧", "w-fan": "🌀", "w-race": "🏁", "w-moon": "🌙", "w-mirror": "🪞", "w-torch": "🔥", "w-mount": "🕯️", "w-suspect": "🐰", "w-evidence": "🔍", "c-enter": "🥕", "c-leave": "↩️", "c-gather": "🧺", "c-store": "📥", "c-drop": "✋", "c-build": "🔨", "c-buy": "⛵", "c-cook": "🍳", "c-put": "➡️", "c-collect": "🍽️", "c-tray": "🛎️", "c-serve": "🤲", "c-clean": "🧽", "c-sail": "⛵", "c-visit": "🥕", "b-pull": "💪", "b-help": "🤝", "b-pluck": "🩹", "b-antidote": "🧪", "b-regen": "🍵", "b-key": "🗝️", "b-insert": "🔑", "b-stir": "🥄", "b-repair": "🔧", "b-sluice": "🕹️", "b-rope": "🪢", "b-pick": "🌿", "b-brew": "🫕", "b-turn": "🪞", "b-craft": "🧵", "o-mask": "🤿", "o-dive": "🤿", "o-surface": "⬆️", "o-channel": "💧", "o-sluice": "🕹️", "o-mirror": "🪞", "o-torch": "🔥", "o-open": "⚙️", "o-align": "🔆" };
 
 /** Подпись кнопки кафе: у готовки и раздачи - название блюда. */
 function cafeLabel(a: string, t: (key: string) => string): string {
@@ -40,6 +41,14 @@ function bogLabel(a: string, t: (key: string) => string, solo: boolean): string 
   }
   if (name === "pick" || name === "brew") return `${t(`bog.${name}`)}: ${t(`bog.herb${arg}`)}`;
   return name === "sluice" || name === "turn" ? `${t(`bog.${name}`)} ${Number(arg) + 1}` : t(`bog.${name}`);
+}
+
+/** Подпись кнопки храма: у зеркал, факелов и механизмов - номер по месту слева направо. */
+function oathLabel(a: string, t: (key: string) => string): string {
+  const [name, arg] = a.slice(2).split(":");
+  if (name === "mirror") return `${t("oath.mirror")} ${Number(arg) - 14}`;
+  if (name === "torch") return `${t("oath.torch")} ${Number(arg) - 17}`;
+  return name === "open" || name === "align" ? `${t(`oath.${name}`)} ${Number(arg) + 1}` : t(`oath.${name}`);
 }
 
 /** Лебёдку держат: команда повторяется, пока кнопка нажата, мс. */
@@ -73,7 +82,7 @@ export default function KingdomDiveBar({ actions, winch, spears, flames, solo, t
           onPointerCancel={release}
         >
           <span aria-hidden>{ICON[a.split(":")[0]]}</span>
-          <span>{a.startsWith("b-") ? bogLabel(a, t, solo) : a.startsWith("c-") ? cafeLabel(a, t) : a.startsWith("w-") ? warrenLabel(a, t) : t(`ship.${a.replace("t-", "trophy.").replace("p-", "prison.").replace(/rope[01]/, "rope")}`)}{a === "winch" && winch > 0 ? ` ${winch}%` : a === "shoot" ? ` ${spears}` : a === "flame" ? ` ${flames}` : ""}</span>
+          <span>{a.startsWith("o-") ? oathLabel(a, t) : a.startsWith("b-") ? bogLabel(a, t, solo) : a.startsWith("c-") ? cafeLabel(a, t) : a.startsWith("w-") ? warrenLabel(a, t) : t(`ship.${a.replace("t-", "trophy.").replace("p-", "prison.").replace(/rope[01]/, "rope")}`)}{a === "winch" && winch > 0 ? ` ${winch}%` : a === "shoot" ? ` ${spears}` : a === "flame" ? ` ${flames}` : ""}</span>
         </button>
       ))}
     </div>
