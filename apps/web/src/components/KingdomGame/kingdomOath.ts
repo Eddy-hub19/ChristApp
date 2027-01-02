@@ -43,6 +43,8 @@ export interface Diver {
   under: boolean;
   air: number;
   mask: boolean;
+  /** Морской дар: воздух не расходуется. */
+  gift?: boolean;
 }
 
 export interface OathState {
@@ -84,8 +86,8 @@ export function parseOath(raw: unknown): OathState | null {
     phase: num(bs[2]),
     armor: list(m.f).map((v) => v === 1),
     divers: list(m.br).map((row) => {
-      const [slot, under, air, mask] = list(row).map(num);
-      return { slot, under: under === 1, air, mask: mask === 1 };
+      const [slot, under, air, mask, gift] = list(row).map(num);
+      return { slot, under: under === 1, air, mask: mask === 1, gift: gift === 1 };
     }),
   };
 }

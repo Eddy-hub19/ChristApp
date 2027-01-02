@@ -55,6 +55,8 @@ import PurifyCinematic from "./cutscenes/PurifyCinematic";
 import LiberationCinematic from "./cutscenes/LiberationCinematic";
 import { SwampSound } from "./kingdomSwampSound";
 import { OathSound } from "./kingdomOathSound";
+import { DeepSound } from "./kingdomDeepSound";
+import SongCinematic from "./cutscenes/SongCinematic";
 import { KingdomRenderer } from "./kingdomRender";
 import KingdomBugReport from "./KingdomBugReport";
 import KingdomBugList from "./KingdomBugList";
@@ -206,6 +208,7 @@ interface Hud {
   swampPure: number;
   /** Страж освобождён: 1, ещё нет: 0, состояние зоны не пришло: -1. */
   templeFree: number;
+  seaGift: number;
   /** Можно идти дальше с изменившейся территории. */
   onward: boolean;
   /** Одиночный режим: для цен травницы. */
@@ -215,7 +218,7 @@ interface Hud {
   invite: boolean;
   homeMoored: boolean;
   wrecked: number;
-  diveBtns: (ReturnType<KingdomWorld["seaActions"]>[number] | ReturnType<KingdomWorld["pirateButtons"]>[number] | `t-${ReturnType<KingdomWorld["trophyButtons"]>[number]}` | `p-${ReturnType<KingdomWorld["campButtons"]>[number]}` | `w-${ReturnType<KingdomWorld["warrenButtons"]>[number] | ReturnType<KingdomWorld["trialButtons"]>[number]}` | `c-${ReturnType<KingdomWorld["cafeButtons"]>[number]}` | `b-${ReturnType<KingdomWorld["bogButtons"]>[number]}` | `o-${ReturnType<KingdomWorld["oathButtons"]>[number]}`)[];
+  diveBtns: (ReturnType<KingdomWorld["seaActions"]>[number] | ReturnType<KingdomWorld["pirateButtons"]>[number] | `t-${ReturnType<KingdomWorld["trophyButtons"]>[number]}` | `p-${ReturnType<KingdomWorld["campButtons"]>[number]}` | `w-${ReturnType<KingdomWorld["warrenButtons"]>[number] | ReturnType<KingdomWorld["trialButtons"]>[number]}` | `c-${ReturnType<KingdomWorld["cafeButtons"]>[number]}` | `b-${ReturnType<KingdomWorld["bogButtons"]>[number]}` | `o-${ReturnType<KingdomWorld["oathButtons"]>[number]}` | `d-${ReturnType<KingdomWorld["deepButtons"]>[number]}`)[];
   flames: number;
   winch: number;
   spears: number;
@@ -292,7 +295,7 @@ interface Hud {
 }
 
 const HUD0: Hud = {
-  ball: 0, farm: { near: false, tool: 0, crop: 1, hold: false, blocked: "", seeds: 0, water: 0, gt: 0, herbs: false }, templeReserve: 0, ancientCrown: false, fun: { own: 0, act: 0, tune: 0, swing: null, premium: false, cd: 0, carpetBusy: false, carpet: null }, wings: { show: false, flying: false, fly: 0, cd: 0, can: false }, parrotOn: false, freeBtn: false, freeMode: 0, torch: { owned: false, on: false }, weather: 0, bell: null, ship: null, seaStep: -1, pirateStep: -1, captive: -1, ferried: 0, swampPure: -1, templeFree: -1, onward: false, bogSolo: false, south: false, flat: false, invite: false, homeMoored: false, wrecked: -1, diveBtns: [], flames: 0, winch: 0, spears: 0, dinghy: [], voyage: null, finale: false, bench: null, campNear: 0, campBuild: "", boss: null, zoneBtn: null, isle: null, gate: { btn: null, near: false, k: 0, i: 0, f: 0 }, henNear: false, fixNear: -1, henDef: { state: 0, wave: 0, total: 0, left: 0 }, ancient: [], guardsLeft: 0, ferryBtn: 0, shearId: 0, passengers: 0, chatOther: 0, chatN: 0, helper: "", helperNear: false, boatBtn: 0, fishBtn: 0, cart: null, chest: { near: 0, pick: false, open: false, place: false, carried: [] }, neck: { own: false, on: false, cd: 0, signal: 0, place: "" }, carried: 0, cap: 12, partnerOnline: false, partnerName: "", chapter: 1, goals: [], armed: true, weapon: 0, guard: false, hasBow: false, hasShield: false, arrows: 0, auto: true, gather: false, hp: 10, near: -1, fruit: "", fruitN: 0, pop: 0, popCap: 0, fox: -1, alerts: [], siege: { wave: 0, total: 0, left: 0, night: false }, h: { ok: 0, wounded: 0, taken: 0, cursed: 0, guards: 0 } };
+  ball: 0, farm: { near: false, tool: 0, crop: 1, hold: false, blocked: "", seeds: 0, water: 0, gt: 0, herbs: false }, templeReserve: 0, ancientCrown: false, fun: { own: 0, act: 0, tune: 0, swing: null, premium: false, cd: 0, carpetBusy: false, carpet: null }, wings: { show: false, flying: false, fly: 0, cd: 0, can: false }, parrotOn: false, freeBtn: false, freeMode: 0, torch: { owned: false, on: false }, weather: 0, bell: null, ship: null, seaStep: -1, pirateStep: -1, captive: -1, ferried: 0, swampPure: -1, templeFree: -1, seaGift: -1, onward: false, bogSolo: false, south: false, flat: false, invite: false, homeMoored: false, wrecked: -1, diveBtns: [], flames: 0, winch: 0, spears: 0, dinghy: [], voyage: null, finale: false, bench: null, campNear: 0, campBuild: "", boss: null, zoneBtn: null, isle: null, gate: { btn: null, near: false, k: 0, i: 0, f: 0 }, henNear: false, fixNear: -1, henDef: { state: 0, wave: 0, total: 0, left: 0 }, ancient: [], guardsLeft: 0, ferryBtn: 0, shearId: 0, passengers: 0, chatOther: 0, chatN: 0, helper: "", helperNear: false, boatBtn: 0, fishBtn: 0, cart: null, chest: { near: 0, pick: false, open: false, place: false, carried: [] }, neck: { own: false, on: false, cd: 0, signal: 0, place: "" }, carried: 0, cap: 12, partnerOnline: false, partnerName: "", chapter: 1, goals: [], armed: true, weapon: 0, guard: false, hasBow: false, hasShield: false, arrows: 0, auto: true, gather: false, hp: 10, near: -1, fruit: "", fruitN: 0, pop: 0, popCap: 0, fox: -1, alerts: [], siege: { wave: 0, total: 0, left: 0, night: false }, h: { ok: 0, wounded: 0, taken: 0, cursed: 0, guards: 0 } };
 
 /** Полоса босса: зверь главы 23/25 (тип 0/1) или альфа-волк главы 15 (тип 2, фазы по доле здоровья: 66% и 33%). */
 function bossOf(w: KingdomWorld): Hud["boss"] {
@@ -380,7 +383,7 @@ function hudOf(w: KingdomWorld, now = performance.now()): Hud {
   const sec = (until: number) => Math.max(0, Math.ceil((until - now) / 1000));
   const signal = sec(w.bells[1 - w.you]?.until ?? 0);
   const neck = { own: !!me?.hasBell, on: !!me?.bellOn, cd: sec(w.bells[w.you]?.cdAt ?? 0), signal, place: signal ? w.partnerPlace() : "" };
-  return { ball: me && w.winter.holding(me.slot) ? (w.winter.players[me.slot]?.[4] ?? 0) : 0, neck, farm, fun: funHud(w, now, w.mode === "solo"), templeReserve: w.templeReserve, ancientCrown: w.ancientCrown, wings, parrotOn: !!me?.parrot, freeBtn: w.canFree(), freeMode: w.freeMode(), torch: { owned: !!me?.hasTorch, on: !!me?.torch }, weather: w.myZone < 0 ? w.weather[0] : 0, bell: w.bellAction(now), ship: w.shipControls(), seaStep: w.seaStep, pirateStep: w.pirateStep, captive: w.captive, ferried: w.ferried, swampPure: w.zones[6] ? +w.pointSeen(6, 29) : -1, bogSolo: w.mode === "solo", onward: w.ex.nx === 1, templeFree: w.zones[7] ? +w.pointSeen(7, 29) : -1, south: w.ex.sg === 1, flat: w.flatView, invite: w.ex.iv === 1, homeMoored: w.ship.launch === 2 && w.ship.nav.moored, wrecked: w.wrecked, diveBtns: [...w.seaActions(), ...w.pirateButtons(), ...w.trophyButtons().map((a) => `t-${a}` as const), ...w.campButtons().map((a) => `p-${a}` as const), ...w.warrenButtons().map((a) => `w-${a}` as const), ...w.trialButtons().filter((a) => a !== "leave").map((a) => `w-${a}` as const), ...(w.inRace ? (["w-leave"] as const) : []), ...w.cafeButtons().map((a) => `c-${a}` as const), ...w.bogButtons().map((a) => `b-${a}` as const), ...w.oathButtons().map((a) => `o-${a}` as const)], flames: w.flames, winch: w.sea.winch, spears: w.gear.spears, dinghy: w.dinghyActions(), voyage: w.voyageControls(), finale: w.finaleAt !== null, bench: w.benchActions(), campNear: w.nearCamp()?.id ?? 0, campBuild: w.chapter >= 2 && me && me.hp > 0 && !me.boat && !me.cart && !me.sit ? w.campBuildState() : "", boss: bossOf(w), zoneBtn: w.zoneButton(), isle: w.isleHud(), gate: { btn: w.gateButton(), near: w.nearGate(), k: w.secret.k, i: w.secret.i, f: w.secret.f }, henNear: w.nearKing(), fixNear: w.nearFix(), henDef: { state: w.hen.def, wave: w.hen.waves + 1, total: w.hen.total, left: w.hen.left }, ancient: w.ancientActions(), guardsLeft: w.anc.guards ? w.anc.left : 0, ferryBtn: w.ferryMode(), shearId: w.shearTarget(performance.now())?.id ?? 0, passengers: w.passengers, chatOther: w.chatOther, chatN: w.chatTotal, helper: w.helper ? `${w.helper.order}|${w.helper.status}|${w.helper.hp}|${w.helper.bag}|${w.helper.done}|${w.helper.amount}` : "", helperNear: w.helperNear(), boatBtn, fishBtn, cart, chest: w.chestActions(), carried: w.carried, cap: w.cap, partnerOnline: !!partner?.online, partnerName: partner?.name ?? "", chapter: w.chapter, goals, armed: w.me?.armed ?? true, weapon: w.me?.weapon ?? 0, guard: w.me?.guard ?? false, hasBow: w.me?.hasBow ?? false, hasShield: w.me?.hasShield ?? false, arrows: w.me?.arrows ?? 0, auto: w.me?.auto ?? true, gather: w.gatherTarget(), hp: w.me?.hp ?? 10, near: w.nearSite(), ...fruitOf(w), pop: w.population, popCap: w.popCap, fox: w.story === 2 ? w.residents.filter((r) => r.st !== RES_FOX).length : -1, alerts, siege: atHome ? { ...w.siege } : { wave: 0, total: 0, left: 0, night: false }, h: w.health() };
+  return { ball: me && w.winter.holding(me.slot) ? (w.winter.players[me.slot]?.[4] ?? 0) : 0, neck, farm, fun: funHud(w, now, w.mode === "solo"), templeReserve: w.templeReserve, ancientCrown: w.ancientCrown, wings, parrotOn: !!me?.parrot, freeBtn: w.canFree(), freeMode: w.freeMode(), torch: { owned: !!me?.hasTorch, on: !!me?.torch }, weather: w.myZone < 0 ? w.weather[0] : 0, bell: w.bellAction(now), ship: w.shipControls(), seaStep: w.seaStep, pirateStep: w.pirateStep, captive: w.captive, ferried: w.ferried, swampPure: w.zones[6] ? +w.pointSeen(6, 29) : -1, bogSolo: w.mode === "solo", onward: w.ex.nx === 1, templeFree: w.zones[7] ? +w.pointSeen(7, 29) : -1, seaGift: w.zones[8] ? +w.pointSeen(8, 29) : -1, south: w.ex.sg === 1, flat: w.flatView, invite: w.ex.iv === 1, homeMoored: w.ship.launch === 2 && w.ship.nav.moored, wrecked: w.wrecked, diveBtns: [...w.seaActions(), ...w.pirateButtons(), ...w.trophyButtons().map((a) => `t-${a}` as const), ...w.campButtons().map((a) => `p-${a}` as const), ...w.warrenButtons().map((a) => `w-${a}` as const), ...w.trialButtons().filter((a) => a !== "leave").map((a) => `w-${a}` as const), ...(w.inRace ? (["w-leave"] as const) : []), ...w.cafeButtons().map((a) => `c-${a}` as const), ...w.bogButtons().map((a) => `b-${a}` as const), ...w.oathButtons().map((a) => `o-${a}` as const), ...w.deepButtons().map((a) => `d-${a}` as const)], flames: w.flames, winch: w.sea.winch, spears: w.gear.spears, dinghy: w.dinghyActions(), voyage: w.voyageControls(), finale: w.finaleAt !== null, bench: w.benchActions(), campNear: w.nearCamp()?.id ?? 0, campBuild: w.chapter >= 2 && me && me.hp > 0 && !me.boat && !me.cart && !me.sit ? w.campBuildState() : "", boss: bossOf(w), zoneBtn: w.zoneButton(), isle: w.isleHud(), gate: { btn: w.gateButton(), near: w.nearGate(), k: w.secret.k, i: w.secret.i, f: w.secret.f }, henNear: w.nearKing(), fixNear: w.nearFix(), henDef: { state: w.hen.def, wave: w.hen.waves + 1, total: w.hen.total, left: w.hen.left }, ancient: w.ancientActions(), guardsLeft: w.anc.guards ? w.anc.left : 0, ferryBtn: w.ferryMode(), shearId: w.shearTarget(performance.now())?.id ?? 0, passengers: w.passengers, chatOther: w.chatOther, chatN: w.chatTotal, helper: w.helper ? `${w.helper.order}|${w.helper.status}|${w.helper.hp}|${w.helper.bag}|${w.helper.done}|${w.helper.amount}` : "", helperNear: w.helperNear(), boatBtn, fishBtn, cart, chest: w.chestActions(), carried: w.carried, cap: w.cap, partnerOnline: !!partner?.online, partnerName: partner?.name ?? "", chapter: w.chapter, goals, armed: w.me?.armed ?? true, weapon: w.me?.weapon ?? 0, guard: w.me?.guard ?? false, hasBow: w.me?.hasBow ?? false, hasShield: w.me?.hasShield ?? false, arrows: w.me?.arrows ?? 0, auto: w.me?.auto ?? true, gather: w.gatherTarget(), hp: w.me?.hp ?? 10, near: w.nearSite(), ...fruitOf(w), pop: w.population, popCap: w.popCap, fox: w.story === 2 ? w.residents.filter((r) => r.st !== RES_FOX).length : -1, alerts, siege: atHome ? { ...w.siege } : { wave: 0, total: 0, left: 0, night: false }, h: w.health() };
 }
 
 /** Значки кнопок действий древнего острова. */
@@ -660,7 +663,13 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
   if (hud.templeFree !== seenFree) {
     setSeenFree(hud.templeFree);
     if (seenFree === 0 && hud.templeFree === 1) setLiberationDue(true);
+  }  const [seenGift, setSeenGift] = useState(hud.seaGift);
+  const [songDue, setSongDue] = useState(false);
+  if (hud.seaGift !== seenGift) {
+    setSeenGift(hud.seaGift);
+    if (seenGift === 0 && hud.seaGift === 1) setSongDue(true);
   }
+
   const [loaded, setLoaded] = useState(false);
   // джойстик рисуется напрямую в DOM: палец шлёт 60-120 событий/с, и каждое не должно перерисовывать React-дерево
   const joyBaseRef = useRef<HTMLDivElement | null>(null);
@@ -679,7 +688,7 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
   const shipOpRef = useRef(0);
   const cafeAtRef = useRef(-1e9);
   const bogAtRef = useRef(-1e9);
-  const oathOpRef = useRef(false);
+  const areaRef = useRef<"bog" | "oath" | "deep">("bog");
   const onSea = useCallback((op: string) => {
     const sea = worldRef.current?.sea;
     if (op === "struggle" && sea) sea.struggles++;
@@ -694,8 +703,9 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
       if (w?.accusePick) clientRef.current?.warren(`accuse:${w.accusePick}:${op.slice("w-evidence:".length)}`);
       if (w) w.accusePick = "";
     } else if (op.startsWith("w-")) clientRef.current?.warren(op.slice(2));
-    else if (op.startsWith("o-")) { bogAtRef.current = performance.now(); oathOpRef.current = true; clientRef.current?.oath(op.slice(2)); }
-    else if (op.startsWith("b-")) { oathOpRef.current = false; bogAtRef.current = performance.now(); clientRef.current?.swamp(op.slice(2)); }
+    else if (op.startsWith("d-")) { bogAtRef.current = performance.now(); areaRef.current = "deep"; clientRef.current?.deep(op.slice(2)); }
+    else if (op.startsWith("o-")) { bogAtRef.current = performance.now(); areaRef.current = "oath"; clientRef.current?.oath(op.slice(2)); }
+    else if (op.startsWith("b-")) { areaRef.current = "bog"; bogAtRef.current = performance.now(); clientRef.current?.swamp(op.slice(2)); }
     else if (op.startsWith("c-")) { cafeAtRef.current = performance.now(); clientRef.current?.cafe(op.slice(2)); }
     else clientRef.current?.ship(op);
   }, []);
@@ -1047,6 +1057,7 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
         if (t.has(k)) say(t(k));
       } else if (n.kind === "sectionOpen") say(t("toast.sectionOpen"));
       else if (n.kind === "oath") say(t(`oath.say.${n.name}`));
+      else if (n.kind === "deep") say(t(`deep.say.${n.name}`));
       else if (n.kind === "bog") {
         if (n.name !== "drink" && n.name !== "unleech") say(t(`bog.say.${n.name}`));
       }
@@ -1288,7 +1299,7 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
               return;
             }
           }
-          const bogArea = oathOpRef.current ? "oath" : "bog";
+          const bogArea = areaRef.current;
           if (performance.now() - bogAtRef.current < 1500 && t.has(`${bogArea}.err.${code}`)) {
             say(t(`${bogArea}.err.${code}`));
             return;
@@ -1501,6 +1512,7 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
     const isleSound = new IsleSound();
     const swampSound = new SwampSound();
     const oathSound = new OathSound();
+    const deepSound = new DeepSound();
     const weatherSound = new WeatherSound();
     const campSound = new CampSound();
     const mountainSound = new MountainSound();
@@ -1539,6 +1551,8 @@ export default function KingdomGame({ inviteCode, onClose }: { inviteCode: strin
         isleSound.update(isleScene(w), now);
         swampSound.update(w, now);
         oathSound.update(w, now);
+        w.giftLabel = t("deep.gift");
+        deepSound.update(w, now);
         weatherSound.update(w, now);
         campSound.update(w, now);
         mountainSound.update(w, now);
@@ -3777,12 +3791,14 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
         <RescueCinematic part="arrival" skins={skins} lang={lang} caption={t("cine.rescue")} next={t("storyDialog.next")} onDone={() => setArrivalDue(false)} />
       ) : purifyDue && !finale ? (
         <PurifyCinematic skins={skins} lang={lang} caption={t("cine.purify")} next={t("storyDialog.next")} onDone={() => setPurifyDue(false)} />
+      ) : songDue && !finale ? (
+        <SongCinematic skins={skins} lang={lang} caption={t("cine.song")} next={t("storyDialog.next")} onDone={() => setSongDue(false)} />
       ) : liberationDue && !finale ? (
         <LiberationCinematic skins={skins} lang={lang} caption={t("cine.liberation")} next={t("storyDialog.next")} onDone={() => setLiberationDue(false)} />
       ) : seaScenes.length > 0 && !finale ? (
         <SeaCinematic key={seaScenes[0]} scene={seaScenes[0]} skins={skins} lang={lang} caption={t(`cine.${seaScenes[0]}`)} next={t("storyDialog.next")} onDone={() => setSeaScenes((q) => q.slice(1))} />
       ) : null}
-      {!finale && !done && !arrivalDue && !purifyDue && !liberationDue && seaScenes.length === 0 && dialogQueue.length > 0 ? (
+      {!finale && !done && !arrivalDue && !purifyDue && !liberationDue && !songDue && seaScenes.length === 0 && dialogQueue.length > 0 ? (
         !mapSeen && DIALOGS.find((d) => d.id === dialogQueue[0])?.key === "ancientFinale" ? (
           <AncientMapCinematic lang={lang} caption={t("done.artifacts")} next={t("storyDialog.next")} onDone={() => setMapSeen(true)} />
         ) : !rescueSeen && DIALOGS.find((d) => d.id === dialogQueue[0])?.key === "isleRescue" ? (
@@ -3791,8 +3807,8 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
           renderStory(dialogQueue[0])
         )
       ) : null}
-      {screen === "world" && news.length === 0 && !training && !film && replayOf === null && !testModeRef.current && !(hud.invite && !inviteLater) && !finale && !done && !arrivalDue && !purifyDue && !liberationDue && newBlock === null && seaScenes.length === 0 && dialogQueue.length === 0 ? <KingdomNewChapters /> : null}
-      {screen === "world" && hud.invite && !inviteLater && !finale && !done && !arrivalDue && !purifyDue && !liberationDue && newBlock === null && seaScenes.length === 0 && dialogQueue.length === 0 ? renderInvite() : null}
+      {screen === "world" && news.length === 0 && !training && !film && replayOf === null && !testModeRef.current && !(hud.invite && !inviteLater) && !finale && !done && !arrivalDue && !purifyDue && !liberationDue && !songDue && newBlock === null && seaScenes.length === 0 && dialogQueue.length === 0 ? <KingdomNewChapters /> : null}
+      {screen === "world" && hud.invite && !inviteLater && !finale && !done && !arrivalDue && !purifyDue && !liberationDue && !songDue && newBlock === null && seaScenes.length === 0 && dialogQueue.length === 0 ? renderInvite() : null}
       {finale ? (
         <div className={styles.modalBack} role="dialog" aria-modal="true" aria-label={t("finale.title")}>
           <div className={`${styles.modal} ${styles.finale}`}>

@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 import type { BogAction } from "./kingdomBog";
 import type { OathAction } from "./kingdomOath";
+import type { DeepAction } from "./kingdomDeep";
 import type { DiveAction } from "./kingdomDive";
 import { scaled } from "./kingdomMap";
 import type { CafeAction } from "./kingdomCafeOps";
@@ -13,9 +14,9 @@ import type { TrialAction } from "./kingdomTrials";
 import type { PirateAction, TrophyAction } from "./kingdomRaiders";
 import styles from "./KingdomGame.module.scss";
 
-export type SeaAction = DiveAction | PirateAction | "plunge" | "winch" | `t-${TrophyAction}` | `p-${CampAction}` | `w-${WarrenAction | TrialAction}` | `c-${CafeAction}` | `b-${BogAction}` | `o-${OathAction}`;
+export type SeaAction = DiveAction | PirateAction | "plunge" | "winch" | `t-${TrophyAction}` | `p-${CampAction}` | `w-${WarrenAction | TrialAction}` | `c-${CafeAction}` | `b-${BogAction}` | `o-${OathAction}` | `d-${DeepAction}`;
 
-const ICON: Record<string, string> = { dive: "🤿", grab: "🤝", tie: "🪢", climb: "🪜", shoot: "🔱", struggle: "💪", surface: "⬆️", hook: "🪝", plunge: "🤿", winch: "⚙️", patch: "🔨", flame: "🔥", raid: "🏴‍☠️", retreat: "↩️", strike: "⚔️", "t-man": "🏴", "t-leave": "↩️", "t-helm": "☸️", "t-unhelm": "✋", "t-sail": "⛵", "t-anchor": "⚓", "t-tow": "🪢", "t-untow": "✂️", "p-key": "🗝️", "p-free": "🔓", "p-gear": "🎒", "p-rope0": "🔪", "p-rope1": "🔪", "p-winch": "⚓", "p-lever": "🕹️", "p-wedge": "🪵", "p-pebble": "🪨", "p-sail": "⛵", "w-gear": "⚙️", "w-drop": "✋", "w-wedge": "🪵", "w-lever": "🕹️", "w-install": "🔧", "w-crank": "🎡", "w-enter": "🕳️", "w-leave": "↩️", "w-rot": "📦", "w-compost": "🍂", "w-valve": "🔧", "w-fan": "🌀", "w-race": "🏁", "w-moon": "🌙", "w-mirror": "🪞", "w-torch": "🔥", "w-mount": "🕯️", "w-suspect": "🐰", "w-evidence": "🔍", "c-enter": "🥕", "c-leave": "↩️", "c-gather": "🧺", "c-store": "📥", "c-drop": "✋", "c-build": "🔨", "c-buy": "⛵", "c-cook": "🍳", "c-put": "➡️", "c-collect": "🍽️", "c-tray": "🛎️", "c-serve": "🤲", "c-clean": "🧽", "c-sail": "⛵", "c-visit": "🥕", "b-pull": "💪", "b-help": "🤝", "b-pluck": "🩹", "b-antidote": "🧪", "b-regen": "🍵", "b-key": "🗝️", "b-insert": "🔑", "b-stir": "🥄", "b-repair": "🔧", "b-sluice": "🕹️", "b-rope": "🪢", "b-pick": "🌿", "b-brew": "🫕", "b-turn": "🪞", "b-craft": "🧵", "o-mask": "🤿", "o-armor": "🛡️", "o-dive": "🤿", "o-surface": "⬆️", "o-channel": "💧", "o-sluice": "🕹️", "o-mirror": "🪞", "o-torch": "🔥", "o-open": "⚙️", "o-align": "🔆" };
+const ICON: Record<string, string> = { dive: "🤿", grab: "🤝", tie: "🪢", climb: "🪜", shoot: "🔱", struggle: "💪", surface: "⬆️", hook: "🪝", plunge: "🤿", winch: "⚙️", patch: "🔨", flame: "🔥", raid: "🏴‍☠️", retreat: "↩️", strike: "⚔️", "t-man": "🏴", "t-leave": "↩️", "t-helm": "☸️", "t-unhelm": "✋", "t-sail": "⛵", "t-anchor": "⚓", "t-tow": "🪢", "t-untow": "✂️", "p-key": "🗝️", "p-free": "🔓", "p-gear": "🎒", "p-rope0": "🔪", "p-rope1": "🔪", "p-winch": "⚓", "p-lever": "🕹️", "p-wedge": "🪵", "p-pebble": "🪨", "p-sail": "⛵", "w-gear": "⚙️", "w-drop": "✋", "w-wedge": "🪵", "w-lever": "🕹️", "w-install": "🔧", "w-crank": "🎡", "w-enter": "🕳️", "w-leave": "↩️", "w-rot": "📦", "w-compost": "🍂", "w-valve": "🔧", "w-fan": "🌀", "w-race": "🏁", "w-moon": "🌙", "w-mirror": "🪞", "w-torch": "🔥", "w-mount": "🕯️", "w-suspect": "🐰", "w-evidence": "🔍", "c-enter": "🥕", "c-leave": "↩️", "c-gather": "🧺", "c-store": "📥", "c-drop": "✋", "c-build": "🔨", "c-buy": "⛵", "c-cook": "🍳", "c-put": "➡️", "c-collect": "🍽️", "c-tray": "🛎️", "c-serve": "🤲", "c-clean": "🧽", "c-sail": "⛵", "c-visit": "🥕", "b-pull": "💪", "b-help": "🤝", "b-pluck": "🩹", "b-antidote": "🧪", "b-regen": "🍵", "b-key": "🗝️", "b-insert": "🔑", "b-stir": "🥄", "b-repair": "🔧", "b-sluice": "🕹️", "b-rope": "🪢", "b-pick": "🌿", "b-brew": "🫕", "b-turn": "🪞", "b-craft": "🧵", "o-mask": "🤿", "o-armor": "🛡️", "o-dive": "🤿", "o-surface": "⬆️", "o-channel": "💧", "o-sluice": "🕹️", "o-mirror": "🪞", "o-torch": "🔥", "o-open": "⚙️", "o-align": "🔆", "d-mask": "🤿", "d-armor": "🛡️", "d-bell": "🔔", "d-take": "🫳", "d-place": "🦪", "d-wheel": "☸️", "d-light": "🔥", "d-song": "🐚" };
 
 /** Подпись кнопки кафе: у готовки и раздачи - название блюда. */
 function cafeLabel(a: string, t: (key: string) => string): string {
@@ -55,6 +56,18 @@ function oathLabel(a: string, t: (key: string) => string, solo: boolean): string
   return name === "open" || name === "align" ? `${t(`oath.${name}`)} ${Number(arg) + 1}` : t(`oath.${name}`);
 }
 
+/** Подпись кнопки глубин. Без номеров: свитки называют колокола, огни и раковины по месту на экране. */
+function deepLabel(a: string, t: (key: string, values?: Record<string, number>) => string): string {
+  const [name, arg] = a.slice(2).split(":");
+  if (name === "armor") return t("deep.armor", { iron: DEEP_ARMOR_COST.iron, wool: DEEP_ARMOR_COST.wool });
+  if (name === "take") return t(`deep.take${arg}`);
+  if (name === "wheel") return t(`deep.wheel${arg}`);
+  return t(`deep.${name}`);
+}
+
+/** Цена коралловых доспехов на двоих; соло сервер уменьшает. */
+const DEEP_ARMOR_COST = { iron: 14, wool: 8 };
+
 /** Лебёдку держат: команда повторяется, пока кнопка нажата, мс. */
 const HOLD_MS = 300;
 
@@ -86,7 +99,7 @@ export default function KingdomDiveBar({ actions, winch, spears, flames, solo, t
           onPointerCancel={release}
         >
           <span aria-hidden>{ICON[a.split(":")[0]]}</span>
-          <span>{a.startsWith("o-") ? oathLabel(a, t, solo) : a.startsWith("b-") ? bogLabel(a, t, solo) : a.startsWith("c-") ? cafeLabel(a, t) : a.startsWith("w-") ? warrenLabel(a, t) : t(`ship.${a.replace("t-", "trophy.").replace("p-", "prison.").replace(/rope[01]/, "rope")}`)}{a === "winch" && winch > 0 ? ` ${winch}%` : a === "shoot" ? ` ${spears}` : a === "flame" ? ` ${flames}` : ""}</span>
+          <span>{a.startsWith("d-") ? deepLabel(a, t) : a.startsWith("o-") ? oathLabel(a, t, solo) : a.startsWith("b-") ? bogLabel(a, t, solo) : a.startsWith("c-") ? cafeLabel(a, t) : a.startsWith("w-") ? warrenLabel(a, t) : t(`ship.${a.replace("t-", "trophy.").replace("p-", "prison.").replace(/rope[01]/, "rope")}`)}{a === "winch" && winch > 0 ? ` ${winch}%` : a === "shoot" ? ` ${spears}` : a === "flame" ? ` ${flames}` : ""}</span>
         </button>
       ))}
     </div>

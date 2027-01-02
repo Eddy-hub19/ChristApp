@@ -368,6 +368,15 @@ export function drawOathOver(c: C, world: KingdomWorld, now: number, scr: (x: nu
         c.stroke();
       }
     } else if (wet) ell(c, q.X, q.Y + 14 * z, 26 * z, 9 * z, "rgba(40,130,170,0.6)");
+    if (d.gift) {
+      // морской дар: воздух не расходуется
+      if (!d.under) continue;
+      c.font = `600 ${11 * z}px system-ui, sans-serif`;
+      c.textAlign = "center";
+      c.fillStyle = "#9feaff";
+      c.fillText(`∞ ${world.giftLabel}`, q.X, q.Y - 60 * z);
+      continue;
+    }
     if (!d.under && d.air >= 100) continue;
     const W = 46 * z;
     const y = q.Y - 66 * z;

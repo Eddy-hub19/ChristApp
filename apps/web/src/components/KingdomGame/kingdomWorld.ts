@@ -24,6 +24,7 @@ import { campActions, CampScene, parseCamp, type CampAction } from "./kingdomIsl
 import { DiveScene, parseRescue, parseSquid, WRECK_ZONE } from "./kingdomDive";
 import type { SeaAction } from "./KingdomDiveBar";
 import { OATH, OATH_POINTS, OATH_UNDER, oathActions, parseOath, parseOathFrame, type OathAction, type OathFrame, type OathState } from "./kingdomOath";
+import { DEEP, DEEP_POINTS, deepActions, parseDeep, parseDeepFrame, type DeepAction, type DeepFrame, type DeepState } from "./kingdomDeep";
 import { BOG_POINTS, bogActions, parseBog, parseBogFrame, type BogAction, type BogFrame, type BogState } from "./kingdomBog";
 import { FARM_MS, FARM_PENDING_MS, nearOpenBed, pickBed, type FarmTool } from "./kingdomFarm";
 import { cartNearForge, cartTakeLocked, cartUpgradeState, chestsNearOf, countCodes, upsertChest, type ChestView } from "./kingdomStashLogic";
@@ -185,6 +186,7 @@ import { parseTrials, trialActions, type TrialAction, type TrialRow } from "./ki
 const WARREN_ZONE = 5;
 const SWAMP_ZONE = 6;
 const OATH_ZONE = 7;
+const DEEP_ZONE = 8;
 const WARREN_PUZZLE_POINTS: readonly number[] = [0, 3, 4, 5, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 23];
 
 export { SOLID_RADIUS };
@@ -333,6 +335,8 @@ export interface ExState {
   bog?: unknown;
   /** Старая клятва (глава 15). */
   oath?: unknown;
+  /** Молчание глубин (глава 16). */
+  deep?: unknown;
   /** Головоломки Варрена (kingdomMaze.ts). */
   wp?: number[];
   /** Головоломки 54-58 (kingdomTrials.ts). */
@@ -1048,6 +1052,7 @@ export type Note = { kind: "bell"; name: string } | { kind: "died"; slot: number
   | { kind: "raceEnd"; first: boolean }
   | { kind: "bog"; name: string }
   | { kind: "oath"; name: string }
+  | { kind: "deep"; name: string }
   | { kind: "storyWave"; zone: number; round: number }
   | { kind: "keyFound"; bit: number; mine: boolean }
   | { kind: "gateLook" }
@@ -3065,6 +3070,22 @@ export class KingdomWorld {
   /** События болота для звука: забирает `SwampSound`. */
   bogFx: string[] = [];
 
+  deep: DeepState | null = null;
+  deepFrame: DeepFrame | null = null;
+  /** Круги Левиафана: броски и разряды. */
+  deepMarks: { kind: "lunge" | "shock"; x: number; y: number; at: number }[] = [];
+  /** Когда пела раковина (по номеру) - для свечения. */
+  deepSung: number[] = [];
+  deepFx: [string, number][] = [];
+  /** Подпись «без расхода» для овечек с морским даром (переводит компонент). */
+  giftLabel = "";
+
+  deepButtons(): DeepAction[] {
+    const me = this.me;
+    if (!this.deep || !me || me.hp <= 0 || interiorAt(me.x, me.y) !== DEEP_ZONE) return [];
+    return deepActions(this.deep, { slot: this.you, x: me.x, y: me.y }, (id) => this.pointSeen(DEEP_ZONE, id));
+  }
+
   oath: OathState | null = null;
   oathFrame: OathFrame | null = null;
   /** Круги корней Стража: где и когда ударят. */
@@ -3135,6 +3156,11 @@ export class KingdomWorld {
       cr: Array.isArray(m?.cr) ? m!.cr : undefined,
       cs: Array.isArray(m?.cs) ? m!.cs : undefined,
     };
+    this.deep = parseDeep(m?.deep);
+    if (!this.deep) {
+      this.deepFrame = null;
+      this.deepMarks = [];
+    }
     this.oath = parseOath(m?.oath);
     if (!this.oath) {
       this.oathFrame = null;
@@ -3244,6 +3270,7 @@ export class KingdomWorld {
       if (!this.zoneOpen(here, pt.section) || this.pointSeen(here, pt.id)) continue;
       if (here === WARREN_ZONE && WARREN_PUZZLE_POINTS.includes(pt.id)) continue; // отмечаются головоломкой, не осмотром
       if (here === SWAMP_ZONE && BOG_POINTS.includes(pt.id)) continue;
+      if (here === DEEP_ZONE && DEEP_POINTS.includes(pt.id)) continue;
       if (here === OATH_ZONE && (OATH_POINTS.includes(pt.id) || (OATH_UNDER.includes(pt.id) && !this.oath?.divers.find((d) => d.slot === this.you)?.under))) continue;
       if (pt.kind === "ward" && !((this.beast?.wards ?? 0) & (1 << (pt.id - TEMPLE_WARD_FIRST)))) continue;
       if (pt.kind === "altar" && here === 1 && !(this.beasts & TEMPLE_BOSS_BIT)) continue;
@@ -4516,6 +4543,21 @@ export class KingdomWorld {
       case "ma":
         this.rabbit = { mask: e[1] as number, from: 0, ms: 0 };
         break;
+      case "xg":
+        this.deepFrame = parseDeepFrame(e);
+        break;
+      case "xd": {
+        const name = String(e[1]);
+        const a = Number(e[2]);
+        this.deepFx.push([name, a]);
+        if (this.deepFx.length > 8) this.deepFx.shift();
+        if (name === "lunge" || name === "shock") this.deepMarks = [...this.deepMarks.filter((m) => m.at > now - 300), { kind: name, x: a, y: Number(e[3]), at: now + (name === "lunge" ? DEEP.boss.lunge.warnMs : DEEP.boss.shock.warnMs) }];
+        else if (name === "open" || name === "phase" || name === "defeat") this.deepMarks = [];
+        else if (name === "song") this.deepSung[a] = now;
+        if ((name === "gasp" || name === "clank") && a !== this.you) break;
+        if (name === "gasp" || name === "clank" || name === "wrong" || name === "open" || name === "phase" || name === "defeat") this.onNote?.({ kind: "deep", name });
+        break;
+      }
       case "xf":
         this.oathFrame = parseOathFrame(e);
         break;

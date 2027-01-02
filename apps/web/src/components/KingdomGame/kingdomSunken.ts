@@ -1,11 +1,11 @@
 /**
- * Затонувший город Лазурь (глава 15, зона 8): подводные улицы, водоросли, колокола, жемчужные залы, подводные огни. Набор kingdomThemeKit.ts.
+ * Затонувший город Лазурь (глава 16, зона 8): подводные улицы, водоросли, колокола, жемчужные залы, подводные огни. Набор kingdomThemeKit.ts.
  */
-import { ell, post, prism, WOOD, type Piece } from "./kingdomFort";
+import { ell, type Piece } from "./kingdomFort";
+import { drawDeepOver, deepPieces } from "./kingdomDeepArt";
 import { mk, themedArt, type MarkerArgs } from "./kingdomThemeKit";
 import type { MineLight } from "./kingdomMine";
-
-const SAND = { l: "#6a8a8e", r: "#4a666a", t: "#86a6a8", line: "rgba(0,0,0,0.3)" };
+import type { ZoneArt } from "./kingdomZoneArt";
 
 const kelp = (x: number, y: number, seed: number): Piece =>
   mk(x, y, 100, ({ c, P, z, now }) => {
@@ -36,41 +36,22 @@ const fish = (x: number, y: number, seed: number): Piece =>
   });
 
 const markers: Record<string, (a: MarkerArgs) => void> = {
-  bell: ({ c, P, z, x, y, seen, now }) => {
-    const p = P(x, y);
-    post(c, P, z, x, y, 0, 60, 3, WOOD);
-    const sw = seen ? Math.sin(now / 160) * 3 * z : 0;
-    ell(c, p.X + sw, p.Y - 48 * z, 12 * z, 14 * z, seen ? "#7adbc6" : "#c89a30");
-    ell(c, p.X + sw, p.Y - 36 * z, 14 * z, 4 * z, seen ? "#4aa88f" : "#8e6a1c");
-  },
-  nest: ({ c, P, z, x, y }) => {
+  // колокола, жемчуг, колёса, огни, песню и Левиафана ведёт механика (kingdomDeepArt.ts)
+  bell: () => {},
+  torch: () => {},
+  pedestal: () => {},
+  stele: () => {},
+  altar: () => {},
+  nest: ({ c, P, z, x, y, id }) => {
+    if (id === 27) return;
     const p = P(x, y);
     ell(c, p.X, p.Y, 38 * z, 13 * z, "#14262a");
     for (let i = 0; i < 4; i++) ell(c, p.X + (i - 1.5) * 14 * z, p.Y - 8 * z, 5 * z, 8 * z, "#26363a");
     ell(c, p.X, p.Y - 10 * z, 5 * z, 3 * z, "#d8e84a");
   },
-  torch: ({ c, P, z, x, y, seen, now }) => {
-    const p = P(x, y);
-    post(c, P, z, x, y, 0, 46, 3, WOOD);
-    ell(c, p.X, p.Y - 50 * z, 8 * z, 4 * z, "#2a3a3c");
-    if (seen) {
-      const g = c.createRadialGradient(p.X, p.Y - 62 * z, 1, p.X, p.Y - 62 * z, 32 * z);
-      g.addColorStop(0, "#6aa8ff");
-      g.addColorStop(1, "rgba(0,0,0,0)");
-      c.fillStyle = g;
-      c.beginPath();
-      c.arc(p.X, p.Y - 62 * z, 32 * z * (1 + Math.sin(now / 150) * 0.06), 0, Math.PI * 2);
-      c.fill();
-    }
-  },
-  pedestal: ({ c, P, z, x, y, seen }) => {
-    const p = P(x, y);
-    prism(c, P, z, x - 16, y - 12, x + 16, y + 12, 0, 22, SAND, 1);
-    ell(c, p.X, p.Y - 28 * z, 8 * z, 8 * z, seen ? "#f4e8f0" : "#4a5a60");
-  },
 };
 
-export const sunkenArt = themedArt({
+const sea = themedArt({
   bg: ["#0b3550", "#05192a"],
   rim: ["#06222e", "#0e3a48"],
   floor: (s) => (s === 5 || s === 9 ? "#5a7e86" : "#4a6a72"),
@@ -96,3 +77,15 @@ export const sunkenArt = themedArt({
     return out;
   },
 });
+
+let joined: { base: Piece[]; all: Piece[] } | null = null;
+
+export const sunkenArt: ZoneArt = {
+  ...sea,
+  pieces: (world, def) => {
+    const base = sea.pieces(world, def);
+    if (joined?.base !== base) joined = { base, all: [...base, ...deepPieces()].sort((a, b) => a.d - b.d) };
+    return joined.all;
+  },
+  over: (c, _W, _H, world, _def, now, scr, z) => drawDeepOver(c, world, now, scr, z),
+};
