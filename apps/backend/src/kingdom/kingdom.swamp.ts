@@ -43,8 +43,11 @@ export const BOG = {
   door: [18030, 1890] as Spot,
   mechanism: [18150, 1820] as Spot,
   repairMs: 15_000,
-  /** Три волны: сколько противников (в паре и в одиночку). Ремонт не идёт дальше трети, пока волна жива. */
-  wave: { n: 5, nSolo: 3 },
+  /**
+   * Три волны: сколько противников (в паре и в одиночку). Ремонт не идёт дальше трети, пока волна жива.
+   * `calm` - сколько процентов ремонта проходит в тишине до волны; `heal` - полсердечек за отбитую волну.
+   */
+  wave: { n: 5, nSolo: 2, calm: 10, heal: 4 },
   antidote: { batch: 2, immuneMs: 60_000 },
   regen: { ms: 30_000, everyMs: 5000 },
 } as const;
@@ -207,9 +210,9 @@ export class Swamp {
   }
 
   /** Укус пиявки из волны: цепляется, если нет сапог. */
-  bite(slot: number, uid: string): boolean {
+  bite(slot: number, uid: string, max: number = BOG.leech.max): boolean {
     const b = this.body(slot);
-    if (this.inventory(uid)[0] || b.leeches >= BOG.leech.max) return false;
+    if (this.inventory(uid)[0] || b.leeches >= max) return false;
     b.leeches++;
     return true;
   }
@@ -267,6 +270,8 @@ export class Swamp {
     else if (this.spawned >= 0 && this.spawned === this.cleared && !mobs) {
       this.cleared++;
       this.spawned = -1;
+      // отбили - чистая вода из очистителя подлечивает
+      for (const a of actors) for (let i = 0; i < BOG.wave.heal; i++) out.push({ k: 'heal', slot: a.slot });
     }
     const clean = seen(29);
     for (const a of actors) {
@@ -381,7 +386,8 @@ export class Swamp {
 
   private stepWave(actors: readonly BogActor[], mobs: number, out: BogEvent[]) {
     const working = actors.some((a) => this.body(a.slot).work?.what === 'repair');
-    if (!working || mobs || this.spawned >= 0 || this.cleared >= 3) return;
+    // перед каждой волной есть тихое окно
+    if (!working || mobs || this.spawned >= 0 || this.cleared >= 3 || this.repair < this.cleared * 33 + BOG.wave.calm) return;
     this.spawned = this.cleared;
     out.push({ k: 'wave', n: this.cleared + 1 });
   }

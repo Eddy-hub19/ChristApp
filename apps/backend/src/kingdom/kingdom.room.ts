@@ -9058,6 +9058,12 @@ export class KingdomRoom {
         this.storyMax = 3;
         this.spawnStoryWave(storyOfZone(SWAMP_ZONE)!, { at: 27, n, nSolo: n, rounds: 3 });
         this.storyWave = 0;
+        // участок уже волны: появившихся за краем ставим на землю, иначе они застывают там и волна не кончается
+        for (const m of this.storyMobs()) {
+          if (insideRects(m.x, m.y, this.walk)) continue;
+          [m.x, m.y] = this.nearestWalk(m.x, m.y);
+          [m.hx, m.hy] = [m.x, m.y];
+        }
         continue;
       }
       if (e.k === 'fx') {
@@ -9617,7 +9623,7 @@ export class KingdomRoom {
         this.hurtPlayer(tgt, C.dmg, T, m.x, m.y, false, C.stun);
         // пиявки из топи не только кусают, но и цепляются
         const bitten = this.slotIndex(tgt);
-        if (rule.zone === SWAMP_ZONE && this.rand() < 0.35 && this.bog.bite(bitten, tgt.uid)) {
+        if (rule.zone === SWAMP_ZONE && this.rand() < 0.35 && this.bog.bite(bitten, tgt.uid, this.solo ? 1 : BOG.leech.max)) {
           this.exDirty = true;
           this.emit('bx', 'leech', bitten);
         }

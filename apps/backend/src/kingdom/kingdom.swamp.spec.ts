@@ -220,6 +220,32 @@ describe('Туманные топи: опасности без тупиков', 
     expect(r.bog.body(1).leeches).toBe(0);
   });
 
+  it.each([0.1, 0.9])('в одиночку бой у очистителя посилен без снаряжения: ни одной гибели за три волны (rand %s)', (seed) => {
+    const r = start('solo');
+    (r as unknown as { rand: () => number }).rand = () => seed;
+    open(r, [2, 5, 8, 11, 14, 17, 20, 23, 26]);
+    const p = r.players[0];
+    let low: number = KINGDOM.player.maxHp;
+    put(r, 0, BOG.mechanism);
+    for (let t = 0; t < 120_000 && !seen(r, 29); t += DT) {
+      const foes = (r as unknown as { storyMobs(): { x: number; y: number }[] }).storyMobs();
+      const m = foes.sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0];
+      if (m) {
+        const ang = Math.atan2(m.y - p.y, m.x - p.x);
+        r.setInput('a', ang, Math.hypot(m.x - p.x, m.y - p.y) > 70 ? 1 : 0);
+        p.ang = ang;
+        r.swing('a');
+      } else {
+        r.setInput('a', 0, 0);
+        put(r, 0, BOG.mechanism);
+        if (!r.bog.body(0).work) r.zoneAct('a', 'swamp', 'repair');
+      }
+      r.step(DT);
+      low = Math.min(low, p.hp);
+    }
+    expect([seen(r, 29), p.deadUntil, low > 2]).toEqual([true, 0, true]);
+  });
+
   it('настой возвращает сердечки', () => {
     const r = start('solo');
     r.players[0].hp = 2;
@@ -255,7 +281,7 @@ describe('Туманные топи: опасности без тупиков', 
     expect([again.bog.repair >= Math.floor(progress), again.bog.inventory('a')[0], again.bog.cleared, mobs(again)]).toEqual([true, 1, 0, 0]);
     put(again, 0, BOG.mechanism);
     expect(again.zoneAct('a', 'swamp', 'repair')).toBe('ok');
-    run(again, 200);
+    run(again, (BOG.repairMs * BOG.wave.calm) / 100);
     expect(mobs(again)).toBeGreaterThan(0);
     expect(again.bog.restartChapter().inventory('a')[0]).toBe(1);
   });
