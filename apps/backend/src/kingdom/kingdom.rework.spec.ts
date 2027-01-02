@@ -287,3 +287,17 @@ describe('глава 15: огнестойкие доспехи', () => {
     expect(KingdomRoom.restore(room.serialize()).oath.fire.has('a')).toBe(true);
   });
 });
+
+describe('глава 16: морской дар', () => {
+  it('достаётся каждой овечке, переживает перезапуск и приходящего позже напарника', () => {
+    const room = new KingdomRoom(1);
+    room.chapter = 90;
+    room.addPlayer('a', 'A', 0);
+    (room as unknown as { zones: number[][] }).zones[8][1] |= 1 << 29;
+    room.addPlayer('a', 'A', 0);
+    expect(room.breath.has('a', 'gift')).toBe(true);
+    const restored = KingdomRoom.restore(room.serialize());
+    restored.addPlayer('b', 'B', 0);
+    expect([restored.breath.has('a', 'gift'), restored.breath.has('b', 'gift')]).toEqual([true, true]);
+  });
+});

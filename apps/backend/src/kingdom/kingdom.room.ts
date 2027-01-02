@@ -25,7 +25,10 @@ import { CAFE, Cafe, type PersistedCafe } from './kingdom.cafe';
 const WARREN_LAST = 60;
 
 /** Первая подглава следующей территории -> территория, которую после финала стоит увидеть изменившейся. */
-const LINGER: Readonly<Record<number, number>> = { 71: 6, 81: 7 };
+const LINGER: Readonly<Record<number, number>> = { 71: 6, 81: 7, 91: 8 };
+/** Затонувший город (глава 16) и точка, где выдают морской дар. */
+const DEEP_ZONE = 8;
+const SEA_GIFT_POINT = 29;
 import { freshPrison, Prison, PRISON, PRISON_OPS, type PrisonEvent, type PrisonOp } from './kingdom.prison';
 import { ShipBuild, type PersistedShip, type ShipHost, type ShipResult } from './kingdom.ship';
 import { ShipNav, BERTH_H, BERTH_X, BERTH_Y, angDiff, type NavHost, type NavResult } from './kingdom.sail';
@@ -2627,6 +2630,8 @@ export class KingdomRoom {
       this.dirty = true;
     }
     const p = this.players[i];
+    // напарник, пришедший после финала главы 16, дар не теряет
+    if (this.zoneSeen(DEEP_ZONE, SEA_GIFT_POINT)) this.grantSeaGift();
     if (p.name !== name || p.skin !== skin) this.dirty = true;
     p.name = name;
     p.skin = skin;
@@ -9051,9 +9056,15 @@ export class KingdomRoom {
         return 'ok';
       }
       this.completePoint(zone, id);
+      if (zone === DEEP_ZONE && id === SEA_GIFT_POINT) this.grantSeaGift();
       return 'ok';
     }
     return 'bad';
+  }
+
+  /** Морской дар: каждой овечке этого королевства, навсегда и один раз; на другие королевства не распространяется. */
+  private grantSeaGift() {
+    for (const p of this.players) if (this.breath.give(p.uid, 'gift')) this.dirty = this.exDirty = true;
   }
 
   private stepWarren(T: number) {
