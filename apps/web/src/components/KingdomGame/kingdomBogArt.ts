@@ -4,6 +4,7 @@
  */
 import { BOG, type BogState } from "./kingdomBog";
 import { ell, post, prism, poly, WOOD, type Piece } from "./kingdomFort";
+import { INTERIORS } from "./kingdomMap";
 import { drawHerb } from "./kingdomSwampVillage";
 import { mk, type PFn } from "./kingdomThemeKit";
 import type { KingdomWorld } from "./kingdomWorld";
@@ -49,6 +50,9 @@ function ring(c: C, x: number, y: number, z: number, k: number, color: string) {
 }
 
 let pieces: Piece[] | null = null;
+
+const opened = (w: KingdomWorld, x: number, y: number) =>
+  INTERIORS[ZONE].sections.some((s) => w.zoneOpen(ZONE, s.id) && s.walk.some((r) => x >= r.x0 && x <= r.x1 && y >= r.y0 && y <= r.y1));
 
 /** Кусочки механик: создаются один раз, состояние читают при рисовании. */
 export function bogPieces(): Piece[] {
@@ -247,7 +251,8 @@ export function bogPieces(): Piece[] {
       if (k > 0 && k < 1) ring(c, p.X, cy - 30 * z, z, k, "#aef4ff");
     }, 10),
   );
-  return (pieces = out);
+  // пока участок не открыт, его предметов не видно
+  return (pieces = out.map((pc) => ({ ...pc, draw: (e) => opened(e.world, pc.x, pc.y) && pc.draw(e) })));
 }
 
 /** Поверх сцены: полосы тумана у входа, пиявки и сапоги на овечках, трясина, зелья и прогресс. */
