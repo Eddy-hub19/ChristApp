@@ -155,10 +155,11 @@ export function oathPieces(): Piece[] {
       }, 200),
     );
     out.push(
-      mk(x, y, 90, ({ c, P, z, world }) => {
+      // стойка за платформой, чтобы не закрывать овечку на ней
+      mk(x - 24, y - 24, 90, ({ c, P, z, world }) => {
         const done = free(world) || world.pointSeen(ZONE, id);
-        const p = P(x, y);
-        post(c, P, z, x, y, 0, 36, 4, WOOD);
+        const p = P(x - 24, y - 24);
+        post(c, P, z, x - 24, y - 24, 0, 36, 4, WOOD);
         c.strokeStyle = done ? "#74dbc6" : "#f8ba62";
         c.lineWidth = 4 * z;
         c.beginPath();
@@ -276,7 +277,8 @@ export function oathPieces(): Piece[] {
         const left = m.at - now;
         if (left < -350) continue;
         const p = P(m.x, m.y);
-        const k = 1 - Math.max(0, left) / OATH.rootWarnMs;
+        // время кадра может отставать от времени события - радиус не должен уйти в минус
+        const k = Math.max(0, 1 - Math.max(0, left) / OATH.rootWarnMs);
         c.strokeStyle = "rgba(255,90,60,0.9)";
         c.lineWidth = 3 * z;
         c.beginPath();
@@ -351,8 +353,8 @@ export function drawOathOver(c: C, world: KingdomWorld, now: number, scr: (x: nu
     const q = scr(p.x, p.y);
     if (s.armor[d.slot]) {
       // огнестойкий нагрудник: медные пластины на груди
-      poly(c, [{ X: q.X - 13 * z, Y: q.Y + 6 * z }, { X: q.X + 13 * z, Y: q.Y + 6 * z }, { X: q.X + 9 * z, Y: q.Y + 19 * z }, { X: q.X, Y: q.Y + 22 * z }, { X: q.X - 9 * z, Y: q.Y + 19 * z }], "#b8643a");
-      poly(c, [{ X: q.X - 13 * z, Y: q.Y + 6 * z }, { X: q.X + 13 * z, Y: q.Y + 6 * z }, { X: q.X + 12 * z, Y: q.Y + 10 * z }, { X: q.X - 12 * z, Y: q.Y + 10 * z }], "#e0a060");
+      poly(c, [{ X: q.X - 13 * z, Y: q.Y + 15 * z }, { X: q.X + 13 * z, Y: q.Y + 15 * z }, { X: q.X + 9 * z, Y: q.Y + 28 * z }, { X: q.X, Y: q.Y + 31 * z }, { X: q.X - 9 * z, Y: q.Y + 28 * z }], "#b8643a");
+      poly(c, [{ X: q.X - 13 * z, Y: q.Y + 15 * z }, { X: q.X + 13 * z, Y: q.Y + 15 * z }, { X: q.X + 12 * z, Y: q.Y + 19 * z }, { X: q.X - 12 * z, Y: q.Y + 19 * z }], "#e0a060");
     }
     const wet = OATH.water.some((r) => inBox(p.x, p.y, r));
     if (d.under) {

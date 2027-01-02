@@ -3246,7 +3246,7 @@ export class KingdomWorld {
       if (here === SWAMP_ZONE && BOG_POINTS.includes(pt.id)) continue;
       if (here === OATH_ZONE && (OATH_POINTS.includes(pt.id) || (OATH_UNDER.includes(pt.id) && !this.oath?.divers.find((d) => d.slot === this.you)?.under))) continue;
       if (pt.kind === "ward" && !((this.beast?.wards ?? 0) & (1 << (pt.id - TEMPLE_WARD_FIRST)))) continue;
-      if (pt.kind === "altar" && !(this.beasts & TEMPLE_BOSS_BIT)) continue;
+      if (pt.kind === "altar" && here === 1 && !(this.beasts & TEMPLE_BOSS_BIT)) continue;
       if (pt.kind === "armor" && p.templeArmor) continue;
       if (Math.hypot(p.x - pt.x, p.y - pt.y) <= pt.r + def.reach) return { kind: "inspect", zone: here, point: pt.id };
     }
