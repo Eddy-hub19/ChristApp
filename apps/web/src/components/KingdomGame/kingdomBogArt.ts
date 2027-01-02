@@ -275,14 +275,15 @@ export function drawBogOver(c: C, world: KingdomWorld, now: number, scr: (x: num
     if (!p?.online || world.myZone !== ZONE) continue;
     const q = scr(p.x, p.y);
     const [sink, what, pluck] = f?.sheep.get(v.slot) ?? [v.stuck ? 0 : -1, 0, 0];
-    if (v.boots) for (const side of [-1, 1]) ell(c, q.X + side * 9 * z, q.Y - 1 * z, 5.5 * z, 3.4 * z, "#7a4a24");
+    if (v.boots) for (const side of [-1, 1]) ell(c, q.X + side * 9 * z, q.Y + 20 * z, 5.5 * z, 3.4 * z, "#7a4a24");
     if (sink >= 0) {
       const k = sink / 100;
-      ell(c, q.X, q.Y - (2 + k * 14) * z, 24 * z, (8 + k * 12) * z, "#33261a");
-      ell(c, q.X, q.Y - (5 + k * 20) * z, 18 * z, 5 * z, "#4a3824");
+      // жижа поднимается по ногам и брюшку, мордочка остаётся видна
+      ell(c, q.X, q.Y + (20 - k * 7) * z, (22 + k * 5) * z, (6 + k * 6) * z, "#33261a");
+      ell(c, q.X, q.Y + (18 - k * 10) * z, (15 + k * 4) * z, (3 + k * 2) * z, "#4a3824");
       ring(c, q.X, q.Y - 70 * z, z, k, "#e5483d");
     }
-    for (let i = 0; i < v.leeches; i++) wriggle(c, q.X + [-12, 11, 0][i % 3] * z, q.Y - [22, 16, 34][i % 3] * z, z, now, i);
+    for (let i = 0; i < v.leeches; i++) wriggle(c, q.X + [-12, 11, 0][i % 3] * z, q.Y + [2, 9, -12][i % 3] * z, z, now, i);
     if (what === 1) ring(c, q.X, q.Y - 70 * z, z, pluck / 100, "#f8ba62");
     if (v.immuneUntil > now) {
       c.strokeStyle = `rgba(150,240,120,${0.45 + 0.25 * Math.sin(now / 240)})`;
