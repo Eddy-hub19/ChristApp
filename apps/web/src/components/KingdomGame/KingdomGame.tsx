@@ -3049,7 +3049,8 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
             ) : null}
             {taskOpen && campaignDone && hud.south && !hud.homeMoored ? <span className={`${styles.taskSub} ${styles.goalHint}`}>{t("cafe.home")}</span> : null}
             {taskOpen && !campaignDone && hud.south ? <span className={`${styles.taskSub} ${styles.goalHint}`}>{t("cafe.south")}</span> : null}
-            {taskOpen && !campaignDone && !hud.south && chapterDef ? (
+            {/* до согласия на приглашение кроликов цели норы не показываем: овечки ещё дома */}
+            {taskOpen && !campaignDone && !hud.south && !hud.invite && chapterDef ? (
               <div key={hud.chapter} className={styles.goalViewport} role="group" tabIndex={0} aria-label={t(`chapters.list.${hud.chapter}.title`)}>
                 <ul className={styles.goalList}>
                   {orderedGoals?.map(({ goal, index, progress }) => {
