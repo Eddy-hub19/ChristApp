@@ -28,6 +28,7 @@ const WARREN_LAST = 60;
 const LINGER: Readonly<Record<number, number>> = { 71: 6, 81: 7, 91: 8 };
 /** Точка главы 16, где выдают морской дар. */
 const SEA_GIFT_POINT = 29;
+const RESPAWN_GRACE_MS = 2_500;
 import { freshPrison, Prison, PRISON, PRISON_OPS, type PrisonEvent, type PrisonOp } from './kingdom.prison';
 import { ShipBuild, type PersistedShip, type ShipHost, type ShipResult } from './kingdom.ship';
 import { ShipNav, BERTH_H, BERTH_X, BERTH_Y, angDiff, type NavHost, type NavResult } from './kingdom.sail';
@@ -9152,12 +9153,6 @@ export class KingdomRoom {
         this.storyMax = 3;
         this.spawnStoryWave(storyOfZone(SWAMP_ZONE)!, { at: 27, n, nSolo: n, rounds: 3 });
         this.storyWave = 0;
-        // участок уже волны: появившихся за краем ставим на землю, иначе они застывают там и волна не кончается
-        for (const m of this.storyMobs()) {
-          if (insideRects(m.x, m.y, this.walk)) continue;
-          [m.x, m.y] = this.nearestWalk(m.x, m.y);
-          [m.hx, m.hy] = [m.x, m.y];
-        }
         continue;
       }
       if (e.k === 'fx') {
@@ -9757,10 +9752,14 @@ export class KingdomRoom {
     const n = round ? (this.solo ? round.nSolo : round.n) : this.solo ? w.nSolo : w.n;
     const hp = Math.max(1, Math.ceil((round ? round.hp : rule.mob.hp) * (this.solo && !(round && round.hp >= BIG_HP) ? CAVE_MOB.hpSolo : this.solo ? 0.7 : 1)));
     this.emit('Zq', rule.zone, this.storyWave, this.storyMax, w.at);
+    const heal = this.solo ? w.healSolo : undefined;
+    if (heal) for (const p of this.players) if (p.online && p.deadUntil <= 0) p.hp = Math.min(KINGDOM.player.maxHp, p.hp + heal);
     for (let i = 0; i < n; i++) {
       const a = (i / n) * Math.PI * 2 + this.storyWave;
-      const x = pt.x + Math.cos(a) * 112;
-      const y = pt.y + Math.sin(a) * 100;
+      let x = pt.x + Math.cos(a) * 112;
+      let y = pt.y + Math.sin(a) * 100;
+      // участок уже волны: за краем противник застыл бы, и волна не кончалась
+      if (!insideRects(x, y, this.walk)) [x, y] = this.nearestWalk(x, y);
       this.cave.push({ id: this.nextCaveId++, slot: -5, kind: 0, x, y, hx: x, hy: y, hp, maxHp: hp, atkAt: this.time + 1100, face: 0, mode: 0, until: 0, tx: x, ty: y });
     }
     this.dirty = true;
@@ -11869,7 +11868,8 @@ export class KingdomRoom {
     p.hp = KINGDOM.player.maxHp;
     p.carry = [];
     p.stunUntil = 0;
-    p.invulnUntil = 0;
+    // контрольная точка бывает рядом с боем: после оживания есть миг, чтобы отойти
+    p.invulnUntil = this.storyWave > 0 ? this.time + RESPAWN_GRACE_MS : 0;
     p.pw = 0;
     p.guard = false;
     p.sit = 0;

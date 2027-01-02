@@ -10,6 +10,8 @@ export interface WaveRule {
   n: number;
   nSolo: number;
   rounds: number;
+  /** Соло: сколько здоровья возвращается перед каждым раундом (напарника, который прикрыл бы, нет). */
+  healSolo?: number;
   /** Состав по раундам (боссы): число врагов, здоровье каждого; здоровье от `BIG_HP` - крупный противник. Тогда `n`, `nSolo`, `rounds` игнорируются. */
   plan?: readonly { n: number; nSolo: number; hp: number }[];
 }
@@ -98,8 +100,8 @@ const CH14: StoryZone = {
   from: 71,
   to: 80,
   waves: {
-    12: { at: 12, n: 0, nSolo: 0, rounds: 0, plan: [{ n: 3, nSolo: 2, hp: 5 }, { n: 4, nSolo: 2, hp: 6 }] },
-    24: { at: 24, n: 0, nSolo: 0, rounds: 0, plan: [{ n: 4, nSolo: 2, hp: 6 }, { n: 5, nSolo: 3, hp: 7 }, { n: 6, nSolo: 3, hp: 8 }] },
+    12: { at: 12, healSolo: 5, n: 0, nSolo: 0, rounds: 0, plan: [{ n: 3, nSolo: 2, hp: 5 }, { n: 4, nSolo: 2, hp: 6 }] },
+    24: { at: 24, healSolo: 5, n: 0, nSolo: 0, rounds: 0, plan: [{ n: 4, nSolo: 2, hp: 6 }, { n: 5, nSolo: 3, hp: 7 }, { n: 6, nSolo: 3, hp: 8 }] },
   },
   after: { 13: 12, 25: 24 },
   needs: { 5: 4, 14: 13, 23: 22, 26: 25, 29: 28 },

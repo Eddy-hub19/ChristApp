@@ -2,6 +2,7 @@ import { BREATH } from './kingdom.breath';
 import { PRODUCTION_CAMPAIGN } from './kingdom.campaign';
 import { INTERIORS, KINGDOM } from './kingdom.config';
 import { interiorAt } from './kingdom.interior';
+import { insideRects } from './kingdom.map';
 import { OATH, Oath, OATH_POINTS, OATH_ZONE } from './kingdom.oath';
 import { KingdomRoom } from './kingdom.room';
 
@@ -214,5 +215,15 @@ describe('Старая клятва: воздух, вода и Страж без
     r.step(DT);
     expect(r.swing('a')).toBe('locked');
     expect(r.oath.hp()).toBe(OATH.boss.hpSolo);
+  });
+
+  it('эхо-стражи появляются только на участке, а соло перед каждой волной подлечивается', () => {
+    const r = start('solo');
+    open(r, [2, 5, 8, 11, 14, 17, 20, 23]);
+    r.players[0].hp = 1;
+    inspect(r, 24);
+    const walk = (r as unknown as { walk: Parameters<typeof insideRects>[2] }).walk;
+    const mobs = hidden(r).storyMobs() as { x: number; y: number }[];
+    expect([mobs.length, mobs.every((m) => insideRects(m.x, m.y, walk)), r.players[0].hp]).toEqual([2, true, 6]);
   });
 });
