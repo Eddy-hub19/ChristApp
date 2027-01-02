@@ -2,6 +2,7 @@
  * Кафе в Варрене (глава 13), своя карта: зеркало геометрии из `kingdom.cafe.layout.ts`, разбор события `cf` и вид зала сверху.
  * Стройка видна по этапам: участок → пол и стойка → кухня → зал. Состояние и действия - на сервере, здесь только рисунок.
  */
+import { flatFit } from "./kingdomFlatCamera";
 import { drawSheep } from "./tutorial/intro/cinematic/crew";
 import { TAU } from "./tutorial/intro/cinematic/iso";
 import { DISHES, drawCafeTable, drawDish, drawOrderBubble, drawStation, type DishId, type StationKind } from "./kingdomCafeArt";
@@ -163,13 +164,12 @@ export function drawCafe(c: Ctx, W: number, H: number, d: CafeDraw, dpr: number)
   const L = CAFE_LAYOUT;
   const { state, now } = d;
   const st = state?.st ?? 0;
-  const z = Math.max(0.55, Math.min(1.1, Math.min(W / L.w, H / (L.h + 60))));
+  const fit = flatFit(W, H, L.w, L.h, 0.55, 1.1);
+  const z = fit.z;
   const me = d.players.find((p) => p.slot === d.you);
   const mx = me ? me.x - L.origin.x : L.inside[0];
   const my = me ? me.y - L.origin.y : L.inside[1];
-  const cam = (pos: number, view: number, size: number) => (size * z <= view ? (size * z - view) / 2 : Math.max(0, Math.min(size * z - view, pos * z - view / 2)));
-  const ox = -cam(mx, W, L.w);
-  const oy = -cam(my, H, L.h);
+  const [ox, oy] = fit.at(mx, my);
   const at = (x: number, y: number): [number, number] => [ox + x * z, oy + y * z];
   const rect = (x: number, y: number, w: number, h: number, color: string) => {
     c.fillStyle = color;

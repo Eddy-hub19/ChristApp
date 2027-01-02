@@ -2,6 +2,7 @@
  * Глава 13, подглавы 54-58 на клиенте: зеркало геометрии из `kingdom.warren.trials.ts`, разбор `ex.wq`, доступные действия,
  * предметы головоломок в норе и трасса гонок сверху. Правила решает сервер.
  */
+import { flatFit } from "./kingdomFlatCamera";
 import { drawSheep } from "./tutorial/intro/cinematic/crew";
 import { TAU } from "./tutorial/intro/cinematic/iso";
 import { flame } from "./kingdomPirateArt";
@@ -299,14 +300,13 @@ export function drawRace(c: Ctx, W: number, H: number, t: TrialRow, players: rea
   const C = RACE.cell;
   const cols = RACE.map[0].length;
   const rows = RACE.map.length;
-  const s = Math.max(0.6, Math.min(1, Math.min(W / (cols * C), H / (rows * C))));
+  const fit = flatFit(W, H, cols * C, rows * C, 0.6, 1);
+  const s = fit.z;
   const S = C * s;
   const me = players.find((p) => p.slot === you);
   const mx = me ? me.x - RACE.origin.x : C * 1.5;
   const my = me ? me.y - RACE.origin.y : C * 1.5;
-  const cam = (pos: number, view: number, size: number) => (size * s <= view ? (size * s - view) / 2 : Math.max(0, Math.min(size * s - view, pos * s - view / 2)));
-  const ox = -cam(mx, W, cols * C);
-  const oy = -cam(my, H, rows * C);
+  const [ox, oy] = fit.at(mx, my);
   rect(c, 0, 0, W, H, "#120c07");
   for (let cy = 0; cy < rows; cy++)
     for (let cx = 0; cx < cols; cx++) {

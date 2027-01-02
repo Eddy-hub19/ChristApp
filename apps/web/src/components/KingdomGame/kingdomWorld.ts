@@ -3025,6 +3025,11 @@ export class KingdomWorld {
   /** Выбранный подозреваемый: второй кнопкой называют улику. */
   accusePick = "";
 
+  /** Своя овечка в месте с видом сверху (кафе, лабиринт, трасса): другой ввод, без миникарты. */
+  get flatView(): boolean {
+    return this.inMaze || this.inRace || !!(this.cafeMask() & (1 << this.you));
+  }
+
   get inRace(): boolean {
     return !!this.trials && this.you >= 0 && !!(this.trials.inside & (1 << this.you));
   }
