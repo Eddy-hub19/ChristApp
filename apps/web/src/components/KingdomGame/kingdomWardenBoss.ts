@@ -67,7 +67,7 @@ export function drawWardenGuardian(c: C, x: number, ground: number, z: number, n
   if (!free) {
     c.strokeStyle = "rgba(160,90,220,0.75)";
     c.lineWidth = 2 * z;
-    for (const line of [[[-8, -74], [-24, -64], [-22, -46]], [[10, -70], [28, -80], [36, -66]], [[2, -60], [6, -44], [-2, -32]]] as const) {
+    for (const line of [[[-8, -74], [-24, -64], [-22, -46]], [[10, -70], [28, -80], [36, -66]], [[2, -60], [6, -44], [-2, -32]]] as [number, number][][]) {
       c.beginPath();
       c.moveTo(...P(...line[0]));
       c.lineTo(...P(...line[1]));
