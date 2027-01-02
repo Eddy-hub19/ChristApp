@@ -224,6 +224,7 @@ import { BIG_HP, storyOfChapter, storyOfZone, type StoryZone, type WaveRule } fr
 import { FIRE_ARMOR, HERBALIST } from './kingdom.swamp.gear';
 import { Breath, type PersistedBreath } from './kingdom.breath';
 import { OATH, Oath, OATH_POINTS, OATH_UNDER, OATH_ZONE, type OathActor, type OathEvent, type PersistedOath } from './kingdom.oath';
+import { DEEP, Deep, DEEP_POINTS, DEEP_ZONE, type DeepActor, type DeepEvent, type PersistedDeep } from './kingdom.deep';
 import { BOG, fogBanks, Swamp, SWAMP_POINTS, SWAMP_ZONE, type BogActor, type BogEvent, type BogItem, type PersistedBog } from './kingdom.swamp';
 import { checkpointOf, cleanZone, explored, freshZones, interiorAt, sectionAt, type ZoneState } from './kingdom.interior';
 import { cartPositionClear, cartPusherPoint, cartPace, moveCart, generateMap, rng, guardPatrol, hedgeWalk, insideRects, landingGeom, lairRoute, moveWithin, moveFlying, nodeActive, openLandings, residentPos, shipwrightPos, shipDeckLocal, shipDeckRects, deckToWorld, worldToDeck, territoryAt, walkRects, boatObstacles, boatPath, boatPositionClear, inWater, moveBoat, nearestWater, nearestWalk, type GameMap, type MapNode, type NodeKind } from './kingdom.map';
@@ -816,6 +817,8 @@ export interface PersistedRoom {
   /** Старая клятва (глава 15) и дыхание под водой. */
   oath?: PersistedOath;
   air?: PersistedBreath;
+  /** Молчание глубин (глава 16). */
+  deep?: PersistedDeep;
   /** Путь на юг после нового корабля: 1 - он побывал дома, 2 - вышел из гавани. */
   so?: 1 | 2;
   /** Приглашение в Королевство кроликов ждёт ответа (сохранение прошло 50-ю подглаву до этого выпуска). */
@@ -1231,6 +1234,7 @@ export class KingdomRoom {
     if (campaign?.now) this.wallNow = campaign.now;
     this.mode = mode === 'solo' ? 'solo' : 'coop';
     this.oath = new Oath(this.mode === 'solo');
+    this.deep = new Deep(this.mode === 'solo');
     this.seed = seed;
     this.map = generateMap(seed);
     this.weather = new KingdomWeather(seed);
@@ -1723,10 +1727,10 @@ export class KingdomRoom {
   }
 
   /** Состояние главы 10 для клиентов: вехи экспедиции и верфь (строка верфи только когда она есть). */
-  exView(): ({ y?: number[]; sh?: number[]; sd?: number[]; dg?: number[]; gr?: number[]; pf?: number[]; tr?: number[]; sw?: 1; sg?: 1; iv?: 1; nx?: 1; wp?: number[]; wq?: number[]; cr?: number[]; cs?: number[]; bog?: ReturnType<Swamp['view']>; oath?: ReturnType<Oath['view']> & { br: number[][] } } & ReturnType<Expedition['view']>) | undefined {
+  exView(): ({ y?: number[]; sh?: number[]; sd?: number[]; dg?: number[]; gr?: number[]; pf?: number[]; tr?: number[]; sw?: 1; sg?: 1; iv?: 1; nx?: 1; wp?: number[]; wq?: number[]; cr?: number[]; cs?: number[]; bog?: ReturnType<Swamp['view']>; oath?: ReturnType<Oath['view']> & { br: number[][] }; deep?: ReturnType<Deep['view']> & { br: number[][] } } & ReturnType<Expedition['view']>) | undefined {
     const live = this.chapter >= 31 || this.ex.touched();
     if (!live) return undefined;
-    const v: { y?: number[]; sh?: number[]; sd?: number[]; dg?: number[]; gr?: number[]; pf?: number[]; tr?: number[]; sw?: 1; sg?: 1; iv?: 1; nx?: 1; wp?: number[]; wq?: number[]; cr?: number[]; cs?: number[]; bog?: ReturnType<Swamp['view']>; oath?: ReturnType<Oath['view']> & { br: number[][] } } & ReturnType<Expedition['view']> = this.ex.view();
+    const v: { y?: number[]; sh?: number[]; sd?: number[]; dg?: number[]; gr?: number[]; pf?: number[]; tr?: number[]; sw?: 1; sg?: 1; iv?: 1; nx?: 1; wp?: number[]; wq?: number[]; cr?: number[]; cs?: number[]; bog?: ReturnType<Swamp['view']>; oath?: ReturnType<Oath['view']> & { br: number[][] }; deep?: ReturnType<Deep['view']> & { br: number[][] } } & ReturnType<Expedition['view']> = this.ex.view();
     if (this.chapter >= 33 || this.yard.touched()) v.y = this.yard.row();
     if (this.ship.wrecked) v.sw = 1;
     if (this.invite && chapterDefOf(this.campaignReg, this.chapter)) v.iv = 1;
@@ -1740,6 +1744,10 @@ export class KingdomRoom {
     if (storyOfChapter(this.chapter)?.zone === OATH_ZONE) {
       const uids = this.players.map((p) => p.uid);
       v.oath = { ...this.oath.view(uids), br: this.breath.view(uids) };
+    }
+    if (storyOfChapter(this.chapter)?.zone === DEEP_ZONE) {
+      const uids = this.players.map((p) => p.uid);
+      v.deep = { ...this.deep.view(uids), br: this.breath.view(uids) };
     }
     if (storyOfChapter(this.chapter)?.zone === SWAMP_ZONE) v.bog = this.bog.view((id) => this.zoneSeen(SWAMP_ZONE, id), this.players.map((p) => p.uid), this.time);
     if (this.cafeReady()) {
@@ -2261,6 +2269,7 @@ export class KingdomRoom {
     room.bog = Swamp.restore(p.bog);
     room.oath = Oath.restore(room.solo, p.oath);
     room.breath = Breath.restore(p.air);
+    room.deep = Deep.restore(room.solo, p.deep);
     room.cafe = Cafe.restore(p.cafe);
     room.south = p.so ?? 0;
     room.onward = p.on ?? 0;
@@ -2358,6 +2367,7 @@ export class KingdomRoom {
       bog: this.bog.serialize(),
       oath: this.oath?.serialize(),
       air: this.breath.serialize(),
+      deep: this.deep.serialize(),
       cafe: this.cafe.serialize(this.time),
       so: this.south || undefined,
       on: this.onward || undefined,
@@ -2788,6 +2798,7 @@ export class KingdomRoom {
       if (this.warren.trials.race.has(this.slotIndex(p))) [p.x, p.y] = RACE.enter;
       this.warren.drop(this.slotIndex(p));
       this.breath.drop(this.slotIndex(p));
+      this.deep.drop(this.slotIndex(p));
       // оставшийся в трясине возвращается уже на твёрдой земле
       if (this.bog.drop(this.slotIndex(p))) [p.x, p.y] = this.bogCheckpoint(p.x, p.y);
       if (this.kitchen.inside.has(this.slotIndex(p))) [p.x, p.y] = CAFE_LAYOUT.door;
@@ -3186,7 +3197,8 @@ export class KingdomRoom {
     if (T < p.stunUntil || p.pw <= 0) return;
     const rel = angDiff(p.ang, this.nav.h);
     // в затопленных залах плывут: медленнее, чем бегут
-    const swim = interiorAt(p.x, p.y) === OATH_ZONE ? this.breath.speed(p.x, p.y, OATH.waters) : 1;
+    const at = interiorAt(p.x, p.y);
+    const swim = at === OATH_ZONE ? this.breath.speed(p.x, p.y, OATH.waters) : at === DEEP_ZONE ? this.breath.speed(p.x, p.y, DEEP.waters) : 1;
     const sp = C.speed * p.speedMul * p.pw * swim * (dt / 1000);
     // мелкими шагами (как кадры клиента): столкновения не зависят от размера шага, сервер и предсказание клиента не расходятся у узких мест
     const n = Math.max(1, Math.ceil(sp / 2.5));
@@ -5500,6 +5512,19 @@ export class KingdomRoom {
         this.oathOut(res.events);
         // камень ещё не снят: удар звенит о панцирь
         if (res.r === 'locked') this.emit('xe', 'clank', this.slotIndex(p));
+        return res.r;
+      }
+    }
+    // Левиафан - так же, в своём модуле
+    if (interiorAt(p.x, p.y) === DEEP_ZONE) {
+      const bow = p.weapon === 1 && p.arrows > 0;
+      const res = this.deep.hit(p.x, p.y, bow, (id) => this.zoneSeen(DEEP_ZONE, id), this.time);
+      if (res.r !== 'far') {
+        p.attackAt = this.time + KINGDOM.player.swingMs;
+        if (bow) p.arrows--;
+        this.emit('z', this.slotIndex(p), Math.round(p.ang * 100) / 100);
+        this.deepOut(res.events);
+        if (res.r === 'locked') this.emit('xd', 'clank', this.slotIndex(p));
         return res.r;
       }
     }
@@ -8989,6 +9014,7 @@ export class KingdomRoom {
     if (op === 'cafe') return this.cafeCmd(p, arg);
     if (op === 'swamp') return this.swampCmd(p, arg);
     if (op === 'oath') return this.oathCmd(p, arg);
+    if (op === 'deep') return this.deepCmd(p, arg);
     const zone = interiorAt(p.x, p.y);
     if (zone < 0) return 'far';
     const def = INTERIORS[zone];
@@ -9019,6 +9045,7 @@ export class KingdomRoom {
       // брама и лабиринт отмечаются своими головоломками, осмотром их не пройти
       if (zone === WARREN_ZONE && WARREN_POINTS.includes(id)) return 'locked';
       if (zone === SWAMP_ZONE && SWAMP_POINTS.includes(id)) return 'locked';
+      if (zone === DEEP_ZONE && DEEP_POINTS.includes(id)) return 'locked';
       if (zone === OATH_ZONE && (OATH_POINTS.includes(id) || (OATH_UNDER.includes(id) && !this.breath.under(this.slotIndex(p))))) return 'locked';
       // следы и записи у входа не разглядеть, пока на них наползла полоса тумана
       if (zone === SWAMP_ZONE && (id === 1 || id === 2) && fogBanks(this.time, this.zoneSeen(SWAMP_ZONE, 0)).some(([x, y, radius]) => Math.hypot(pt.x - x, pt.y - y) <= radius)) return 'locked';
@@ -9273,6 +9300,87 @@ export class KingdomRoom {
     } else {
       const res = this.oath.command(what, p.x, p.y, (id) => this.zoneSeen(OATH_ZONE, id), this.time);
       this.oathOut(res.events);
+      r = res.r;
+    }
+    if (r === 'ok') this.dirty = this.exDirty = this.posDirty = true;
+    return r;
+  }
+
+  /** Молчание глубин (kingdom.deep.ts). */
+  deep!: Deep;
+  private deepAt = 0;
+
+  private deepActors(): DeepActor[] {
+    return this.players.flatMap((p, slot) => (p.online && p.deadUntil <= 0 && interiorAt(p.x, p.y) === DEEP_ZONE ? [{ slot, uid: p.uid, x: p.x, y: p.y }] : []));
+  }
+
+  /** Коралловые доспехи (рецепт и плату проверяет вызывающий). */
+  giveCoralArmor(uid: string): boolean {
+    if (this.deep.coral.has(uid)) return false;
+    this.deep.coral.add(uid);
+    this.dirty = this.exDirty = true;
+    return true;
+  }
+
+  private stepDeep(dt: number, T: number) {
+    const actors = this.deepActors();
+    const seen = (id: number) => this.zoneSeen(DEEP_ZONE, id);
+    const uids = () => this.players.map((p) => p.uid);
+    const key = () => JSON.stringify([this.deep.view(uids()), this.breath.view(uids()).map((v) => [v[1], Math.ceil(v[2] / 5)])]);
+    const before = actors.length ? key() : '';
+    this.deepOut(this.deep.step(dt, T, actors, seen));
+    if (!actors.length) return;
+    for (const e of this.breath.step(dt, this.deepActors(), DEEP.waters)) {
+      const p = this.players[e.slot];
+      if (!p) continue;
+      [p.x, p.y] = [e.x, e.y];
+      if (e.k === 'gasp') {
+        this.emit('xd', 'gasp', e.slot);
+        this.oathBurn(p, e.slot, 2);
+      }
+      this.posDirty = true;
+    }
+    if (key() !== before) this.dirty = this.exDirty = true;
+    this.deepAt += dt;
+    if (this.deepAt >= 100) {
+      this.deepAt = 0;
+      this.emit('xg', ...this.deep.frame(T, seen));
+    }
+  }
+
+  private deepOut(events: readonly DeepEvent[]) {
+    for (const e of events) {
+      if (e.k === 'point') {
+        if (!this.zoneSeen(DEEP_ZONE, e.id)) this.completePoint(DEEP_ZONE, e.id);
+        continue;
+      }
+      if (e.k === 'fx') {
+        this.emit('xd', e.name, e.a, ...(e.b === undefined ? [] : [e.b]));
+        this.exDirty = true;
+        continue;
+      }
+      const p = this.players[e.slot];
+      if (!p || p.deadUntil > 0) continue;
+      if (e.k === 'drift') {
+        [p.x, p.y] = moveWithin(this.walk, p.x, p.y, p.x + e.dx, p.y + e.dy);
+        this.posDirty = true;
+      } else this.hurtPlayer(p, e.shock && this.deep.coral.has(p.uid) ? e.dmg - DEEP.boss.shock.coral : e.dmg, this.time, e.x, e.y, true);
+    }
+  }
+
+  private deepCmd(p: Player, what: unknown): UseResult {
+    if (typeof what !== 'string' || interiorAt(p.x, p.y) !== DEEP_ZONE) return 'far';
+    const slot = this.slotIndex(p);
+    let r: UseResult;
+    if (what === 'dive') r = this.breath.dive(slot, p.uid, p.x, p.y, DEEP.waters);
+    else if (what === 'surface') r = this.breath.surface(slot, p.x, p.y, DEEP.waters);
+    else if (what === 'mask' || what === 'armor') {
+      if (Math.hypot(p.x - DEEP.armor[0], p.y - DEEP.armor[1]) > DEEP.reach) return 'far';
+      // доспехи выдаются здесь; рецепт и плату добавляет их владелец (сюжет)
+      r = (what === 'mask' ? this.breath.give(p.uid, 'mask') : this.giveCoralArmor(p.uid)) ? 'ok' : 'none';
+    } else {
+      const res = this.deep.command(slot, what, p.x, p.y, (id) => this.zoneSeen(DEEP_ZONE, id));
+      this.deepOut(res.events);
       r = res.r;
     }
     if (r === 'ok') this.dirty = this.exDirty = this.posDirty = true;
@@ -9805,6 +9913,7 @@ export class KingdomRoom {
     this.stepWarren(T);
     this.stepBog(dt, T);
     this.stepOath(dt, T);
+    this.stepDeep(dt, T);
     this.stepKitchen(dt);
     const inside = this.players.filter((p) => p.online && interiorAt(p.x, p.y) >= 0);
     this.stepTemple(dt, T, inside.filter((p) => interiorAt(p.x, p.y) === TEMPLE_ZONE));
@@ -12742,6 +12851,7 @@ export class KingdomRoom {
     this.warren = new Warren();
     this.bog = this.bog.restartChapter();
     this.oath = this.oath.restartChapter();
+    this.deep = this.deep.restartChapter();
     // перезапуск вернул главы до крушения: корабль снова цел
     if (!this.ex.has(ISLE.storm)) this.ship.wrecked = false;
     this.ex.mentions = c.m;
