@@ -12,7 +12,7 @@
 .card {
   width: min(360px, 100%);
   margin: auto;
-  padding: 0 16px 16px;
+  padding: 16px;
   border-radius: 22px;
   border: 2px solid #c9993f;
   background: linear-gradient(180deg, #2b5878 0%, #1b2a3b 46%);
@@ -23,23 +23,12 @@
   animation: pop 420ms cubic-bezier(0.2, 0.9, 0.3, 1.25);
 }
 
-.scene {
-  display: block;
-  width: calc(100% + 32px);
-  margin: 0 -16px;
-}
-
 .title {
-  margin: 10px 0 2px;
+  margin: 0 0 14px;
   font-size: 26px;
   color: #f0c14b;
   text-shadow: 0 2px 0 rgba(0, 0, 0, 0.45);
   animation: glow 2.2s ease-in-out infinite;
-}
-
-.lead {
-  margin: 0 0 12px;
-  opacity: 0.85;
 }
 
 .list {
@@ -72,58 +61,15 @@
   cursor: pointer;
 }
 
-.ship {
-  animation: sail 2.4s cubic-bezier(0.2, 0.7, 0.3, 1) both;
-}
-
-.bob {
-  transform-origin: 92px 96px;
-  animation: bob 2.6s ease-in-out infinite;
-}
-
-.sail {
-  transform-origin: 94px 56px;
-  animation: puff 1.8s ease-in-out infinite;
-}
-
-.sun {
-  animation: rise 1.6s ease-out both;
-}
-
-.rabbit {
-  animation: peek 900ms 1.4s cubic-bezier(0.2, 0.9, 0.3, 1.4) both;
-}
-
-.wave {
-  animation: roll 3.6s linear infinite;
-}
-
-.waveFront {
-  animation: roll 2.4s linear infinite reverse;
-}
-
 @keyframes fade { from { opacity: 0; } }
 @keyframes pop { from { opacity: 0; transform: translateY(24px) scale(0.9); } }
 @keyframes slide { from { opacity: 0; transform: translateX(-30px); } to { opacity: 1; transform: none; } }
-@keyframes sail { from { transform: translateX(-140px); } }
-@keyframes bob { 0%, 100% { transform: rotate(-2.5deg); } 50% { transform: rotate(2.5deg) translateY(2px); } }
-@keyframes puff { 50% { transform: scaleX(1.08); } }
-@keyframes rise { from { opacity: 0; transform: translateY(24px); } }
-@keyframes peek { from { transform: translateY(40px); } }
-@keyframes roll { to { transform: translateX(40px); } }
 @keyframes glow { 50% { text-shadow: 0 2px 0 rgba(0, 0, 0, 0.45), 0 0 14px rgba(240, 193, 75, 0.85); } }
 
 @media (prefers-reduced-motion: reduce) {
   .back,
   .card,
-  .title,
-  .ship,
-  .bob,
-  .sail,
-  .sun,
-  .rabbit,
-  .wave,
-  .waveFront {
+  .title {
     animation: none;
   }
 
