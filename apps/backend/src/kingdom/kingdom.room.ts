@@ -218,6 +218,7 @@ import { bedPos, bedStage, herbSpots, mushroomSpots } from './kingdom.island';
 import { RESOURCES, findSpot, fixedSpotOk, lootSpotOk, misplacedNode, onRoad, onGarden } from './kingdom.resources';
 import { STORY_TALK } from './kingdom.talk';
 import { BIG_HP, storyOfChapter, storyOfZone, type StoryZone, type WaveRule } from './kingdom.story';
+import { BOG, fogBanks, Swamp, SWAMP_POINTS, SWAMP_ZONE, type BogActor, type BogEvent, type BogItem, type PersistedBog } from './kingdom.swamp';
 import { checkpointOf, cleanZone, explored, freshZones, interiorAt, sectionAt, type ZoneState } from './kingdom.interior';
 import { cartPositionClear, cartPusherPoint, cartPace, moveCart, generateMap, rng, guardPatrol, hedgeWalk, insideRects, landingGeom, lairRoute, moveWithin, moveFlying, nodeActive, openLandings, residentPos, shipwrightPos, shipDeckLocal, shipDeckRects, deckToWorld, worldToDeck, territoryAt, walkRects, boatObstacles, boatPath, boatPositionClear, inWater, moveBoat, nearestWater, nearestWalk, type GameMap, type MapNode, type NodeKind } from './kingdom.map';
 import type { Rect } from './kingdom.config';
@@ -804,6 +805,8 @@ export interface PersistedRoom {
   wp?: PersistedWarren;
   /** Кафе в Варрене (`kingdom.cafe.ts`). */
   cafe?: PersistedCafe;
+  /** Туманные топи (глава 14). */
+  bog?: PersistedBog;
   /** Путь на юг после нового корабля: 1 - он побывал дома, 2 - вышел из гавани. */
   so?: 1 | 2;
   /** Приглашение в Королевство кроликов ждёт ответа (сохранение прошло 50-ю подглаву до этого выпуска). */
@@ -1708,10 +1711,10 @@ export class KingdomRoom {
   }
 
   /** Состояние главы 10 для клиентов: вехи экспедиции и верфь (строка верфи только когда она есть). */
-  exView(): ({ y?: number[]; sh?: number[]; sd?: number[]; dg?: number[]; gr?: number[]; pf?: number[]; tr?: number[]; sw?: 1; sg?: 1; iv?: 1; wp?: number[]; wq?: number[]; cr?: number[]; cs?: number[] } & ReturnType<Expedition['view']>) | undefined {
+  exView(): ({ y?: number[]; sh?: number[]; sd?: number[]; dg?: number[]; gr?: number[]; pf?: number[]; tr?: number[]; sw?: 1; sg?: 1; iv?: 1; wp?: number[]; wq?: number[]; cr?: number[]; cs?: number[]; bog?: ReturnType<Swamp['view']> } & ReturnType<Expedition['view']>) | undefined {
     const live = this.chapter >= 31 || this.ex.touched();
     if (!live) return undefined;
-    const v: { y?: number[]; sh?: number[]; sd?: number[]; dg?: number[]; gr?: number[]; pf?: number[]; tr?: number[]; sw?: 1; sg?: 1; iv?: 1; wp?: number[]; wq?: number[]; cr?: number[]; cs?: number[] } & ReturnType<Expedition['view']> = this.ex.view();
+    const v: { y?: number[]; sh?: number[]; sd?: number[]; dg?: number[]; gr?: number[]; pf?: number[]; tr?: number[]; sw?: 1; sg?: 1; iv?: 1; wp?: number[]; wq?: number[]; cr?: number[]; cs?: number[]; bog?: ReturnType<Swamp['view']> } & ReturnType<Expedition['view']> = this.ex.view();
     if (this.chapter >= 33 || this.yard.touched()) v.y = this.yard.row();
     if (this.ship.wrecked) v.sw = 1;
     if (this.invite && chapterDefOf(this.campaignReg, this.chapter)) v.iv = 1;
@@ -1721,6 +1724,7 @@ export class KingdomRoom {
       v.wp = this.warren.row();
       v.wq = this.warren.trials.row(this.time);
     }
+    if (storyOfChapter(this.chapter)?.zone === SWAMP_ZONE) v.bog = this.bog.view((id) => this.zoneSeen(SWAMP_ZONE, id), this.players.map((p) => p.uid), this.time);
     if (this.cafeReady()) {
       v.cr = this.kitchen.handRow();
       v.cs = this.kitchen.stationRow();
@@ -2222,6 +2226,7 @@ export class KingdomRoom {
     room.nextSwingId = Math.max(0, ...room.swings.map(b => b[0])) + 1;
     room.winter.load(p.winter);
     room.warren = Warren.restore(p.wp);
+    room.bog = Swamp.restore(p.bog);
     room.cafe = Cafe.restore(p.cafe);
     room.south = p.so ?? 0;
     // такие сохранения без ревизии наград: без согласия никуда не переносим; уже стоящих в норе возвращаем домой
@@ -2315,6 +2320,7 @@ export class KingdomRoom {
       swings: this.swings.length ? this.swings.map(b => b.slice() as Swing) : undefined,
       winter: this.winter.serialize(),
       wp: this.warren.serialize(),
+      bog: this.bog.serialize(),
       cafe: this.cafe.serialize(this.time),
       so: this.south || undefined,
       inv: this.invite ? 1 : undefined,
@@ -2743,6 +2749,8 @@ export class KingdomRoom {
       if (this.warren.maze.has(this.slotIndex(p))) [p.x, p.y] = MAZE.back;
       if (this.warren.trials.race.has(this.slotIndex(p))) [p.x, p.y] = RACE.enter;
       this.warren.drop(this.slotIndex(p));
+      // оставшийся в трясине возвращается уже на твёрдой земле
+      if (this.bog.drop(this.slotIndex(p))) [p.x, p.y] = this.bogCheckpoint(p.x, p.y);
       if (this.kitchen.inside.has(this.slotIndex(p))) [p.x, p.y] = CAFE_LAYOUT.door;
       this.kitchen.leave(this.slotIndex(p));
       this.trophyLeave(this.slotIndex(p));
@@ -3059,6 +3067,7 @@ export class KingdomRoom {
     }
     // здоровье не восстанавливается само: только едой (плоды, еда, хлеб) или отдыхом в доме за еду со склада
     if (this.prison) return; // в плену: позиции ведёт `stepPrison`
+    if (this.bog.stuck(this.slotIndex(p))) return; // в трясине не уйти: только вытаскиваться
     if (this.warren.maze.has(this.slotIndex(p))) return this.stepMaze(p, dt, T); // в лабиринте своя карта
     if (this.warren.trials.race.has(this.slotIndex(p))) return this.stepRace(p, dt, T); // и у гонок
     if (this.kitchen.inside.has(this.slotIndex(p))) return this.stepCafeWalk(p, dt, T); // и у кафе
@@ -8922,6 +8931,7 @@ export class KingdomRoom {
     }
     if (op === 'warren') return this.warrenCmd(p, arg);
     if (op === 'cafe') return this.cafeCmd(p, arg);
+    if (op === 'swamp') return this.swampCmd(p, arg);
     const zone = interiorAt(p.x, p.y);
     if (zone < 0) return 'far';
     const def = INTERIORS[zone];
@@ -8951,6 +8961,9 @@ export class KingdomRoom {
       if ((this.zones[zone][1] >> id) & 1) return 'ok';
       // брама и лабиринт отмечаются своими головоломками, осмотром их не пройти
       if (zone === WARREN_ZONE && WARREN_POINTS.includes(id)) return 'locked';
+      if (zone === SWAMP_ZONE && SWAMP_POINTS.includes(id)) return 'locked';
+      // следы и записи у входа не разглядеть, пока на них наползла полоса тумана
+      if (zone === SWAMP_ZONE && (id === 1 || id === 2) && fogBanks(this.time, this.zoneSeen(SWAMP_ZONE, 0)).some(([x, y, radius]) => Math.hypot(pt.x - x, pt.y - y) <= radius)) return 'locked';
       const rule = storyOfZone(zone);
       if (rule) {
         const gate = this.inspectStory(rule, id);
@@ -8992,6 +9005,93 @@ export class KingdomRoom {
     const key = (this.warren.trials.bridgeDown(T) ? 2 : 0) + (this.warren.trials.platformUp(T) ? 1 : 0);
     if (key !== this.raceKey) this.exDirty = true;
     this.raceKey = key;
+  }
+
+  /** Туманные топи (kingdom.swamp.ts): трясина, пиявки, вода, механизмы и вещи главы 14. */
+  bog = new Swamp();
+  private bogAt = 0;
+
+  private bogActors(): BogActor[] {
+    return this.players.flatMap((p, slot) =>
+      p.online && p.deadUntil <= 0 && interiorAt(p.x, p.y) === SWAMP_ZONE ? [{ slot, uid: p.uid, x: p.x, y: p.y, moving: p.pw > 0, hurtAt: p.hurtAt }] : [],
+    );
+  }
+
+  private bogCheckpoint(x: number, y: number): [number, number] {
+    const def = INTERIORS[SWAMP_ZONE];
+    const at = def.sections[Math.max(0, sectionAt(def, x, y))].checkpoint;
+    return [at.x, at.y];
+  }
+
+  /** Вещь главы 14 (`boots`, `antidote`, `regen`): рецепт и оплату проверяет вызывающий. */
+  giveBog(uid: string, item: BogItem, n = 1): boolean {
+    const ok = this.bog.give(uid, item, n);
+    if (ok) this.dirty = this.exDirty = true;
+    return ok;
+  }
+
+  private stepBog(dt: number, T: number) {
+    const actors = this.bogActors();
+    const seen = (id: number) => this.zoneSeen(SWAMP_ZONE, id);
+    const key = () => JSON.stringify(this.bog.view(seen, this.players.map((p) => p.uid), 0));
+    const before = actors.length ? key() : '';
+    this.bogOut(this.bog.step(dt, T, actors, seen, this.storyMobs().length, (x, y) => this.bogCheckpoint(x, y)));
+    if (!actors.length) return;
+    if (key() !== before) this.dirty = this.exDirty = true;
+    this.bogAt += dt;
+    if (this.bogAt >= 200) {
+      this.bogAt = 0;
+      this.emit('bf', ...this.bog.frame(T, seen(0)));
+    }
+  }
+
+  private bogOut(events: readonly BogEvent[]) {
+    for (const e of events) {
+      if (e.k === 'point') {
+        if (!this.zoneSeen(SWAMP_ZONE, e.id)) this.completePoint(SWAMP_ZONE, e.id);
+        continue;
+      }
+      if (e.k === 'wave') {
+        const n = this.solo ? BOG.wave.nSolo : BOG.wave.n;
+        this.storyWave = e.n;
+        this.storyMax = 3;
+        this.spawnStoryWave(storyOfZone(SWAMP_ZONE)!, { at: 27, n, nSolo: n, rounds: 3 });
+        this.storyWave = 0;
+        continue;
+      }
+      if (e.k === 'fx') {
+        if (e.name === 'brewed') for (const p of this.players) if (p.online) this.giveBog(p.uid, 'antidote', BOG.antidote.batch);
+        this.emit('bx', e.name, e.slot);
+        this.exDirty = true;
+        continue;
+      }
+      const p = this.players[e.slot];
+      if (!p) continue;
+      if (e.k === 'move') {
+        [p.x, p.y] = [e.x, e.y];
+        p.pw = 0;
+      } else if (e.k === 'hurt') {
+        // вода, пиявки и трясина не убивают: последнее сердечко остаётся
+        p.hp = Math.max(1, p.hp - e.dmg);
+        p.hurtAt = this.time;
+        p.regenAt = this.time + KINGDOM.player.regenCalmMs;
+        this.emit('H', e.slot, p.hp);
+      } else {
+        p.hp = Math.min(KINGDOM.player.maxHp, p.hp + 1);
+        this.emit('H', e.slot, p.hp);
+      }
+      this.dirty = this.posDirty = true;
+    }
+  }
+
+  private swampCmd(p: Player, what: unknown): UseResult {
+    if (typeof what !== 'string' || interiorAt(p.x, p.y) !== SWAMP_ZONE) return 'far';
+    const slot = this.slotIndex(p);
+    const seen = (id: number) => this.zoneSeen(SWAMP_ZONE, id);
+    const res = this.bog.command(slot, p.uid, what, p.x, p.y, seen, this.time, this.bogActors());
+    this.bogOut(res.events);
+    if (res.r === 'ok') this.dirty = this.exDirty = true;
+    return res.r;
   }
 
   /** Станции кафе (kingdom.cafe.stations.ts): продукты в лапах и блюда на плите. */
@@ -9502,6 +9602,12 @@ export class KingdomRoom {
         m.atkAt = T + C.biteMs;
         this.emit('Cv', m.id);
         this.hurtPlayer(tgt, C.dmg, T, m.x, m.y, false, C.stun);
+        // пиявки из топи не только кусают, но и цепляются
+        const bitten = this.slotIndex(tgt);
+        if (rule.zone === SWAMP_ZONE && this.rand() < 0.35 && this.bog.bite(bitten, tgt.uid)) {
+          this.exDirty = true;
+          this.emit('bx', 'leech', bitten);
+        }
       }
     }
   }
@@ -9511,6 +9617,7 @@ export class KingdomRoom {
     this.stepZoneStory(dt, T);
     this.stepWork(dt);
     this.stepWarren(T);
+    this.stepBog(dt, T);
     this.stepKitchen(dt);
     const inside = this.players.filter((p) => p.online && interiorAt(p.x, p.y) >= 0);
     this.stepTemple(dt, T, inside.filter((p) => interiorAt(p.x, p.y) === TEMPLE_ZONE));
@@ -12446,6 +12553,7 @@ export class KingdomRoom {
     this.stats = { ...this.stats, ...zero, ...(usable ? c.st : {}) };
     this.ex.ms = c.ms;
     this.warren = new Warren();
+    this.bog = this.bog.restartChapter();
     // перезапуск вернул главы до крушения: корабль снова цел
     if (!this.ex.has(ISLE.storm)) this.ship.wrecked = false;
     this.ex.mentions = c.m;

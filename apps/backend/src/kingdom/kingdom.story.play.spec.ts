@@ -1,3 +1,4 @@
+import { SWAMP_POINTS, SWAMP_ZONE } from './kingdom.swamp';
 import { BLOCK3_CHAPTERS } from './kingdom.block3';
 import { BLOCK4_CHAPTERS } from './kingdom.block4';
 import { BLOCK5_CHAPTERS } from './kingdom.block5';
@@ -27,8 +28,8 @@ const put = (room: KingdomRoom, uid: string, pos: { x: number; y: number }) => O
 /** Осмотреть точку игроком `a`; охрана точки - волны противников, которые здесь считаются побеждёнными. */
 function inspect(room: KingdomRoom, zone: number, id: number) {
   const pt = INTERIORS[zone].points[id];
-  // брама и лабиринт Варрена проверяются в kingdom.warren.spec: здесь головоломка считается решённой
-  if (zone === WARREN_ZONE && WARREN_POINTS.includes(id)) {
+  // механики Варрена и болота проверяются в своих наборах: здесь они считаются решёнными
+  if ((zone === WARREN_ZONE && WARREN_POINTS.includes(id)) || (zone === SWAMP_ZONE && SWAMP_POINTS.includes(id))) {
     room['completePoint'](zone, id);
     return 'ok';
   }
