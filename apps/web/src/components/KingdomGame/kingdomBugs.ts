@@ -13,15 +13,15 @@ const TESTER_KEY = "kingdom.tester";
 
 export const readTester = () => {
   try {
-    return localStorage.getItem(TESTER_KEY) === "1";
+    // Это локальная видимость кнопки репорта, а не серверное право тестировщика.
+    return localStorage.getItem(TESTER_KEY) !== "0";
   } catch {
-    return false;
+    return true;
   }
 };
 export const storeTester = (on: boolean) => {
   try {
-    if (on) localStorage.setItem(TESTER_KEY, "1");
-    else localStorage.removeItem(TESTER_KEY);
+    localStorage.setItem(TESTER_KEY, on ? "1" : "0");
   } catch {}
 };
 
