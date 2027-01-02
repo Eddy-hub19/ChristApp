@@ -1092,6 +1092,7 @@ export class KingdomRenderer {
       const q = this.scrPt(l.x, l.y);
       tintGlow(c, q.X, q.Y, l.r, z, l.tint);
     }
+    ZONE_ART[def.id]?.over?.(c, this.W, this.H, world, def, now, (x, y) => this.scrPt(x, y), z);
     // вход: плавное появление из чёрного
     const fade = 1 - Math.max(0, Math.min(1, (now - world.zoneFadeAt) / 900));
     if (fade > 0.01) {
