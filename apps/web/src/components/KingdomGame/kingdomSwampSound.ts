@@ -44,11 +44,27 @@ const whine = () => playSynth((c, out) => {
   blip(c, out, "triangle", t + 0.2, 1.6, 620, 560, 0.02);
 }, 0.8, Math.random() - 0.5, 2.2);
 
+/** Разовые звуки событий болота (`bx`). */
+function effect(name: string) {
+  playSynth((c, out) => {
+    const t = c.currentTime;
+    if (name === "stuck" || name === "sunk") blip(c, out, "sine", t, 0.6, 220, 45, 0.5);
+    else if (name === "free") blip(c, out, "sine", t, 0.3, 90, 420, 0.3);
+    else if (name === "leech" || name === "unleech") for (let i = 0; i < 2; i++) blip(c, out, "square", t + i * 0.08, 0.06, 700, 240, 0.08);
+    else if (name === "falseWisp" || name === "wrong") {
+      blip(c, out, "triangle", t, 0.35, 420, 300, 0.25);
+      blip(c, out, "triangle", t + 0.3, 0.6, 290, 160, 0.25);
+    } else if (name === "brewed") for (const [i, hz] of [523, 659, 784, 1047].entries()) blip(c, out, "sine", t + i * 0.11, 0.3, hz, hz, 0.2);
+    else for (let i = 0; i < 3; i++) blip(c, out, "sine", t + i * 0.12, 0.1, 300, 520, 0.18);
+  }, 0.9, 0, 1.4, true);
+}
+
 export class SwampSound {
   private next = { croak: 0, bubble: 0, whine: 0, bird: 0 };
 
   update(world: KingdomWorld, now: number) {
     const here = world.myZone === SWAMP_ZONE;
+    for (const name of world.bogFx.splice(0)) if (here) effect(name);
     const clean = here && swampCleansed(world);
     this.every("croak", here, now, clean ? 900 : 3500, clean ? 3000 : 9000, () => croak(clean));
     this.every("bubble", here && !clean, now, 2200, 6000, bubbles);

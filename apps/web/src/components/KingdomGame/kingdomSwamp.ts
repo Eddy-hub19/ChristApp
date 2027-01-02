@@ -3,15 +3,15 @@
  * Два вида одной зоны: отравленное болото и очищенное (точка 29 осмотрена) - второй остаётся навсегда.
  */
 import { ell, post, prism, poly, WOOD, type Piece } from "./kingdomFort";
+import { bogPieces, drawBogOver } from "./kingdomBogArt";
 import { interiorAt } from "./kingdomMap";
 import { drawFog } from "./kingdomSwampFog";
-import { drawHerb, lilyPiece, toadHut, toadPiece, towerPiece } from "./kingdomSwampVillage";
+import { lilyPiece, toadHut, toadPiece, towerPiece } from "./kingdomSwampVillage";
 import type { KingdomWorld } from "./kingdomWorld";
 import type { ZoneArt } from "./kingdomZoneArt";
 import { mk, themedArt, type MarkerArgs } from "./kingdomThemeKit";
 import type { MineLight } from "./kingdomMine";
 
-const WISP: Record<number, string> = { 9: "#6af0e0", 10: "#8af06a", 11: "#f0e46a" };
 
 function deadTree(x: number, y: number, seed: number): Piece {
   return mk(x, y, 110, ({ c, P, z }) => {
@@ -70,29 +70,10 @@ const markers: Record<string, (a: MarkerArgs) => void> = {
     c.ellipse(p.X, p.Y, (10 + ((now / 80) % 14)) * z, (4 + ((now / 80) % 14) * 0.35) * z, 0, 0, Math.PI * 2);
     c.stroke();
   },
-  wisp: ({ c, P, z, x, y, id, seen, now }) => {
-    const p = P(x, y);
-    const col = WISP[id] ?? "#8af";
-    const bob = Math.sin(now / 500 + id) * 7 * z;
-    const g = c.createRadialGradient(p.X, p.Y - 34 * z + bob, 1, p.X, p.Y - 34 * z + bob, 26 * z);
-    g.addColorStop(0, seen ? "rgba(255,255,255,0.35)" : col);
-    g.addColorStop(1, "rgba(0,0,0,0)");
-    c.fillStyle = g;
-    c.beginPath();
-    c.arc(p.X, p.Y - 34 * z + bob, 26 * z, 0, Math.PI * 2);
-    c.fill();
-    ell(c, p.X, p.Y - 34 * z + bob, 4 * z, 4 * z, "#fff");
-  },
-  stone: ({ c, P, z, x, y, id, seen }) => {
-    const p = P(x, y);
-    ell(c, p.X, p.Y + 2 * z, 22 * z, 8 * z, "rgba(0,0,0,0.35)");
-    ell(c, p.X, p.Y - 3 * z, 20 * z, 8 * z, id === 12 ? "#4d5a52" : "#5d6a60");
-    ell(c, p.X - 3 * z, p.Y - 6 * z, 13 * z, 4 * z, seen ? "#74dbc6" : "#7d8a80");
-  },
-  herb: ({ c, P, z, x, y, id, seen, now }) => {
-    const p = P(x, y);
-    drawHerb(c, p.X, p.Y, z, now, id - 21, seen);
-  },
+  // огни, кочки и травы ведёт механика (kingdomBogArt.ts)
+  wisp: () => {},
+  stone: () => {},
+  herb: () => {},
   cleared: ({ c, P, z, x, y, seen }) => {
     const p = P(x, y);
     ell(c, p.X, p.Y, 18 * z, 6 * z, seen ? "#4a6a3a" : "#2a2a1e");
@@ -210,12 +191,13 @@ export const swampArt: ZoneArt = {
   pieces: (world, def) => {
     const base = art(world).pieces(world, def);
     // башня с лучами стоит над своим участком, когда он открыт
-    if (!world.zoneOpen(def.id, 8)) return base;
+    if (joined?.base !== base) joined = { base, all: [...base, ...bogPieces()].sort((a, b) => a.d - b.d) };
+    if (!world.zoneOpen(def.id, 8)) return joined.all;
     const r = def.sections[8].walk[0];
     tower ??= towerPiece(r.x1 - 60, r.y0 - 20, () => lit);
     lit = world.pointSeen(SWAMP_ZONE, 24) && world.pointSeen(SWAMP_ZONE, 25);
-    if (joined?.base !== base) joined = { base, all: [...base, tower].sort((a, b) => a.d - b.d) };
-    return joined.all;
+    if (towered?.base !== joined.all) towered = { base: joined.all, all: [...joined.all, tower].sort((a, b) => a.d - b.d) };
+    return towered.all;
   },
   lights: (world, def) => art(world).lights(world, def),
   dark: (world, def) => art(world).dark(world, def),
@@ -223,12 +205,14 @@ export const swampArt: ZoneArt = {
   over: (c, W, H, world, def, now, scr, z) => {
     const eyes = world.players.filter((p) => p?.online && interiorAt(p.x, p.y) === def.id).map((p) => scr(p.x, p.y));
     drawFog(c, W, H, now, swampFog(world, world.mySection()), eyes, z);
+    drawBogOver(c, world, now, scr, z);
   },
 };
 
 let tower: Piece | null = null;
 let lit = false;
 let joined: { base: Piece[]; all: Piece[] } | null = null;
+let towered: { base: Piece[]; all: Piece[] } | null = null;
 
 function liveTree(x: number, y: number, seed: number): Piece {
   return mk(x, y, 110, ({ c, P, z, now }) => {

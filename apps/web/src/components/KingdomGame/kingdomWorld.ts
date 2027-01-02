@@ -23,6 +23,7 @@ import { parsePirates, parseTrophy, pirateActions, trophyActions, PirateScene, t
 import { campActions, CampScene, parseCamp, type CampAction } from "./kingdomIsland";
 import { DiveScene, parseRescue, parseSquid, WRECK_ZONE } from "./kingdomDive";
 import type { SeaAction } from "./KingdomDiveBar";
+import { BOG_POINTS, bogActions, parseBog, parseBogFrame, type BogAction, type BogFrame, type BogState } from "./kingdomBog";
 import { FARM_MS, FARM_PENDING_MS, nearOpenBed, pickBed, type FarmTool } from "./kingdomFarm";
 import { cartNearForge, cartTakeLocked, cartUpgradeState, chestsNearOf, countCodes, upsertChest, type ChestView } from "./kingdomStashLogic";
 import { SHIP_CODES,
@@ -181,6 +182,7 @@ import { cafeActions, parseKitchen, type CafeAction, type Kitchen } from "./king
 import { parseTrials, trialActions, type TrialAction, type TrialRow } from "./kingdomTrials";
 
 const WARREN_ZONE = 5;
+const SWAMP_ZONE = 6;
 const WARREN_PUZZLE_POINTS: readonly number[] = [0, 3, 4, 5, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 23];
 
 export { SOLID_RADIUS };
@@ -323,6 +325,8 @@ export interface ExState {
   sg?: number;
   /** Кролики зовут: старое сохранение прошло 50-ю подглаву до выпуска и ждёт согласия. */
   iv?: number;
+  /** Туманные топи (глава 14). */
+  bog?: unknown;
   /** Головоломки Варрена (kingdomMaze.ts). */
   wp?: number[];
   /** Головоломки 54-58 (kingdomTrials.ts). */
@@ -1036,6 +1040,7 @@ export type Note = { kind: "bell"; name: string } | { kind: "died"; slot: number
   | { kind: "pointSeen"; zone: number; point: number }
   | { kind: "mineOpened" }
   | { kind: "raceEnd"; first: boolean }
+  | { kind: "bog"; name: string }
   | { kind: "storyWave"; zone: number; round: number }
   | { kind: "keyFound"; bit: number; mine: boolean }
   | { kind: "gateLook" }
@@ -3048,6 +3053,18 @@ export class KingdomWorld {
     return out;
   }
 
+  bog: BogState | null = null;
+  bogFrame: BogFrame | null = null;
+  /** События болота для звука: забирает `SwampSound`. */
+  bogFx: string[] = [];
+
+  bogButtons(): BogAction[] {
+    const me = this.me;
+    if (!this.bog || !me || me.hp <= 0 || interiorAt(me.x, me.y) !== SWAMP_ZONE) return [];
+    const others = this.players.flatMap((p, slot) => (p?.online ? [{ slot, x: p.x, y: p.y }] : []));
+    return bogActions(this.bog, { slot: this.you, x: me.x, y: me.y, hp: me.hp, maxHp: MAX_HP }, others, (id) => this.pointSeen(SWAMP_ZONE, id));
+  }
+
   warrenButtons(): WarrenAction[] {
     const me = this.me;
     const w = this.warren;
@@ -3096,6 +3113,8 @@ export class KingdomWorld {
       cr: Array.isArray(m?.cr) ? m!.cr : undefined,
       cs: Array.isArray(m?.cs) ? m!.cs : undefined,
     };
+    this.bog = parseBog(m?.bog, now);
+    if (!this.bog) this.bogFrame = null;
     this.finaleAt = this.ex.fn === undefined ? null : now - this.ex.fn;
     this.warren = this.ex.wp ? parseWarren(this.ex.wp) : null;
     this.trials = this.ex.wq ? parseTrials(this.ex.wq) : null;
@@ -3197,6 +3216,7 @@ export class KingdomWorld {
     for (const pt of def.points) {
       if (!this.zoneOpen(here, pt.section) || this.pointSeen(here, pt.id)) continue;
       if (here === WARREN_ZONE && WARREN_PUZZLE_POINTS.includes(pt.id)) continue; // отмечаются головоломкой, не осмотром
+      if (here === SWAMP_ZONE && BOG_POINTS.includes(pt.id)) continue;
       if (pt.kind === "ward" && !((this.beast?.wards ?? 0) & (1 << (pt.id - TEMPLE_WARD_FIRST)))) continue;
       if (pt.kind === "altar" && !(this.beasts & TEMPLE_BOSS_BIT)) continue;
       if (pt.kind === "armor" && p.templeArmor) continue;
@@ -4468,6 +4488,16 @@ export class KingdomWorld {
       case "ma":
         this.rabbit = { mask: e[1] as number, from: 0, ms: 0 };
         break;
+      case "bf":
+        this.bogFrame = parseBogFrame(e);
+        break;
+      case "bx": {
+        const name = String(e[1]);
+        this.bogFx.push(name);
+        if (this.bogFx.length > 8) this.bogFx.shift();
+        if (e[2] === this.you) this.onNote?.({ kind: "bog", name });
+        break;
+      }
       case "wr":
         this.rabbitRace = now + (e[1] as number);
         break;
