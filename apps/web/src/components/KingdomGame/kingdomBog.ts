@@ -101,6 +101,7 @@ export function parseBogFrame(e: readonly unknown[]): BogFrame {
 
 export type BogAction =
   | "pull" | "help" | "pluck" | "antidote" | "regen" | "key" | "insert" | "stir" | "repair"
+  | "craft:boots" | "craft:regen"
   | `sluice:${number}` | `rope:${number}` | `pick:${number}` | `brew:${number}` | `turn:${number}`;
 
 export interface BogWho {
@@ -134,6 +135,11 @@ export function bogActions(s: BogState, me: BogWho, others: readonly { slot: num
     });
   if (seen(20)) BOG.herbs.forEach((p, i) => !(s.herbs & (1 << i)) && !s.pot.includes(i) && near(p) && out.push(`pick:${i}`));
   if (near(BOG.cauldron)) {
+    // заказы травницы - после разговора с ней (точка 20)
+    if (seen(20)) {
+      if (!mine?.boots) out.push("craft:boots");
+      out.push("craft:regen");
+    }
     if (s.pot.length >= 3) out.push("stir");
     else for (let i = 0; i < 3; i++) if (s.herbs & (1 << i)) out.push(`brew:${i}`);
   }
