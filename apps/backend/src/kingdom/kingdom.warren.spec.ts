@@ -101,6 +101,58 @@ describe('лабиринт Варрена', () => {
   });
 });
 
+describe('«Мастер лабиринтов»', () => {
+  /** Идти к ближайшему из ещё не взятого, пока не выйдем. */
+  const clean = (w: Warren, slot: number) => {
+    const c = w.maze.get(slot);
+    if (!c) return;
+    const left = ['r', 'g', 'b', '1', '2', '3'].filter((t) => ('rgb'.includes(t) ? !(w.switches & (1 << 'rgb'.indexOf(t))) : !(w.pieces & (1 << '123'.indexOf(t)))));
+    if (w.pieces === 7 && route(w, [c.x, c.y], 'E')) return void walk(w, slot, 'E');
+    const paths = left.flatMap((t) => {
+      const p = route(w, [c.x, c.y], t);
+      return p ? [{ t, n: p.length }] : [];
+    });
+    walk(w, slot, paths.sort((a, b) => a.n - b.n)[0].t);
+  };
+  const run = (slots: number[]) => {
+    const w = new Warren();
+    for (const slot of slots) expect(cmd(w, slot, 'enter', mapPoint).r).toBe('ok');
+    const events: unknown[] = [];
+    const step = w.step.bind(w);
+    w.step = (...args) => {
+      const out = step(...args);
+      events.push(...out);
+      return out;
+    };
+    for (let i = 0; i < 20 && w.maze.size; i++) clean(w, slots[i % slots.length]);
+    expect(w.maze.size).toBe(0);
+    return { w, events };
+  };
+
+  it('без единого лишнего поворота проходится в одиночку и вдвоём', () => {
+    for (const slots of [[0], [0, 1]]) {
+      const { w, events } = run(slots);
+      expect(w.strayed).toBe(false);
+      expect(events).toContainEqual({ k: 'ach', id: 'mazeMaster' });
+    }
+  });
+
+  it('поворот туда, где брать нечего, отнимает награду и переживает перезапуск; пока ничего не собрано - можно заново', () => {
+    const w = new Warren();
+    cmd(w, 0, 'enter', mapPoint);
+    walk(w, 0, 'r');
+    expect(w.strayed).toBe(false);
+    // обратно ко входу: там ничего нет
+    expect(walk(w, 0, 'S')).toBe(true);
+    expect(w.strayed).toBe(true);
+    expect(Warren.restore(w.serialize()).strayed).toBe(true);
+    const fresh = new Warren();
+    fresh.strayed = true;
+    cmd(fresh, 0, 'enter', mapPoint);
+    expect(fresh.strayed).toBe(false);
+  });
+});
+
 describe('Варрен в комнате', () => {
   const T0 = 1_700_000_000_000;
   const start = () => {

@@ -132,6 +132,7 @@ import { BENCH } from "./kingdomBench";
 import KingdomCampPanel from "./KingdomCampPanel";
 import { KingdomWorld, type Note, type SnapshotMsg, type WelcomeMsg } from "./kingdomWorld";
 import KingdomNews from "./KingdomNews";
+import KingdomNewChapters from "./KingdomNewChapters";
 import { ADVANCED_NEWS, ADVANCED_NEWS_KEY, ADVANCED_NEWS_TITLE, KINGDOM_NEWS, loadNewsSeen, pendingNews, type NewsEntry } from "./kingdomNewsData";
 import styles from "./KingdomGame.module.scss";
 
@@ -3739,6 +3740,7 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
           renderStory(dialogQueue[0])
         )
       ) : null}
+      {screen === "world" && news.length === 0 && advNews.length === 0 && !training && !film && replayOf === null && !testModeRef.current && !(hud.invite && !inviteLater) && !finale && !done && !arrivalDue && newBlock === null && seaScenes.length === 0 && dialogQueue.length === 0 ? <KingdomNewChapters /> : null}
       {screen === "world" && hud.invite && !inviteLater && !finale && !done && !arrivalDue && newBlock === null && seaScenes.length === 0 && dialogQueue.length === 0 ? renderInvite() : null}
       {finale ? (
         <div className={styles.modalBack} role="dialog" aria-modal="true" aria-label={t("finale.title")}>

@@ -62,6 +62,8 @@ export const RACE = {
     '#.....~~......~~.L.#',
     '####################',
   ] as readonly string[],
+  /** Кролик-соперник проходит трассу за это время: финиш раньше него - первое место. */
+  rabbitMs: 26_000,
   platformMs: 1800,
   bridgeMs: 6000,
   /** Где начинают и куда выходят (нора, участок гонок). */
@@ -103,7 +105,7 @@ export function traceBeam(moon: number, mirrors: number): { out: 'top' | 'bottom
   return { out, at: out === 'top' || out === 'bottom' ? x : y, path };
 }
 
-export type TrialEvent = { k: 'point'; id: number } | { k: 'move'; slot: number; x: number; y: number; inside: boolean } | { k: 'fall'; slot: number };
+export type TrialEvent = { k: 'point'; id: number } | { k: 'move'; slot: number; x: number; y: number; inside: boolean } | { k: 'fall'; slot: number } | { k: 'rabbit'; ms: number } | { k: 'finish'; first: boolean } | { k: 'ach'; id: 'hareRacer' };
 export type TrialResult = 'ok' | 'bad' | 'far' | 'busy' | 'locked' | 'cooldown';
 
 const near = (x: number, y: number, p: readonly [number, number], r: number) => Math.hypot(x - p[0], y - p[1]) <= r;
@@ -119,6 +121,8 @@ export class Trials {
   readonly hands = new Map<number, { what: 1 | 2; rot: number }>();
   /** Кто на трассе: локальные координаты и последний флаг. Не сохраняется. */
   readonly race = new Map<number, { x: number; y: number; flag: number }>();
+  /** Когда финиширует кролик в идущем забеге. */
+  private rabbitAt = 0;
   bridgeUntil = 0;
   private accuseAt = 0;
 
@@ -154,12 +158,14 @@ export class Trials {
     if (this.race.has(slot)) return done('busy');
     const h = this.hands.get(slot);
     if (name === 'race') {
-      if (seen(14)) return done('bad');
+      // пройденную гонку можно бежать снова: кролика ещё можно обогнать
       if (!near(x, y, RACE.enter, 100)) return done('far');
       const [sx, sy] = raceCell('S');
       this.hands.delete(slot);
+      // кролик стартует с первой овечкой; присоединившаяся бежит против того же времени
+      if (!this.race.size) this.rabbitAt = T + RACE.rabbitMs;
       this.race.set(slot, { x: sx, y: sy, flag: 0 });
-      return done('ok', [{ k: 'move', slot, x: RACE.origin.x + sx, y: RACE.origin.y + sy, inside: true }]);
+      return done('ok', [{ k: 'move', slot, x: RACE.origin.x + sx, y: RACE.origin.y + sy, inside: true }, { k: 'rabbit', ms: Math.max(0, this.rabbitAt - T) }]);
     }
     if (name === 'rot') {
       if (h) return done('busy');
@@ -263,6 +269,9 @@ export class Trials {
       c.flag = flag;
       out.push({ k: 'point', id: 11 + flag });
       if (flag === 3) {
+        const first = T <= this.rabbitAt;
+        out.push({ k: 'finish', first });
+        if (first) out.push({ k: 'ach', id: 'hareRacer' });
         for (const s of [...this.race.keys()]) {
           this.race.delete(s);
           out.push({ k: 'move', slot: s, x: RACE.out[0], y: RACE.out[1], inside: false });

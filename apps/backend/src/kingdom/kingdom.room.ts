@@ -9175,6 +9175,18 @@ export class KingdomRoom {
         if (!this.zoneSeen(WARREN_ZONE, e.id)) this.completePoint(WARREN_ZONE, e.id);
         continue;
       }
+      if (e.k === 'ach') {
+        this.achieve(e.id);
+        continue;
+      }
+      if (e.k === 'rabbit') {
+        this.emit('wr', e.ms);
+        continue;
+      }
+      if (e.k === 'finish') {
+        this.emit('wl', e.first ? 1 : 0);
+        continue;
+      }
       if (e.k === 'fall') {
         this.emit('wf', e.slot);
         continue;
