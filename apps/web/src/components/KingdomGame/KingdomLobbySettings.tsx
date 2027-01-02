@@ -38,7 +38,7 @@ interface Props {
   hints: boolean;
   hintsLabel: string;
   onHints: (on: boolean) => void;
-  /** Права тестировщика с сервера: без них вкладки «Тест» нет. */
+  /** Серверное право на расширенное тестовое лобби; баг-репорты доступны всем. */
   canTest: boolean;
   tester: boolean;
   onTester: (on: boolean) => void;
@@ -63,7 +63,7 @@ export default function KingdomLobbySettings(p: Props) {
   const [tab, setTab] = useState<Tab>(p.initialTab ?? "sound");
   const [parrot, setParrot] = useState(false);
   const device = useHintDevice();
-  const active: Tab = tab === "test" && !p.canTest ? "sound" : tab;
+  const active: Tab = tab;
   // голос попугая показываем только его владельцу
   useEffect(() => {
     let live = true;
@@ -78,7 +78,7 @@ export default function KingdomLobbySettings(p: Props) {
   return (
     <div className={s.lobby}>
       <div className={s.tabs} role="tablist">
-        {(p.canTest ? (["sound", "game", "control", "test"] as const) : (["sound", "game", "control"] as const)).map((k) => (
+        {(["sound", "game", "control", "test"] as const).map((k) => (
           <button key={k} type="button" role="tab" aria-selected={active === k} onClick={() => setTab(k)}>
             {t(`settingsTabs.${k}`)}
             {k === "test" && p.bugUnread > 0 ? <i>{Math.min(9, p.bugUnread)}</i> : null}
@@ -133,11 +133,13 @@ export default function KingdomLobbySettings(p: Props) {
       ) : null}
       {active === "test" ? (
         <>
-          <Switch label={t("bugs.tester")} on={p.tester} onClick={() => p.onTester(!p.tester)} />
-          <button type="button" className={s.row} onClick={p.onTestLobby}>
-            <span>{t("tester.title")}</span>
-            <FlaskConical size={15} aria-hidden />
-          </button>
+          <Switch label={t("bugs.button")} on={p.tester} onClick={() => p.onTester(!p.tester)} />
+          {p.canTest ? (
+            <button type="button" className={s.row} onClick={p.onTestLobby}>
+              <span>{t("tester.title")}</span>
+              <FlaskConical size={15} aria-hidden />
+            </button>
+          ) : null}
           <button type="button" className={s.row} onClick={p.onBugs}>
             <span>{t("bugs.mine")}</span>
             {p.bugUnread > 0 ? <i>{Math.min(9, p.bugUnread)}</i> : null}

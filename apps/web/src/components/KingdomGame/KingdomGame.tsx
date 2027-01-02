@@ -2633,8 +2633,8 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
       initialTab={initialTab}
       tester={tester}
       onTester={changeTester}
-      onTestLobby={() => { reloadTester(); setTestLobby(true); }}
-      onBugs={() => setBugList(true)}
+      onTestLobby={() => { if (canTest && testState.tester) { reloadTester(); setTestLobby(true); } }}
+      onBugs={() => { setPause(null); setBugList(true); }}
       bugUnread={bugUnread}
     />
   );
@@ -2658,7 +2658,7 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
     ...(!soloMode ? [{ key: "partner", label: t("partner.show"), run: closeThen(() => setPartnerOpen(true)) }] : []),
     ...(!soloMode && voiceCfg.enabled && voiceSt?.supported ? [{ key: "mic", label: t(voiceSt.mic === "off" ? "voice.micOff" : "voice.micOn"), run: () => void voiceRef.current?.toggleMic() }] : []),
     { key: "tutorial", label: TUT.book[lang], run: closeThen(() => setTutBook(true)) },
-    ...((tester && testState.tester) || testMode ? [{ key: "bug", label: t("bugs.button"), run: closeThen(openBug) }] : []),
+    ...(tester || testMode ? [{ key: "bug", label: t("bugs.button"), run: closeThen(openBug) }] : []),
   ];
 
   const lobby = (
@@ -2756,7 +2756,7 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
             <button type="button" className={styles.linkBtn} onClick={() => guideRef.current?.showModal()}>
               <CircleHelp size={16} /> {t("guide.title")}
             </button>
-            <button type="button" className={styles.linkBtn} aria-expanded={lobbySettings} onClick={() => setLobbySettings(v => !v)}><Settings size={16} /> {t("sound.settings")}{testState.tester && bugUnread > 0 ? <i className={styles.redDot} aria-label={t("bugs.unread", { n: bugUnread })}>{Math.min(9, bugUnread)}</i> : null}</button>
+            <button type="button" className={styles.linkBtn} aria-expanded={lobbySettings} onClick={() => setLobbySettings(v => !v)}><Settings size={16} /> {t("sound.settings")}{bugUnread > 0 ? <i className={styles.redDot} aria-label={t("bugs.unread", { n: bugUnread })}>{Math.min(9, bugUnread)}</i> : null}</button>
           </div>
           {lobbySettings ? renderSettings(testState.tester) : null}
         </div>
@@ -2773,7 +2773,6 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
           onJoin={(code) => void startClient((c) => c.testJoin(code, skinRef.current))}
         />
       ) : null}
-      {bugList ? <KingdomBugList onClose={() => setBugList(false)} onUnread={setBugUnread} tick={bugTick} /> : null}
       <dialog ref={guideRef} className={styles.guide} aria-labelledby="kingdom-guide-title">
         <div className={styles.lobbyHead}>
           <h2 id="kingdom-guide-title">{t("guide.title")}</h2>
@@ -2985,7 +2984,7 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
               <span className={`${styles.partnerDot} ${hud.partnerOnline ? styles.partnerDotOn : ""}`} aria-hidden />
             </button>
           ) : null}
-          {(tester && testState.tester) || testMode ? (
+          {tester || testMode ? (
             <button type="button" className={styles.hudBtn} onClick={openBug} data-label={t("bugs.button")} aria-label={t("bugs.button")}>
               <Bug size={17} aria-hidden />
             </button>
@@ -3805,6 +3804,7 @@ JS heap ${(heap / 1048576).toFixed(1)} MiB` : "");
       {screen === "world" && dialog?.kind === "share" ? renderDialog(dialog) : null}
       {screen === "lobby" ? lobby : null}
       {screen === "chapters" ? chapters : null}
+      {bugList && (screen === "lobby" || screen === "world") ? <KingdomBugList onClose={() => setBugList(false)} onUnread={setBugUnread} tick={bugTick} /> : null}
       </CtxMenus>
     </div>
   );
